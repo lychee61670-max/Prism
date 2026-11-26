@@ -6,7 +6,12 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 
-import type { DesktopUpdateCheckResult, DesktopUpdateState } from "@t3tools/contracts";
+import {
+  DEFAULT_CLIENT_SETTINGS,
+  type ClientSettings,
+  type DesktopUpdateCheckResult,
+  type DesktopUpdateState,
+} from "@t3tools/contracts";
 import * as Electron from "electron";
 import { vi } from "vite-plus/test";
 
@@ -20,6 +25,7 @@ import * as ElectronMenu from "../electron/ElectronMenu.ts";
 import * as DesktopApplicationMenu from "./DesktopApplicationMenu.ts";
 import * as DesktopConfig from "../app/DesktopConfig.ts";
 import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
+import * as DesktopClientSettings from "../settings/DesktopClientSettings.ts";
 import * as DesktopUpdates from "../updates/DesktopUpdates.ts";
 import { createInitialDesktopUpdateState } from "../updates/updateMachine.ts";
 import * as DesktopWindow from "./DesktopWindow.ts";
@@ -63,6 +69,7 @@ const layerElectronApp = Layer.succeed(ElectronApp.ElectronApp, {
 interface MenuServices {
   readonly checkResult?: DesktopUpdateCheckResult;
   readonly shownMessageBox?: Deferred.Deferred<Electron.MessageBoxOptions>;
+  readonly language?: ClientSettings["language"] | null;
 }
 
 const layerElectronDialog = ({ shownMessageBox }: MenuServices) =>
@@ -149,6 +156,19 @@ const configureMenu = (
         Layer.provideMerge(layerDesktopWindow(selectedAction)),
         Layer.provideMerge(layerDesktopUpdates(services)),
         Layer.provideMerge(layerElectronDialog(services)),
+        Layer.provideMerge(
+          Layer.succeed(DesktopClientSettings.DesktopClientSettings, {
+            get: Effect.succeed(
+              services.language === null
+                ? Option.none()
+                : Option.some({
+                    ...DEFAULT_CLIENT_SETTINGS,
+                    language: services.language ?? "en",
+                  }),
+            ),
+            set: () => Effect.void,
+          }),
+        ),
         Layer.provideMerge(layerElectronApp),
         Layer.provideMerge(
           DesktopEnvironment.layer({ ...environmentInput, ...environment }).pipe(
@@ -439,6 +459,25 @@ describe("DesktopApplicationMenu", () => {
         collect(yield* Deferred.await(applicationMenuTemplate));
         assert.deepStrictEqual(unlabeled, [], platform);
       }
+    }),
+  );
+
+  it.effect("defaults the menu to Simplified Chinese when no saved settings exist", () =>
+    Effect.gen(function* () {
+      const selectedAction = yield* Deferred.make<string>();
+      const applicationMenuTemplate =
+        yield* Deferred.make<readonly Electron.MenuItemConstructorOptions[]>();
+
+      yield* configureMenu(
+        selectedAction,
+        applicationMenuTemplate,
+        { platform: "darwin" },
+        { language: null },
+      );
+
+      const template = yield* Deferred.await(applicationMenuTemplate);
+      assert.isDefined(template.find((item) => item.label === "编辑"));
+      assert.isDefined(template.find((item) => item.label === "查看"));
     }),
   );
 });

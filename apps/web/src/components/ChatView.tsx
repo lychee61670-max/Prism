@@ -1,3 +1,4 @@
+import { ConversationUsage } from "./chat/ConversationUsage";
 import { m } from "../i18n/messages";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { useGT, useMessages } from "gt-react";
@@ -230,6 +231,7 @@ import {
   shouldShowInstanceBadge,
 } from "../providerInstances";
 import {
+  updateClientSettings,
   useClientSettings,
   useClientSettingsHydrated,
   useEnvironmentSettings,
@@ -299,6 +301,7 @@ import {
 import { useEnvironmentShellHasSnapshot } from "../state/shell";
 import { ChatComposer, type ChatComposerHandle } from "./chat/ChatComposer";
 import { DraftHeroHeadline } from "./chat/DraftHeroHeadline";
+import { DraftBeginnerStarter } from "./beginner/DraftBeginnerStarter";
 import { ExpandedImageDialogHost, openExpandedImagePreview } from "./chat/ExpandedImageDialog";
 import {
   BranchRestoreConfirmHost,
@@ -671,6 +674,10 @@ export default function ChatView(props: ChatViewProps) {
     const draft = store.getComposerDraft(composerDraftTarget);
     return draft ? composerDraftHasUserContent({ ...draft, prompt: "" }) : false;
   });
+  const composerHasPromptText = useComposerDraftStore(
+    (store) => (store.getComposerDraft(composerDraftTarget)?.prompt.trim().length ?? 0) > 0,
+  );
+  const showBeginnerHints = useClientSettings((settings) => settings.showBeginnerHints);
   const setComposerDraftPrompt = useComposerDraftStore((store) => store.setPrompt);
   const setDraftThreadContext = useComposerDraftStore((store) => store.setDraftThreadContext);
   const composerImagesRef = useRef<ComposerImageAttachment[]>([]);
@@ -3041,7 +3048,7 @@ export default function ChatView(props: ChatViewProps) {
         : serverConfig === null
           ? gt("Side chats are not ready yet. Try again in a moment.")
           : serverConfig.environment.capabilities.sideChats !== true
-            ? gt("Update this environment's T3 Code server to use side chats.")
+            ? gt("Update this environment's Prism server to use side chats.")
             : sideChatsOffered && !isServerThread
               ? gt("Side chats start after the first message.")
               : sideChat.available &&
@@ -4007,6 +4014,13 @@ export default function ChatView(props: ChatViewProps) {
                                 }
                               />
                             )}
+                            {serverProjection !== null && (
+                              <ConversationUsage
+                                projection={serverProjection}
+                                context={activeContextWindow}
+                                hasMoreHistory={serverThreadHistory.hasMoreHistory}
+                              />
+                            )}
                           </div>
                         </ComposerSurface.Host>
                         <div className="min-h-0">
@@ -4078,12 +4092,33 @@ export default function ChatView(props: ChatViewProps) {
                           </div>
                         </div>
                       </ComposerSurface.Shell>
-                      {isDraftHeroState && composerBannerItems.length > 0 ? (
+                      {isDraftHeroState &&
+                      (composerBannerItems.length > 0 ||
+                        (showBeginnerHints &&
+                          !composerHasPromptText &&
+                          !composerHasNonPromptContent)) ? (
                         // Out of flow, like the headline, so a notice never moves the centered composer.
                         // Short windows pin the composer to the bottom, where an out-of-flow notice
                         // would fall off-screen, so there it takes space and lifts the composer.
-                        <div className="absolute inset-x-0 top-full flex flex-col gap-1 pt-4 [@media(max-height:34rem)]:static">
-                          <ComposerBannerStack items={composerBannerItems} detached />
+                        <div className="absolute inset-x-0 top-full flex flex-col gap-3 pt-4 [@media(max-height:34rem)]:static">
+                          {composerBannerItems.length > 0 ? (
+                            <ComposerBannerStack items={composerBannerItems} detached />
+                          ) : null}
+                          {showBeginnerHints &&
+                          !composerHasPromptText &&
+                          !composerHasNonPromptContent ? (
+                            <div className="max-h-[35dvh] overflow-y-auto overscroll-y-contain p-1">
+                              <DraftBeginnerStarter
+                                onPickPrompt={(prompt) => {
+                                  setComposerDraftPrompt(composerDraftTarget, prompt);
+                                  scheduleComposerFocusStable();
+                                }}
+                                onHide={() => {
+                                  void updateClientSettings({ showBeginnerHints: false });
+                                }}
+                              />
+                            </div>
+                          ) : null}
                         </div>
                       ) : null}
                     </div>

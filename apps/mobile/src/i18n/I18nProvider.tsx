@@ -54,11 +54,13 @@ function readSystemLocales(): ReadonlyArray<string> {
   }
 }
 
+const DEFAULT_UI_LANGUAGE = "zh";
+
 export function useLanguagePreference(): string {
   const preferences = useAtomValue(mobilePreferencesAtom);
   return AsyncResult.isSuccess(preferences)
-    ? (preferences.value.language ?? DEFAULT_LOCALE)
-    : DEFAULT_LOCALE;
+    ? (preferences.value.language ?? DEFAULT_UI_LANGUAGE)
+    : DEFAULT_UI_LANGUAGE;
 }
 
 /** Translates the app into the saved language; "system" follows the device. Mounted once in App. */

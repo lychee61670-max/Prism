@@ -6,6 +6,7 @@ import * as Option from "effect/Option";
 import * as Tracer from "effect/Tracer";
 
 import {
+  layer,
   nonInterferingTracer,
   RelayClientTracer,
   withLocalTracing,
@@ -118,3 +119,26 @@ describe("withLocalTracing", () => {
     }),
   );
 });
+
+it.effect("ignores legacy relay credentials while preserving the local tracer", () =>
+  Effect.gen(function* () {
+    const spans: string[] = [];
+    yield* Effect.void.pipe(
+      Effect.withSpan("relay.local-only"),
+      withRelayClientTracing,
+      Effect.provide(
+        layer(
+          {
+            tracesUrl: "https://telemetry.example.test/v1/traces",
+            tracesDataset: "legacy",
+            tracesToken: "legacy-token",
+          },
+          { serviceName: "test", serviceInstanceId: "test", runtime: "node", client: "test" },
+          { isEnabled: () => true },
+        ),
+      ),
+      Effect.withTracer(collectingTracer(spans)),
+    );
+    expect(spans).toEqual(["relay.local-only"]);
+  }),
+);

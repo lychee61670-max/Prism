@@ -770,6 +770,14 @@ export const SETTINGS_SEARCH_ITEMS = [
     ],
   },
   {
+    id: "beginner-hints",
+    title: msg("Beginner guides & pre-action explanations"),
+    to: "/settings/general",
+    searchTerms: [
+      msg("beginner guide tips templates git branch pr help explanations 新手 引导 提示"),
+    ],
+  },
+  {
     id: "time-format",
     title: msg("Time format"),
     to: "/settings/general",
@@ -980,12 +988,7 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("cli terminal shell path install command line")],
     desktopOnly: true,
   },
-  {
-    id: "mobile-app",
-    title: msg("Mobile app"),
-    to: "/settings/about",
-    searchTerms: [msg("phone tablet iPhone iPad iOS Android App Store Google Play QR")],
-  },
+
   {
     id: "welcome-page",
     title: msg("Welcome page"),
@@ -1013,16 +1016,7 @@ export const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/maintenance",
     searchTerms: [msg("logs traces processes resource history failures spans cpu memory")],
   },
-  {
-    id: "agent-feedback",
-    title: msg("Agent feedback"),
-    to: "/settings/labs",
-    scope: "environment-defaults",
-    agentFeedbackOnly: true,
-    searchTerms: [
-      msg("report bug problem t3 team send feedback agents tools automatic when i ask"),
-    ],
-  },
+
   {
     id: "open-source-licenses",
     title: msg("Open source licenses"),
@@ -1220,7 +1214,7 @@ export const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "pull-request-links-open-in-app",
-    title: msg("Open pull requests in T3 Code"),
+    title: msg("Open pull requests in Prism"),
     to: "/settings/diffs",
     searchTerms: [
       `pr commit links ${SOURCE_CONTROL_HOST_LABELS} browser external click default pull request view panel`,
@@ -1435,15 +1429,7 @@ export const SETTINGS_SEARCH_ITEMS = [
     cloudOnly: true,
     managedTunnelOnly: true,
   },
-  {
-    id: "publish-agent-activity",
-    localEnvironmentOnly: true,
-    title: msg("Publish agent activity"),
-    to: "/settings/access",
-    targetId: "connections-environment",
-    searchTerms: [msg("mobile push notifications live activities cloud tunnel")],
-    cloudOnly: true,
-  },
+
   {
     id: "preview-tunnel",
     title: msg("Preview tunnel"),

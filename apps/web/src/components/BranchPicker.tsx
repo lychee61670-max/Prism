@@ -3,7 +3,10 @@ import type { VcsRef } from "@t3tools/contracts";
 import { LegendList, type LegendListRef } from "@legendapp/list/react";
 import { useId, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { T, useGT } from "gt-react";
+import { BookOpenIcon } from "lucide-react";
 
+import { useClientSettings } from "../hooks/useSettings";
+import { openBeginnerGuide } from "./beginner/beginnerGuideBus";
 import { MiddleTruncate } from "./ui/middle-truncate";
 import { cn } from "../lib/utils";
 import { RefreshIcon } from "./ui/refresh-icon";
@@ -19,6 +22,7 @@ import {
   ComboboxStatus,
 } from "./ui/combobox";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "./ui/tooltip";
+import { InlineButton } from "./ui/button";
 
 export function BranchPicker({
   items,
@@ -60,6 +64,7 @@ export function BranchPicker({
   children: ReactNode;
 }) {
   const gt = useGT();
+  const showBeginnerHints = useClientSettings((settings) => settings.showBeginnerHints);
   const highlightedValueRef = useRef<string | null>(null);
   const startFromOriginSwitchId = useId();
   const handleOpenChange = (nextOpen: boolean) => {
@@ -127,6 +132,27 @@ export function BranchPicker({
             onSelectItem(highlightedValue);
           }}
         />
+        {showBeginnerHints ? (
+          <div className="border-b border-border/60 bg-muted/35 px-3 py-2 text-2xs leading-relaxed text-muted-foreground">
+            <p>
+              <T>
+                A branch is a line of saved versions. Switching can change files in this folder.
+                Review and commit your work first.
+              </T>
+            </p>
+            <InlineButton
+              type="button"
+              tone="muted"
+              onClick={() => {
+                handleOpenChange(false);
+                openBeginnerGuide("git");
+              }}
+            >
+              <BookOpenIcon className="size-3" aria-hidden />
+              <T>Learn about Git & branches</T>
+            </InlineButton>
+          </div>
+        ) : null}
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
           <ComboboxEmpty>
             <T>No refs found.</T>

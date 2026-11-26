@@ -36,8 +36,7 @@ export const layer = McpToolAccess.toLayer(FeedbackToolkit, {
           Effect.mapError(
             (error) =>
               new OrchestratorMcpFailure({
-                code:
-                  error._tag === "FeedbackStorageError" ? "orchestration_error" : "invalid_request",
+                code: "invalid_request",
                 message: error.message,
               }),
           ),

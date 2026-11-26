@@ -57,6 +57,7 @@ import {
   PEER_LINK_PAIRING_SUBJECT_PREFIX,
 } from "../persistence/AuthPairingLinks.ts";
 import { requestUrl } from "../requestUrl.ts";
+import { deriveAuthClientMetadata } from "./utils.ts";
 
 const DEFAULT_SESSION_SUBJECT = "cli-issued-session";
 export const INTERNAL_ADMINISTRATIVE_BOOTSTRAP_SUBJECT = "administrative-bootstrap";
@@ -723,6 +724,27 @@ const rejectMcpClientAudience = <S extends { readonly subject: string }>(session
       ).pipe(Effect.tap(() => Effect.logWarning("Rejected an MCP client session outside /mcp.")))
     : Effect.succeed(session);
 
+// Client metadata identifies supported product surfaces; it is not a device security boundary.
+const requireSupportedClient = Effect.fn("EnvironmentAuth.requireSupportedClient")(function* (
+  client: AuthClientMetadata,
+) {
+  if (
+    client.deviceType === "mobile" ||
+    client.deviceType === "tablet" ||
+    client.os === "iOS" ||
+    client.os === "Android"
+  ) {
+    return yield* new ServerAuthInvalidCredentialError({
+      diagnostic:
+        "Prism no longer supports phone or tablet remote clients. Use the desktop app or a desktop browser.",
+    });
+  }
+});
+
+const rejectUnsupportedClientSession = <S extends { readonly client: AuthClientMetadata }>(
+  session: S,
+) => requireSupportedClient(session.client).pipe(Effect.as(session));
+
 const toSessionVerificationError = (cause: SessionStore.SessionCredentialError) =>
   SessionStore.isSessionCredentialInvalidError(cause)
     ? new ServerAuthInvalidCredentialError({ cause })
@@ -842,6 +864,7 @@ export const make = Effect.gen(function* () {
       ),
       mapSessionVerificationErrors,
       Effect.flatMap(rejectMcpClientAudience),
+      Effect.flatMap(rejectUnsupportedClientSession),
       Effect.map((session) => ({
         sessionId: session.sessionId,
         subject: session.subject,
@@ -893,7 +916,8 @@ export const make = Effect.gen(function* () {
         }),
       );
     }
-    return authenticateToken(credential.token).pipe(
+    return requireSupportedClient(deriveAuthClientMetadata({ request })).pipe(
+      Effect.andThen(authenticateToken(credential.token)),
       Effect.flatMap((session) => {
         if (session.proofKeyThumbprint) {
           if (!dpopToken || dpopToken !== credential.token) {
@@ -973,6 +997,7 @@ export const make = Effect.gen(function* () {
   const createBrowserSession: EnvironmentAuth["Service"]["createBrowserSession"] = Effect.fn(
     "EnvironmentAuth.createBrowserSession",
   )(function* (credential, requestMetadata, previousSessionToken) {
+    yield* requireSupportedClient(requestMetadata);
     if (devAuth?.matches(credential)) {
       return yield* sessions.verify(credential).pipe(
         mapSessionVerificationErrors,
@@ -1130,6 +1155,7 @@ export const make = Effect.gen(function* () {
             : toSessionVerificationError(cause),
         ),
       );
+    yield* requireSupportedClient(session.client);
     return yield* toAccessTokenResult(session);
   });
 
@@ -1198,7 +1224,8 @@ export const make = Effect.gen(function* () {
           (exchange) =>
             input?.proofKeyThumbprint ? connectTrustLock.withPermits(1)(exchange) : exchange,
         );
-      return Ref.get(otherSessionRevocations).pipe(
+      return requireSupportedClient(requestMetadata).pipe(
+        Effect.andThen(Ref.get(otherSessionRevocations)),
         Effect.flatMap(exchangeSince),
         Effect.withSpan("EnvironmentAuth.exchangeBootstrapCredentialForAccessToken"),
       );
@@ -1576,6 +1603,7 @@ export const make = Effect.gen(function* () {
 
   const authenticateWebSocketUpgrade: EnvironmentAuth["Service"]["authenticateWebSocketUpgrade"] =
     Effect.fn("EnvironmentAuth.authenticateWebSocketUpgrade")(function* (request, use) {
+      yield* requireSupportedClient(deriveAuthClientMetadata({ request }));
       const url = requestUrl(request);
       if (Option.isSome(url)) {
         const query = yield* decodeWebSocketUpgradeQuery(
@@ -1585,7 +1613,11 @@ export const make = Effect.gen(function* () {
         if (websocketTicket && websocketTicket.trim().length > 0) {
           const session = yield* sessions
             .verifyWebSocketToken(websocketTicket)
-            .pipe(mapSessionVerificationErrors, Effect.flatMap(rejectMcpClientAudience));
+            .pipe(
+              mapSessionVerificationErrors,
+              Effect.flatMap(rejectMcpClientAudience),
+              Effect.flatMap(rejectUnsupportedClientSession),
+            );
           if (session.audience !== undefined && session.audience !== use) {
             return yield* new ServerAuthInvalidCredentialError({
               diagnostic: `WebSocket ticket was issued for the ${session.audience} route.`,

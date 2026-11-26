@@ -1,7 +1,7 @@
 # Remote access
 
-Connect a phone, browser, or another desktop app to T3 Code running on a different
-machine. That machine must stay running and reachable while you work.
+Connect a desktop browser or another desktop app to Prism running on a different
+machine. Phone and tablet remote clients are not supported. That machine must stay running and reachable while you work.
 
 ## T3 Connect
 
@@ -78,7 +78,7 @@ examples.
 
 ### More machines with T3 Chat
 
-Each T3 Connect account can link up to 3 machines. Phones and browsers do not
+Each T3 Connect account can link up to 3 machines. Desktop browsers do not
 count. A paid T3 Chat plan raises the limit to 10 machines with Pro, or 100 with
 Premier.
 
@@ -112,18 +112,14 @@ If a server is already running, generate a fresh link without restarting it:
 t3 pair
 ```
 
-Scan the QR code on your phone or paste the pairing URL into **Add environment**
+Paste the pairing URL into **Add environment**
 in the receiving app. Connection settings are under **Settings → Environments**
-on web and desktop and **Settings → Environments** on mobile. A loopback address
+on web and desktop. A loopback address
 such as `127.0.0.1` reaches only the device opening the link.
 
 On a computer with the desktop app, you can open the printed `t3code://pair`
 app link instead. The desktop app asks you to confirm the server address, then
 adds it.
-
-If your HTTPS endpoint uses a certificate from your own certificate authority,
-install that CA on Android as a **CA certificate** in its security settings; the
-Android app then trusts it.
 
 Pairing authorizes that device for future connections. Use a fresh one-time link
 for each new device; you do not need the original token to reconnect. A device
@@ -167,12 +163,10 @@ refused**; pair that address again with **Add route** to use it.
 
 On web and desktop, select the route count under the machine's name in
 **Settings → Environments** to see its routes. Drag a route to change the order,
-or remove it. On mobile, open the machine under **Settings → Environments** and
-choose **Edit**. Signing out of T3 Connect removes only that route; a machine
+or remove it. Signing out of T3 Connect removes only that route; a machine
 you can still reach another way stays saved.
 
-Open **Permissions** next to **Routes** in web or desktop, or **Your permissions**
-in the mobile route details, to see what your current connection can do on that
+Open **Permissions** next to **Routes** in web or desktop to see what your current connection can do on that
 environment. For a remote environment, this is in its route details. Permissions
 shown there apply only to the route marked **In use**; other routes are not
 checked. Direct pairing and T3 Connect have separate sessions and may grant
@@ -239,8 +233,7 @@ reachable or convert HTTP to HTTPS. Opening a hosted pairing link shows the
 server address and asks you to confirm before adding it.
 
 For a plain HTTP LAN endpoint, use the direct pairing URL in a browser that can
-open it, or pair from the desktop app. On mobile, an IP address entered without a
-scheme uses HTTP, so include `https://` when your server uses HTTPS.
+open it, or pair from the desktop app.
 
 ## Desktop-managed SSH
 
@@ -321,16 +314,6 @@ listen only on your computer's loopback, never on your network. On Linux they
 accept only apps running as your user; on macOS and Windows, other users signed
 in to the same computer can reach them too.
 
-On iPhone, iPad, and Android, a tab showing one of the host's `localhost` pages
-has **Open on this device** in its menu. So does a long press on a `localhost`
-link in a chat. It opens the page in the phone's own browser view, at the same
-`localhost` address, so it scrolls and responds to touch natively. Like the
-desktop app, it never opens a server on the phone itself. The streamed tab
-stays where it was, and agents keep using it. Each host keeps its own cookies
-and site data on the phone. On iPhone and iPad the page runs under a stand-in
-address while the address bar shows `localhost`, so browser features that need
-a secure page, such as the clipboard or service workers, aren't available there.
-
 All of this rides the host's preview tunnel. Turn off **Settings → Sharing &
 access → Preview tunnel** on the host to stop other devices from loading its
 `localhost` pages themselves: port forwarding and **Open on this device** go
@@ -353,10 +336,6 @@ cuts goes to your clipboard, a file picker on the page opens your device's
 picker, and a finished download is offered for you to save. Popups such as
 sign-in windows open as their own tabs. Downloads stay on the host until the
 tab closes. Audio does not play on your device.
-
-On a phone, tap the floating preview's corner dot to show its controls, then
-**Pop into separate window** to keep watching in picture-in-picture over other
-apps.
 
 ### Local servers
 
@@ -422,7 +401,7 @@ the other: launch, message, wait on and stop its threads, answer their
 questions, and manage its queues, projects and scheduled tasks.
 
 Linked environments is a beta. Turn it on for both machines in **Settings →
-Labs**; on mobile, **Settings → Labs** lists each connected machine. On a
+Labs**. On a
 headless server, open its address in a browser and pair to reach its **Settings
 → Labs**, or add `"linkedEnvironmentsEnabled": true` to `settings.json` in its
 `userdata` directory, such as `~/.t3/userdata/settings.json`; a running server
@@ -538,9 +517,6 @@ are connected to over its link. It follows the thread live. On web and desktop
 it opens as a tab in the right panel, beside the thread you are in, or in the
 main view with ⌘/Ctrl-click, like
 [subagents and side chats](thread-sidebar.md#open-a-thread-beside-the-one-you-are-in).
-On mobile it opens in the inspector on layouts that have one, where Maximize
-fills the screen, and as its own screen elsewhere. It shows the same timeline as
-any other thread on web and desktop, and a shorter read-only list on mobile.
 
 - The view is marked **Read-only** with both machines' names. To reply, approve
   or stop the thread, choose **Connect to interact**. When the link has full
@@ -592,7 +568,7 @@ and `orchestration:operate`.
 
 To change an existing client's permissions, create a fresh pairing link with the
 scopes it needs. In a browser opened directly on the environment, open that link
-to replace the browser's current grant. For mobile or a saved remote environment
+to replace the browser's current grant. For a saved remote environment
 in web or desktop, use **Add Environment** with the fresh link or code; pairing
 the same environment replaces its saved grant. Reconnecting alone does not change
 permissions.
@@ -633,13 +609,12 @@ credentials. Grant these permissions only to clients you trust with those
 capabilities.
 
 To remove an environment from T3 Connect, open your account menu's **T3 Connect**
-page, or **Settings → T3 Connect** on mobile, and choose **Deregister**. This
+page and choose **Deregister**. This
 revokes its cloud access and frees its host space even when the environment is
 offline or has been wiped. When T3 Connect rejects a host's link, the host
 shows that it was removed from T3 Connect. To link it again, turn on
-**T3 Connect** in **Settings → Sharing & access** on web or desktop, or turn on
-**Live Activity Updates** in **Settings → Notifications** on mobile; if it is
-already on, turn it off and on again. Either needs a client paired with
+**T3 Connect** in **Settings → Sharing & access** on web or desktop; if it is
+already on, turn it off and on again. This needs a client paired with
 `relay:read`, `relay:write`, and `relay:configure`. The desktop app's own session
 and the startup pairing link include all three; a pairing link created in
 **Settings → Sharing & access** needs `relay:configure` selected. You can also

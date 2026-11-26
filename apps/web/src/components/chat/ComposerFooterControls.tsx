@@ -4,6 +4,9 @@ import { T, useGT, useMessages } from "gt-react";
 import { type ComponentProps, memo, useId, useRef, useState } from "react";
 
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
+import { BookOpenIcon } from "lucide-react";
+import { useClientSettings } from "../../hooks/useSettings";
+import { openBeginnerGuide } from "../beginner/beginnerGuideBus";
 import { Menu, MenuPopup, MenuTrigger } from "../ui/menu";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { ComposerControl, ComposerControlIcon } from "./ComposerControl";
@@ -111,6 +114,7 @@ export function ComposerPermissionsSection(props: {
 }) {
   const gt = useGT();
   const messages = useMessages();
+  const showBeginnerHints = useClientSettings((settings) => settings.showBeginnerHints);
   // Hover or keyboard focus previews a mode's name and description before a pick.
   const [previewMode, setPreviewMode] = useState<RuntimeMode | null>(null);
   const shownMode = previewMode ?? props.runtimeMode;
@@ -120,8 +124,18 @@ export function ComposerPermissionsSection(props: {
   const descriptionId = useId();
   return (
     <div data-composer-permissions className="grid w-72 gap-1.5 px-2 py-1.5">
-      <div className="font-medium text-muted-foreground text-xs">
+      <div className="flex items-center justify-between gap-2 font-medium text-muted-foreground text-xs">
         <T>Permissions</T>
+        {showBeginnerHints ? (
+          <button
+            type="button"
+            className="inline-flex cursor-pointer items-center gap-1 text-2xs font-normal text-muted-foreground underline-offset-2 transition-colors hover:text-foreground hover:underline"
+            onClick={() => openBeginnerGuide("safety")}
+          >
+            <BookOpenIcon className="size-3" aria-hidden />
+            <T>Which should I pick?</T>
+          </button>
+        ) : null}
       </div>
       <MenuPrimitive.RadioGroup
         aria-label={gt("Permissions")}

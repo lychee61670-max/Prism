@@ -1,11 +1,17 @@
-import { ArrowLeftIcon, ArrowRightIcon, ChartNoAxesColumnIcon, SettingsIcon } from "lucide-react";
+import {
+  ArrowLeftIcon,
+  ArrowRightIcon,
+  BookOpenIcon,
+  ChartNoAxesColumnIcon,
+  SettingsIcon,
+} from "lucide-react";
 import type { ReactNode } from "react";
 import { T, useGT } from "gt-react";
 import { memo } from "react";
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 
 import { useAtomValue } from "@effect/atom-react";
-import { useEnvironmentIdentificationMode } from "../../hooks/useSettings";
+import { useClientSettings, useEnvironmentIdentificationMode } from "../../hooks/useSettings";
 import { shortcutLabelForCommand } from "../../keybindings";
 import {
   navigateHistory,
@@ -41,6 +47,7 @@ import { SidebarThreadUndoNotice } from "./SidebarThreadUndoNotice";
 import { SidebarProviderUpdatePill } from "./SidebarProviderUpdatePill";
 import { SidebarUpdateArchitectureWarning, SidebarUpdatePill } from "./SidebarUpdatePill";
 import { PullRequestGlyph } from "~/components/pullRequest/pullRequestIcons";
+import { openBeginnerGuide } from "../beginner/beginnerGuideBus";
 import { observeResize } from "~/lib/observeResize";
 
 export const SidebarChromeHeader = memo(function SidebarChromeHeader({
@@ -171,7 +178,7 @@ function SidebarBrand({ onBackdrop }: { onBackdrop: boolean }) {
   const gt = useGT();
   return (
     <Link
-      aria-label={gt("T3 Code home")}
+      aria-label={gt("Prism home")}
       className={cn(
         "relative z-10 ml-[var(--workspace-titlebar-content-left)] hidden h-7 w-fit min-w-0 shrink-0 items-center overflow-hidden rounded-md outline-hidden ring-ring focus-visible:ring-2 focus-visible:ring-inset md:flex",
         onBackdrop ? "text-white" : "text-foreground",
@@ -185,16 +192,15 @@ function SidebarBrand({ onBackdrop }: { onBackdrop: boolean }) {
 
 function SidebarBrandMark({ onBackdrop }: { onBackdrop: boolean }) {
   return (
-    <span className="inline-flex min-w-0 items-baseline gap-1 text-sm font-medium tracking-tight">
-      <T3Wordmark aria-label="T3" className="h-[1cap] w-auto shrink-0" />
+    <span className="inline-flex min-w-0 items-center gap-1.5 text-sm font-semibold tracking-tight">
+      <T3Wordmark aria-label="Prism" className="size-4 shrink-0" />
       <span
         className={cn(
           "truncate [text-box:trim-both_cap_alphabetic] supports-[text-box:trim-both_cap_alphabetic]:py-1",
-          onBackdrop ? "text-white/70" : "text-muted-foreground",
+          onBackdrop ? "text-white" : "text-foreground",
         )}
       >
-        {/* oxlint-disable-next-line t3code/no-untranslated-copy -- product wordmark */}
-        {"Code"}
+        {"Prism"}
       </span>
     </span>
   );
@@ -203,10 +209,12 @@ function SidebarBrandMark({ onBackdrop }: { onBackdrop: boolean }) {
 function SidebarUtilityItem({
   icon,
   label,
+  hint,
   onClick,
 }: {
   icon: ReactNode;
   label: string;
+  hint?: string | undefined;
   onClick: () => void;
 }) {
   return (
@@ -219,7 +227,10 @@ function SidebarUtilityItem({
             </SidebarMenuButton>
           }
         />
-        <TooltipPopup side="top">{label}</TooltipPopup>
+        <TooltipPopup side="top" className={hint ? "max-w-64 whitespace-normal" : undefined}>
+          <span className="block font-medium">{label}</span>
+          {hint ? <span className="mt-0.5 block text-2xs opacity-80">{hint}</span> : null}
+        </TooltipPopup>
       </Tooltip>
     </SidebarMenuItem>
   );
@@ -235,6 +246,7 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
   });
   const pullRequestsSupported = usePullRequestsSupported();
   const issuesSupported = useIssuesSupported();
+  const showBeginnerHints = useClientSettings((settings) => settings.showBeginnerHints);
   const closeMobileSidebar = () => {
     if (isMobile) {
       setOpenMobile(false);
@@ -261,6 +273,11 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
       setOpenMobile(false);
     }
     void navigate({ to: "/usage" });
+  };
+
+  const handleBeginnerGuideClick = () => {
+    closeMobileSidebar();
+    openBeginnerGuide("start");
   };
 
   const handleBackClick = () => {
@@ -290,6 +307,11 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
             <SidebarUtilityItem
               icon={<PullRequestGlyph.pullRequest />}
               label={gt("Pull requests")}
+              hint={
+                showBeginnerHints
+                  ? gt("Review & merge requests (PR) waiting to be merged into the main version.")
+                  : undefined
+              }
               onClick={handlePullRequestsClick}
             />
           ) : null}
@@ -297,13 +319,33 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
             <SidebarUtilityItem
               icon={<IssueGlyph.issue />}
               label={gt("Issues", { $context: "sidebar link to the list of issues" })}
+              hint={
+                showBeginnerHints
+                  ? gt("Task and bug tracker linked to your online repository.")
+                  : undefined
+              }
               onClick={handleIssuesClick}
             />
           ) : null}
           <SidebarUtilityItem
             icon={<ChartNoAxesColumnIcon />}
             label={gt("Usage")}
+            hint={
+              showBeginnerHints
+                ? gt("View AI model token usage and subscription quotas.")
+                : undefined
+            }
             onClick={handleUsageClick}
+          />
+          <SidebarUtilityItem
+            icon={<BookOpenIcon />}
+            label={gt("Beginner feature guide")}
+            hint={
+              showBeginnerHints
+                ? gt("Plain-language guide to Git, branches, worktrees, PRs, and permissions.")
+                : undefined
+            }
+            onClick={handleBeginnerGuideClick}
           />
         </>
       )}

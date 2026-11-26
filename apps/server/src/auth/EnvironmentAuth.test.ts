@@ -82,6 +82,68 @@ const requestMetadata = {
 it.layer(Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer))(
   "EnvironmentAuth.layer",
   (it) => {
+    it.effect("refuses mobile pairing and previously issued mobile sessions", () =>
+      Effect.gen(function* () {
+        const auth = yield* EnvironmentAuth.EnvironmentAuth;
+        const sessions = yield* SessionStore.SessionStore;
+        const clients = [
+          { deviceType: "mobile", os: "iOS" },
+          { deviceType: "tablet", os: "Android" },
+          { deviceType: "unknown", os: "Android" },
+        ] as const;
+        for (const client of clients) {
+          const pairing = yield* auth.issuePairingCredential({});
+          const browser = yield* auth
+            .createBrowserSession(pairing.credential, client)
+            .pipe(Effect.flip);
+          expect(browser._tag).toBe("ServerAuthInvalidCredentialError");
+          const exchange = yield* auth
+            .exchangeBootstrapCredentialForAccessToken(pairing.credential, undefined, client)
+            .pipe(Effect.flip);
+          expect(exchange._tag).toBe("ServerAuthInvalidCredentialError");
+          const desktop = yield* auth.createBrowserSession(pairing.credential, requestMetadata);
+          expect(desktop.response.authenticated).toBe(true);
+
+          const existing = yield* sessions.issue({
+            subject: "paired-client",
+            method: "bearer-access-token",
+            scopes: AuthAdministrativeClientScopes,
+            client,
+          });
+          const rejected = yield* auth
+            .authenticateHttpRequest(makeBearerRequest(existing.token))
+            .pipe(Effect.flip);
+          expect(rejected._tag).toBe("ServerAuthInvalidCredentialError");
+          const ticket = yield* sessions.issueWebSocketToken(existing.sessionId, {
+            audience: "rpc",
+          });
+          const socket = yield* auth
+            .authenticateWebSocketUpgrade(
+              {
+                ...makeBearerRequest(existing.token),
+                url: `/ws?wsTicket=${encodeURIComponent(ticket.token)}`,
+                originalUrl: `/ws?wsTicket=${encodeURIComponent(ticket.token)}`,
+              },
+              "rpc",
+            )
+            .pipe(Effect.flip);
+          expect(socket._tag).toBe("ServerAuthInvalidCredentialError");
+        }
+        const desktop = yield* auth.issueSession();
+        const request = makeBearerRequest(desktop.token);
+        const mobileBrowser = yield* auth
+          .authenticateHttpRequest({
+            ...request,
+            headers: {
+              ...request.headers,
+              "user-agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Mobile Safari",
+            },
+          })
+          .pipe(Effect.flip);
+        expect(mobileBrowser._tag).toBe("ServerAuthInvalidCredentialError");
+      }).pipe(Effect.provide(layerEnvironmentAuth())),
+    );
+
     it.effect("uses the reusable dev cookie without overriding a normal scoped cookie", () =>
       Effect.gen(function* () {
         const serverAuth = yield* EnvironmentAuth.EnvironmentAuth;
@@ -844,15 +906,15 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer))(
             makeCookieRequest(sessions.cookieName, administrativeExchange.sessionToken),
           );
           const pairingCredential = yield* serverAuth.issuePairingCredential({
-            label: "Julius iPhone",
+            label: "Julius laptop",
           });
           const listedPairingLinks = yield* serverAuth.listPairingLinks();
           const clientExchange = yield* serverAuth.createBrowserSession(
             pairingCredential.credential,
             {
               ...requestMetadata,
-              deviceType: "mobile",
-              os: "iOS",
+              deviceType: "desktop",
+              os: "macOS",
               browser: "Safari",
               ipAddress: "192.168.1.88",
             },
@@ -886,7 +948,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer))(
 
           expect(listedPairingLinks.map((entry) => entry.id)).toContain(pairingCredential.id);
           expect(listedPairingLinks.find((entry) => entry.id === pairingCredential.id)?.label).toBe(
-            "Julius iPhone",
+            "Julius laptop",
           );
           expect(clientsBeforeRevoke).toHaveLength(2);
           expect(
@@ -900,11 +962,11 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer))(
           expect(
             clientsBeforeRevoke.find((entry) => entry.sessionId === clientSession.sessionId)?.client
               .label,
-          ).toBe("Julius iPhone");
+          ).toBe("Julius laptop");
           expect(
             clientsBeforeRevoke.find((entry) => entry.sessionId === clientSession.sessionId)?.client
               .deviceType,
-          ).toBe("mobile");
+          ).toBe("desktop");
           expect(revokedCount).toBe(1);
           expect(clientsAfterRevoke).toHaveLength(1);
           expect(clientsAfterRevoke[0]?.sessionId).toBe(administrativeSession.sessionId);

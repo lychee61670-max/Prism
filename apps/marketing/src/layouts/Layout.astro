@@ -4,9 +4,7 @@ import appIcon from "../assets/icon.webp";
 import socialCard from "../assets/social-card.webp";
 import "@fontsource-variable/inter";
 import {
-  ANDROID_PLAY_STORE_URL,
   GITHUB_REPOSITORY_URL,
-  IOS_APP_STORE_URL,
 } from "../lib/site";
 import { MARKETING_STATS } from "../lib/stats";
 import { type JsonLd, jsonLdGraph, organizationJsonLd, websiteJsonLd } from "../lib/seo";
@@ -76,7 +74,7 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
     <meta name="description" content={description} />
     {noindex ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={canonicalUrl} />}
     <meta property="og:type" content="website" />
-    <meta property="og:site_name" content="T3 Code" />
+    <meta property="og:site_name" content="Prism" />
     <meta property="og:url" content={canonicalUrl} />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
@@ -111,13 +109,16 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
           <a href={homeHref} class="nav-brand" aria-label={t.homeLabel}>
             <svg
               class="nav-brand-mark"
-              viewBox="15.5309 37 94.3941 56.96"
+              viewBox="27.875 27.875 72.25 72.25"
               fill="currentColor"
               aria-hidden="true"
             >
-              <path d="M33.4509 93V47.56H15.5309V37H64.3309V47.56H46.4109V93H33.4509ZM86.7253 93.96C82.832 93.96 78.9653 93.4533 75.1253 92.44C71.2853 91.3733 68.032 89.88 65.3653 87.96L70.4053 78.04C72.5386 79.5867 75.0186 80.8133 77.8453 81.72C80.672 82.6267 83.5253 83.08 86.4053 83.08C89.6586 83.08 92.2186 82.44 94.0853 81.16C95.952 79.88 96.8853 78.12 96.8853 75.88C96.8853 73.7467 96.0586 72.0667 94.4053 70.84C92.752 69.6133 90.0853 69 86.4053 69H80.4853V60.44L96.0853 42.76L97.5253 47.4H68.1653V37H107.365V45.4L91.8453 63.08L85.2853 59.32H89.0453C95.9253 59.32 101.125 60.8667 104.645 63.96C108.165 67.0533 109.925 71.0267 109.925 75.88C109.925 79.0267 109.099 81.9867 107.445 84.76C105.792 87.48 103.259 89.6933 99.8453 91.4C96.432 93.1067 92.0586 93.96 86.7253 93.96Z" />
+              <path d="M28.625 36.875h12.125v12.25H28.625ZM41.625 49.875h11.875v11.625H41.625ZM28.625 61.125h13.625v14.75H28.625ZM54 62.875h11.875v11.625H54ZM39.875 73.625h14.875v14.875H39.875ZM66.75 75h12.125v12.125H66.75ZM27.875 84.5h16v15.625h-16ZM52 86.375h15v13.75H52ZM77.375 86.375h14.25v13.75H77.375Z" />
+              <path d="M42.875 27.875h9.25V35h-9.25ZM56 38.25h8.625v9.5H56ZM67.875 51h9.5v9.25h-9.5ZM80.25 63.875h8.625V73H80.25Z" fill-opacity="0.78" />
+              <path d="M69.625 28.125h6.5V33.5h-6.5ZM81.875 40.25h6.75v6.5h-6.75ZM94.75 53h5.375v6.25H94.75Z" fill-opacity="0.58" />
+              <path d="M95.875 28.375H100V33h-4.125Z" fill-opacity="0.42" />
             </svg>
-            <span class="nav-brand-name">Code</span>
+            <span class="nav-brand-name">Prism</span>
           </a>
           <div class="nav-right">
             {localizedPath && (
@@ -168,6 +169,7 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
       </nav>
 
       <main class="main">
+        <aside class="fork-notice">{t.forkNotice}</aside>
         <slot />
       </main>
 
@@ -185,14 +187,12 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
               loading="lazy"
               decoding="async"
             />
-            <span>&copy; {new Date().getFullYear()} T3 Tools Inc · {t.mitLicensed}</span>
+            <span>&copy; {new Date().getFullYear()} Hylexfonder · {t.mitLicensed}</span>
           </div>
           <div class="footer-links">
             <a href={GITHUB_REPOSITORY_URL} target="_blank" rel="noopener noreferrer">GitHub</a>
             <a href="https://discord.gg/jn4EGJjrvv" target="_blank" rel="noopener noreferrer">Discord</a>
             <a href={downloadHref}>{t.download}</a>
-            <a href={IOS_APP_STORE_URL} target="_blank" rel="noopener noreferrer">{t.iosApp}</a>
-            <a href={ANDROID_PLAY_STORE_URL} target="_blank" rel="noopener noreferrer">{t.androidApp}</a>
             <a href="/terms-of-service">{t.terms}</a>
             <a href="/privacy-policy">{t.privacy}</a>
             <a href="/security-policy">{t.security}</a>
@@ -404,6 +404,14 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
 </style>
 
 <style>
+  .fork-notice {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 20px 24px;
+    color: var(--fg-muted);
+    font-size: 0.875rem;
+    line-height: 1.6;
+  }
   .page {
     min-height: 100vh;
     display: flex;

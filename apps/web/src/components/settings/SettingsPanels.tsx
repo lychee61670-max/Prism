@@ -36,10 +36,15 @@ import { createModelSelection, pickModelSelection } from "@t3tools/shared/model"
 import { resolvePastedPath } from "@t3tools/shared/path";
 import * as Equal from "effect/Equal";
 import * as Schema from "effect/Schema";
-import { APP_VERSION, HOSTED_APP_CHANNEL, HOSTED_APP_CHANNEL_LABEL } from "../../branding";
+import {
+  APP_DEVELOPER_NAME,
+  APP_VERSION,
+  HOSTED_APP_CHANNEL,
+  HOSTED_APP_CHANNEL_LABEL,
+} from "../../branding";
 import { AboutVersionTitle } from "./AboutVersionTitle";
+import { openBeginnerGuide } from "../beginner/beginnerGuideBus";
 import { CliCommandSettingsRow } from "./CliCommandSettingsRow";
-import { MobileAppSettingsRow } from "./MobileAppSettingsRow";
 import {
   canCheckForUpdate,
   getDesktopUpdateActionError,
@@ -72,7 +77,7 @@ import { ProjectDefaultsSettings } from "./ProjectDefaultsSettings";
 import { ThreadTitleInstructionsSettings } from "./ThreadTitleInstructionsSettings";
 import { SnoozePresetsRow } from "./SnoozePresetsSettings";
 import { useDesktopUpdateState } from "../../state/desktopUpdate";
-import { managedTelemetryOffMessage, usePrimaryManagedPolicy } from "../../state/managedPolicy";
+import { usePrimaryManagedPolicy } from "../../state/managedPolicy";
 import {
   getTextGenerationModelOptionsByInstance,
   resolveAppModelSelectionState,
@@ -529,6 +534,9 @@ export function useSettingsRestore(onRestored?: () => void) {
       ? [gt("Environment identification")]
       : []),
     ...(settings.language !== DEFAULT_UNIFIED_SETTINGS.language ? [gt("Language")] : []),
+    ...(settings.showBeginnerHints !== DEFAULT_UNIFIED_SETTINGS.showBeginnerHints
+      ? [gt("Beginner guides & pre-action explanations")]
+      : []),
     ...(settings.timestampFormat !== DEFAULT_UNIFIED_SETTINGS.timestampFormat
       ? [gt("Time format")]
       : []),
@@ -716,6 +724,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       effortDisplay: DEFAULT_UNIFIED_SETTINGS.effortDisplay,
       mathRenderingEnabled: DEFAULT_UNIFIED_SETTINGS.mathRenderingEnabled,
       language: DEFAULT_UNIFIED_SETTINGS.language,
+      showBeginnerHints: DEFAULT_UNIFIED_SETTINGS.showBeginnerHints,
       timestampFormat: DEFAULT_UNIFIED_SETTINGS.timestampFormat,
       notificationMode: DEFAULT_UNIFIED_SETTINGS.notificationMode,
       inAppNotificationsEnabled: DEFAULT_UNIFIED_SETTINGS.inAppNotificationsEnabled,
@@ -1178,6 +1187,46 @@ export function GeneralSettingsPanel() {
                 ))}
               </SelectPopup>
             </Select>
+          }
+        />
+        <SettingsRow
+          {...setting("beginner-hints")}
+          description={
+            <T>
+              Show zero-coding starter templates on the home screen and plain-language explanations
+              before Git, branch, and workspace actions.
+            </T>
+          }
+          resetAction={
+            settings.showBeginnerHints !== DEFAULT_UNIFIED_SETTINGS.showBeginnerHints ? (
+              <SettingResetButton
+                ariaLabel={gt("Reset beginner guides to default")}
+                onClick={() =>
+                  updateSettings({
+                    showBeginnerHints: DEFAULT_UNIFIED_SETTINGS.showBeginnerHints,
+                  })
+                }
+              />
+            ) : null
+          }
+          control={
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="xs"
+                onClick={() => openBeginnerGuide("start")}
+              >
+                <T>Open guide</T>
+              </Button>
+              <Switch
+                aria-label={gt("Beginner guides & pre-action explanations")}
+                checked={settings.showBeginnerHints}
+                onCheckedChange={(checked) =>
+                  updateSettings({ showBeginnerHints: Boolean(checked) })
+                }
+              />
+            </div>
           }
         />
         <SettingsRow
@@ -2526,11 +2575,9 @@ export function MaintenanceSettingsPanel() {
 export function AboutSettingsPanel() {
   const setting = useSearchableSetting();
   const gt = useGT();
-  const messages = useMessages();
   const primaryPolicy = usePrimaryManagedPolicy();
   // The Welcome page sets up this computer, so it needs one.
   const primaryEnvironmentId = usePrimaryEnvironmentId();
-  const telemetryOff = managedTelemetryOffMessage(primaryPolicy, messages);
   return (
     <SettingsPageContainer>
       <SettingsSection id="about" title={gt("App")}>
@@ -2567,7 +2614,16 @@ export function AboutSettingsPanel() {
             />
           </>
         )}
-        <MobileAppSettingsRow />
+        <SettingsRow
+          id="app-developer"
+          title={gt("Developer")}
+          description={gt("Published and maintained by {developer}.", {
+            developer: APP_DEVELOPER_NAME,
+          })}
+          control={
+            <span className="text-xs font-medium text-foreground">{APP_DEVELOPER_NAME}</span>
+          }
+        />
         {primaryEnvironmentId === null ? null : (
           <SettingsRow
             {...setting("welcome-page")}
@@ -2584,11 +2640,9 @@ export function AboutSettingsPanel() {
       <SettingsSection id="legal" title={gt("Legal")}>
         <SettingsRow
           {...setting("privacy-policy")}
-          description={
-            telemetryOff === undefined
-              ? gt("How we handle your data, including the anonymous usage data T3 Code collects.")
-              : gt("How we handle your data. {telemetryOff}", { telemetryOff })
-          }
+          description={gt(
+            "Upstream privacy policy. Prism does not send upstream usage analytics or crash reports.",
+          )}
           control={
             <Button
               render={<a href={PRIVACY_POLICY_URL} target="_blank" rel="noreferrer noopener" />}
@@ -2601,7 +2655,7 @@ export function AboutSettingsPanel() {
         />
         <SettingsRow
           {...setting("open-source-licenses")}
-          description={gt("Notices for dependencies, assets, and optional tools used by T3 Code.")}
+          description={gt("Notices for dependencies, assets, and optional tools used by Prism.")}
           control={
             <Button
               render={<Link to="/settings/open-source-licenses" />}

@@ -14,7 +14,14 @@ import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environ
 import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 import { msg, T, useGT, useMessages } from "gt-react";
 import { m as resolveMessage } from "../i18n/messages";
-import { FolderGit2Icon, FolderGitIcon, FolderIcon, PlusIcon, ScaleIcon } from "lucide-react";
+import {
+  BookOpenIcon,
+  FolderGit2Icon,
+  FolderGitIcon,
+  FolderIcon,
+  PlusIcon,
+  ScaleIcon,
+} from "lucide-react";
 import {
   type Ref,
   type MouseEvent as ReactMouseEvent,
@@ -77,6 +84,8 @@ import { Tooltip, TooltipPopup, TooltipTrigger } from "./ui/tooltip";
 import { MiddleTruncate } from "./ui/middle-truncate";
 import { ComposerSurface } from "./chat/ComposerSurface";
 import { useComposerMenuProps } from "./chat/composerEventScope";
+import { openBeginnerGuide } from "./beginner/beginnerGuideBus";
+import { useClientSettings } from "../hooks/useSettings";
 import { cn } from "~/lib/utils";
 
 import { observeResize } from "~/lib/observeResize";
@@ -206,6 +215,7 @@ const RunContextSelector = memo(function RunContextSelector({
 }: RunContextSelectorProps) {
   const gt = useGT();
   const m = useMessages();
+  const showBeginnerHints = useClientSettings((settings) => settings.showBeginnerHints);
   const composerFloatingLayerProps = useComposerMenuProps();
   const activeEnvironment =
     availableEnvironments?.find((env) => env.environmentId === environmentId) ?? null;
@@ -347,8 +357,10 @@ const RunContextSelector = memo(function RunContextSelector({
         side={isPanel ? "bottom" : "top"}
         className={
           isPanel
-            ? "w-(--anchor-width)"
-            : previousWorktreeLabel
+            ? showBeginnerHints
+              ? "min-w-68 w-(--anchor-width)"
+              : "w-(--anchor-width)"
+            : previousWorktreeLabel || showBeginnerHints
               ? "w-[min(21rem,calc(100vw-2rem))]"
               : undefined
         }
@@ -451,19 +463,36 @@ const RunContextSelector = memo(function RunContextSelector({
                 value="local"
                 closeOnClick
               >
-                <span className="flex min-w-0 items-center gap-1.5">
-                  {activeWorktreePath ? (
-                    <FolderGitIcon className="size-3" />
-                  ) : (
-                    <FolderIcon className="size-3" />
-                  )}
-                  <MiddleTruncate value={resolveCurrentWorkspaceLabel(activeWorktreePath, m)} />
+                <span className="flex min-w-0 flex-col gap-0.5 py-0.5">
+                  <span className="flex min-w-0 items-center gap-1.5">
+                    {activeWorktreePath ? (
+                      <FolderGitIcon className="size-3 shrink-0" />
+                    ) : (
+                      <FolderIcon className="size-3 shrink-0" />
+                    )}
+                    <MiddleTruncate value={resolveCurrentWorkspaceLabel(activeWorktreePath, m)} />
+                  </span>
+                  {showBeginnerHints ? (
+                    <span className="text-2xs leading-snug font-normal text-muted-foreground">
+                      <T>Edits files directly inside your current folder (best for quick tasks).</T>
+                    </span>
+                  ) : null}
                 </span>
               </MenuRadioItem>
               <MenuRadioItem disabled={envModeLocked} value="worktree" closeOnClick>
-                <span className="flex min-w-0 items-center gap-1.5">
-                  <FolderGit2Icon className="size-3" />
-                  <span className="min-w-0 truncate">{resolveEnvModeLabel("worktree", m)}</span>
+                <span className="flex min-w-0 flex-col gap-0.5 py-0.5">
+                  <span className="flex min-w-0 items-center gap-1.5">
+                    <FolderGit2Icon className="size-3 shrink-0" />
+                    <span className="min-w-0 truncate">{resolveEnvModeLabel("worktree", m)}</span>
+                  </span>
+                  {showBeginnerHints ? (
+                    <span className="text-2xs leading-snug font-normal text-muted-foreground">
+                      <T>
+                        Uses a separate folder for this branch. Shares the project&apos;s Git
+                        history.
+                      </T>
+                    </span>
+                  ) : null}
                 </span>
               </MenuRadioItem>
               {previousWorktreeLabel ? (
@@ -472,6 +501,17 @@ const RunContextSelector = memo(function RunContextSelector({
                 </MenuRadioItem>
               ) : null}
             </MenuRadioGroup>
+            {showBeginnerHints ? (
+              <>
+                <MenuSeparator />
+                <MenuItem onClick={() => openBeginnerGuide("git")}>
+                  <BookOpenIcon className="size-3.5 text-muted-foreground" aria-hidden />
+                  <span className="text-xs text-muted-foreground">
+                    <T>What is a worktree? Open beginner guide</T>
+                  </span>
+                </MenuItem>
+              </>
+            ) : null}
           </MenuGroup>
         ) : null}
       </MenuPopup>

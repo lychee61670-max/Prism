@@ -32,6 +32,7 @@ import { useDeadlinePassed } from "../hooks/useDeadline";
 import { useNowSecond } from "../hooks/useNowSecond";
 import { flushSync } from "react-dom";
 import {
+  BookOpenIcon,
   CheckIcon,
   ChevronDownIcon,
   CloudDownloadIcon,
@@ -84,7 +85,14 @@ import {
   DialogTitle,
 } from "~/components/ui/dialog";
 import { Input } from "~/components/ui/input";
-import { Menu, MenuItem, MenuItemLabel, MenuPopup, MenuTrigger } from "~/components/ui/menu";
+import {
+  Menu,
+  MenuItem,
+  MenuItemLabel,
+  MenuPopup,
+  MenuSeparator,
+  MenuTrigger,
+} from "~/components/ui/menu";
 import { Popover, PopoverPopup, PopoverTrigger } from "~/components/ui/popover";
 import { ScrollArea } from "~/components/ui/scroll-area";
 import { Textarea } from "~/components/ui/textarea";
@@ -135,6 +143,7 @@ import { sourceControlClients } from "@t3tools/client-runtime/source-control-cli
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { formatDiffCount } from "@t3tools/client-runtime/diff-count";
 import { ChangeBreakdownGrid } from "./pullRequest/ChangeBreakdownGrid";
+import { openBeginnerGuide } from "./beginner/beginnerGuideBus";
 import { useOpenLink } from "~/browser/useOpenLink";
 
 /** The folder a Git actions control acts on: a thread's own folder or a tracked repository. */
@@ -1068,6 +1077,7 @@ function CheckoutGitActionsControl({
   const hasPrimaryRemote = gitStatus?.hasPrimaryRemote ?? false;
   const gitStatusForActions = gitStatus;
   const ignoreWhitespaceSetting = useClientSettings((settings) => settings.diffIgnoreWhitespace);
+  const showBeginnerHints = useClientSettings((settings) => settings.showBeginnerHints);
   const ignoreWhitespace =
     useDiffPanelSessionStore((state) => state.ignoreWhitespace) ?? ignoreWhitespaceSetting;
   const { canReadFiles } = useFilesystemReadAccess(activeEnvironmentId, messages);
@@ -1516,6 +1526,16 @@ function CheckoutGitActionsControl({
           );
         }
 
+        const beginnerActionHint = !showBeginnerHints
+          ? null
+          : item.id === "commit"
+            ? gt("Saves a local checkpoint on your computer (nothing uploaded).")
+            : item.id === "push"
+              ? gt("Uploads your saved commits to the online repository.")
+              : gt(
+                  "Opens a review request for your branch. The target branch changes when merged.",
+                );
+
         return (
           <MenuItem
             key={`${item.id}-${item.label}`}
@@ -1525,7 +1545,14 @@ function CheckoutGitActionsControl({
             }}
           >
             <GitActionItemIcon icon={item.icon} SourceControlIcon={SourceControlIcon} />
-            <MenuItemLabel>{item.label}</MenuItemLabel>
+            <span className="flex min-w-0 flex-1 flex-col gap-0.5 py-0.5">
+              <MenuItemLabel>{item.label}</MenuItemLabel>
+              {beginnerActionHint ? (
+                <span className="whitespace-normal text-2xs leading-snug font-normal text-muted-foreground">
+                  {beginnerActionHint}
+                </span>
+              ) : null}
+            </span>
           </MenuItem>
         );
       })}
@@ -1537,10 +1564,28 @@ function CheckoutGitActionsControl({
           }}
         >
           <CloudUploadIcon />
-          <MenuItemLabel>
-            <T>Publish repository...</T>
-          </MenuItemLabel>
+          <span className="flex min-w-0 flex-1 flex-col gap-0.5 py-0.5">
+            <MenuItemLabel>
+              <T>Publish repository...</T>
+            </MenuItemLabel>
+            {showBeginnerHints ? (
+              <span className="whitespace-normal text-2xs leading-snug font-normal text-muted-foreground">
+                <T>Creates an online repository so you can back up or share this project.</T>
+              </span>
+            ) : null}
+          </span>
         </MenuItem>
+      ) : null}
+      {showBeginnerHints ? (
+        <>
+          <MenuSeparator />
+          <MenuItem onClick={() => openBeginnerGuide("actions")}>
+            <BookOpenIcon className="size-3.5 text-muted-foreground" aria-hidden />
+            <span className="text-xs text-muted-foreground">
+              <T>What do Commit, Push & PR mean?</T>
+            </span>
+          </MenuItem>
+        </>
       ) : null}
       {isDetachedHead && (
         <p className="px-2 py-1.5 text-xs text-warning">
@@ -1564,19 +1609,33 @@ function CheckoutGitActionsControl({
   return (
     <>
       {!showActions ? null : !isRepo ? (
-        <ThreadDetailsControl
-          size="xs"
-          variant="ghost"
-          part="row"
-          panel
-          disabled={!canWriteSourceControl || initAction.isPending}
-          onClick={initializeGit}
-        >
-          <GitBranchPlusIcon className="size-3.5" aria-hidden />
-          <span className={cn("ml-0.5", THREAD_DETAILS_PANEL_LABEL_CLASS)}>
-            {initAction.isPending ? <T>Initializing...</T> : <T>Initialize Git</T>}
-          </span>
-        </ThreadDetailsControl>
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <ThreadDetailsControl
+                size="xs"
+                variant="ghost"
+                part="row"
+                panel
+                disabled={!canWriteSourceControl || initAction.isPending}
+                onClick={initializeGit}
+              />
+            }
+          >
+            <GitBranchPlusIcon className="size-3.5" aria-hidden />
+            <span className={cn("ml-0.5", THREAD_DETAILS_PANEL_LABEL_CLASS)}>
+              {initAction.isPending ? <T>Initializing...</T> : <T>Initialize Git</T>}
+            </span>
+          </TooltipTrigger>
+          {showBeginnerHints ? (
+            <TooltipPopup side="top" className="max-w-72 whitespace-normal">
+              <T>
+                Sets up local version tracking. Save a checkpoint with Commit before changing files.
+                Initialization does not upload anything.
+              </T>
+            </TooltipPopup>
+          ) : null}
+        </Tooltip>
       ) : quietEmptyDraft || (compact && !gitActionProgress && !visibleInlineSuccess) ? null : (
         <div
           role="group"
@@ -1669,7 +1728,42 @@ function CheckoutGitActionsControl({
                   {quickAction.label}
                 </span>
               </TooltipTrigger>
-              <TooltipPopup side="top">{quickAction.label}</TooltipPopup>
+              <TooltipPopup
+                side="top"
+                className={showBeginnerHints ? "max-w-72 whitespace-normal" : undefined}
+              >
+                {showBeginnerHints
+                  ? quickAction.kind === "open_publish"
+                    ? gt(
+                        "Publish repository: creates a remote repository and uploads this folder so you can back it up or share it.",
+                      )
+                    : quickAction.kind === "run_pull"
+                      ? gt(
+                          "Pull: downloads newer changes from the remote repository into your local folder.",
+                        )
+                      : quickAction.action === "commit"
+                        ? gt(
+                            "Commit: saves a local version snapshot of your file edits on this computer. Nothing is uploaded yet.",
+                          )
+                        : quickAction.action === "commit_push"
+                          ? gt(
+                              "Commit & push: saves a local snapshot and uploads it to the remote repository.",
+                            )
+                          : quickAction.action === "commit_push_pr"
+                            ? gt(
+                                "Commit, push & create PR: saves, uploads, and opens a pull request (PR) so changes can be reviewed before merging.",
+                              )
+                            : quickAction.action === "push"
+                              ? gt(
+                                  "Push: uploads your saved local commits to the remote repository.",
+                                )
+                              : quickAction.action === "create_pr"
+                                ? gt(
+                                    "Create PR: opens a pull request (PR) proposing to merge your branch into the main branch after review.",
+                                  )
+                                : quickAction.label
+                  : quickAction.label}
+              </TooltipPopup>
             </Tooltip>
           )}
           {!gitActionProgress ? (
@@ -1709,7 +1803,13 @@ function CheckoutGitActionsControl({
                     <T>Git action options</T>
                   </TooltipPopup>
                 </Tooltip>
-                <MenuPopup align="end" anchor={panelAnchorRef} className="w-(--anchor-width)">
+                <MenuPopup
+                  align="end"
+                  anchor={panelAnchorRef}
+                  className={
+                    showBeginnerHints ? "min-w-72 w-(--anchor-width)" : "w-(--anchor-width)"
+                  }
+                >
                   {gitItems}
                 </MenuPopup>
               </Menu>
@@ -1780,6 +1880,18 @@ function CheckoutGitActionsControl({
                 breakdown={changesBreakdown}
                 total={{ additions: changesTotals.insertions, deletions: changesTotals.deletions }}
               />
+              {showBeginnerHints ? (
+                <p className="mt-1.5 border-t border-border/60 pt-1.5 text-2xs text-muted-foreground">
+                  <T>Click to review every edited line (read-only, viewing changes nothing).</T>
+                </p>
+              ) : null}
+            </TooltipPopup>
+          ) : showBeginnerHints ? (
+            <TooltipPopup side="bottom" className="max-w-72 whitespace-normal">
+              <T>
+                Changes (Diff): read-only view showing added (+) and removed (-) lines. Opening it
+                never modifies your files.
+              </T>
             </TooltipPopup>
           ) : null}
         </Tooltip>
@@ -1955,6 +2067,18 @@ function CheckoutGitActionsControl({
                 size="sm"
               />
             </div>
+            {showBeginnerHints ? (
+              <div className="rounded-lg border border-border/70 bg-muted/40 px-3 py-2 text-xs leading-relaxed text-muted-foreground">
+                <span className="font-medium text-foreground">
+                  <T>What happens next: </T>
+                </span>
+                <T>
+                  Commit records the included changes in local Git history without uploading.
+                  Choosing &quot;Commit on new branch&quot; records them on another branch in the
+                  same folder.
+                </T>
+              </div>
+            ) : null}
           </DialogPanel>
           <DialogFooter variant="bare">
             <Button
@@ -2012,6 +2136,18 @@ function CheckoutGitActionsControl({
               {pendingDefaultBranchActionCopy?.title ?? gt("Run action on default branch?")}
             </DialogTitle>
             <DialogDescription>{pendingDefaultBranchActionCopy?.description}</DialogDescription>
+            {showBeginnerHints ? (
+              <p className="rounded-lg border border-border/70 bg-muted/40 px-3 py-2 text-xs leading-relaxed text-muted-foreground">
+                <span className="font-medium text-foreground">
+                  <T>Beginner tip: </T>
+                </span>
+                <T>
+                  The default branch is usually the main version. Choosing &quot;Check out feature
+                  branch &amp; continue&quot; switches this folder to another branch before running
+                  the action.
+                </T>
+              </p>
+            ) : null}
             {featureBranchUnavailableReason && (
               <p className="text-xs text-muted-foreground">{featureBranchUnavailableReason}</p>
             )}

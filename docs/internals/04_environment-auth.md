@@ -8,7 +8,7 @@ model.
 ## Scoped sessions and delegation
 
 - **Narrowing only.** Pairing delegates a set of scopes. Exchanging a bootstrap credential can
-  narrow a grant, never widen it. Client labels and device metadata have no authorization role.
+  narrow a grant, never widen it. Client labels and device metadata never grant authority. Prism rejects phone and tablet client metadata for compatibility, including previously paired sessions; that classification is not a device security boundary.
 - **`access:write` hands out what the session holds and revokes anything.** Every route that
   returns a credential to the caller requires `access:write` and every scope that credential
   carries: a pairing link, an MCP sign-in approval, a link code from a linked environment, and a
