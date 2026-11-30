@@ -3317,7 +3317,7 @@ it.effect("publishes edits made before the restored settings watch is registered
 
 const decodeMcpTestServerSettings = Schema.decodeUnknownSync(ServerSettings);
 
-it("redacts MCP server env and header values for clients", () => {
+it("redacts sensitive MCP server env and header values while keeping ordinary values plain", () => {
   const settings = decodeMcpTestServerSettings({
     mcpServers: {
       filesystem: {
@@ -3325,13 +3325,16 @@ it("redacts MCP server env and header values for clients", () => {
         enabled: true,
         command: "npx",
         args: ["-y", "@modelcontextprotocol/server-filesystem"],
-        env: { API_KEY: "super-secret-env", EMPTY: "" },
+        env: { API_KEY: "super-secret-env", LOG_LEVEL: "info", EMPTY_TOKEN: "" },
       },
       remote: {
         transport: "http",
         enabled: true,
         url: "https://mcp.example.com/mcp",
-        headers: { Authorization: "Bearer super-secret-token" },
+        headers: {
+          Authorization: "Bearer super-secret-token",
+          Accept: "application/json",
+        },
       },
     },
   });
@@ -3343,12 +3346,12 @@ it("redacts MCP server env and header values for clients", () => {
     enabled: true,
     command: "npx",
     args: ["-y", "@modelcontextprotocol/server-filesystem"],
-    env: { API_KEY: SECRET_REDACTED, EMPTY: "" },
+    env: { API_KEY: SECRET_REDACTED, LOG_LEVEL: "info", EMPTY_TOKEN: "" },
   });
   assert.deepEqual(redacted.mcpServers.remote, {
     transport: "http",
     enabled: true,
     url: "https://mcp.example.com/mcp",
-    headers: { Authorization: SECRET_REDACTED },
+    headers: { Authorization: SECRET_REDACTED, Accept: "application/json" },
   });
 });

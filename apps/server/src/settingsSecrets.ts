@@ -29,6 +29,13 @@ import {
 
 export const SECRET_REDACTED = "\u2022\u2022\u2022\u2022\u2022\u2022";
 
+const SENSITIVE_MCP_KEY_PATTERN =
+  /(?:auth|token|secret|password|passwd|pwd|api[_-]?key|access[_-]?key|private[_-]?key|client[_-]?secret|signing[_-]?key|cookie|credential|bearer|jwt|session|key)/i;
+
+function isSensitiveMcpEntryKey(key: string): boolean {
+  return SENSITIVE_MCP_KEY_PATTERN.test(key);
+}
+
 const providerSecretFields = new Map([
   ["codex", secretSettingsFields(CodexSettings)],
   ["claudeAgent", secretSettingsFields(ClaudeSettings)],
@@ -126,12 +133,13 @@ export function mapSettingsSecrets(
   ): Record<string, string> =>
     Object.fromEntries(
       Object.entries(entries).map(([key, value]) => {
+        const sensitive = isSensitiveMcpEntryKey(key);
         const result = map({
           secretName: `${prefix}-${encode(key)}`,
           kind: "field",
           value,
-          redacted: value === SECRET_REDACTED,
-          sensitive: true,
+          redacted: sensitive && value === SECRET_REDACTED,
+          sensitive,
         });
         return [key, result.redacted ? SECRET_REDACTED : result.value] as const;
       }),
