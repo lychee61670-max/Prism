@@ -267,8 +267,17 @@ jobs:
 
       - name: Merge Windows update manifests and checksums
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.prepare.outputs.release_tag }}
         run: |
           set -euo pipefail
+          mkdir -p existing-release
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release download "$RELEASE_TAG" --pattern "latest.yml" --dir existing-release >/dev/null 2>&1 || true
+            gh release download "$RELEASE_TAG" --pattern "SHA256SUMS-win.txt" --dir existing-release >/dev/null 2>&1 || true
+          fi
+
           if [[ -f release-assets/latest-win-x64.yml && -f release-assets/latest-win-arm64.yml ]]; then
             node scripts/merge-update-manifests.ts --platform win \
               release-assets/latest-win-x64.yml \
@@ -281,8 +290,36 @@ jobs:
             mv release-assets/latest-win-arm64.yml release-assets/latest.yml
           fi
 
+          if [[ -f existing-release/latest.yml && -f release-assets/latest.yml ]]; then
+            node --input-type=module -e '
+              import fs from "node:fs";
+              import { parseUpdateManifest, serializeUpdateManifest } from "./scripts/lib/update-manifest.ts";
+              const existing = parseUpdateManifest(fs.readFileSync("existing-release/latest.yml", "utf8"), "existing-release/latest.yml", "Windows");
+              const incoming = parseUpdateManifest(fs.readFileSync("release-assets/latest.yml", "utf8"), "release-assets/latest.yml", "Windows");
+              if (existing.version !== incoming.version) {
+                throw new Error(`Existing release latest.yml version (${existing.version}) does not match incoming (${incoming.version}).`);
+              }
+              const filesByUrl = new Map(existing.files.map((file) => [file.url, file]));
+              for (const file of incoming.files) {
+                filesByUrl.set(file.url, file);
+              }
+              const merged = {
+                version: incoming.version,
+                releaseDate: incoming.releaseDate >= existing.releaseDate ? incoming.releaseDate : existing.releaseDate,
+                files: [...filesByUrl.values()],
+                extras: { ...existing.extras, ...incoming.extras },
+              };
+              fs.writeFileSync("release-assets/latest.yml", serializeUpdateManifest(merged, { platformLabel: "Windows" }));
+            '
+          fi
+
           if compgen -G "release-assets/SHA256SUMS-win-*.txt" > /dev/null; then
-            cat release-assets/SHA256SUMS-win-*.txt | sort -k2 > release-assets/SHA256SUMS-win.txt
+            {
+              if [[ -f existing-release/SHA256SUMS-win.txt ]]; then
+                cat existing-release/SHA256SUMS-win.txt
+              fi
+              cat release-assets/SHA256SUMS-win-*.txt
+            } | awk 'NF >= 2 { entries[$2] = $0 } END { for (name in entries) print entries[name] }' | sort -k2 > release-assets/SHA256SUMS-win.txt
             rm -f release-assets/SHA256SUMS-win-*.txt
           fi
           ls -la release-assets
