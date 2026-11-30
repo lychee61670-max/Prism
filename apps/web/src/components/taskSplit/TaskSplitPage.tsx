@@ -113,11 +113,13 @@ function TaskSplitSectionObserver({
   environmentId,
   sectionId,
   threadId,
+  cachedOutput,
   onProgressSync,
 }: {
   readonly environmentId: EnvironmentId | null;
   readonly sectionId: string;
   readonly threadId: ThreadId;
+  readonly cachedOutput: string;
   readonly onProgressSync: (input: {
     readonly sectionId: string;
     readonly status: TaskSplitSectionStatus;
@@ -127,15 +129,17 @@ function TaskSplitSectionObserver({
   const threadState = useEnvironmentThread(environmentId, threadId);
   const projection = Option.getOrUndefined(threadState.data);
   const progress = extractThreadProgress(projection);
+  const effectiveStatus: TaskSplitSectionStatus =
+    progress.status === "idle" && cachedOutput.length > 0 ? "completed" : progress.status;
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keeps running section outputs synced into the merged answer while Step 2 cards are unmounted
   useEffect(() => {
     onProgressSync({
       sectionId,
-      status: progress.status,
+      status: effectiveStatus,
       outputText: progress.outputText,
     });
-  }, [onProgressSync, progress.outputText, progress.status, sectionId]);
+  }, [effectiveStatus, onProgressSync, progress.outputText, sectionId]);
 
   return null;
 }
@@ -893,6 +897,7 @@ export function TaskSplitPage() {
                 environmentId={activeEnvironmentId}
                 sectionId={section.id}
                 threadId={section.threadId}
+                cachedOutput={section.cachedOutput}
                 onProgressSync={handleSectionProgressSync}
               />
             ) : null,
@@ -986,9 +991,10 @@ export function TaskSplitPage() {
               </button>
               <button
                 type="button"
+                disabled={isSplitting}
                 onClick={() => setStep("sections")}
                 className={cn(
-                  "rounded-full px-3.5 py-1 text-xs font-medium transition-colors",
+                  "rounded-full px-3.5 py-1 text-xs font-medium transition-colors disabled:opacity-40",
                   activeStep === "sections"
                     ? "bg-primary text-primary-foreground"
                     : "text-muted-foreground hover:text-foreground",
