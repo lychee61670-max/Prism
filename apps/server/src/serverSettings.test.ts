@@ -3314,3 +3314,41 @@ it.effect("publishes edits made before the restored settings watch is registered
     }).pipe(Effect.provide(settingsLayer));
   }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
 );
+
+const decodeMcpTestServerSettings = Schema.decodeUnknownSync(ServerSettings);
+
+it("redacts MCP server env and header values for clients", () => {
+  const settings = decodeMcpTestServerSettings({
+    mcpServers: {
+      filesystem: {
+        transport: "stdio",
+        enabled: true,
+        command: "npx",
+        args: ["-y", "@modelcontextprotocol/server-filesystem"],
+        env: { API_KEY: "super-secret-env", EMPTY: "" },
+      },
+      remote: {
+        transport: "http",
+        enabled: true,
+        url: "https://mcp.example.com/mcp",
+        headers: { Authorization: "Bearer super-secret-token" },
+      },
+    },
+  });
+  const redacted = ServerSettingsModule.redactServerSettingsForClient(settings, {
+    secretReferences: true,
+  });
+  assert.deepEqual(redacted.mcpServers.filesystem, {
+    transport: "stdio",
+    enabled: true,
+    command: "npx",
+    args: ["-y", "@modelcontextprotocol/server-filesystem"],
+    env: { API_KEY: SECRET_REDACTED, EMPTY: "" },
+  });
+  assert.deepEqual(redacted.mcpServers.remote, {
+    transport: "http",
+    enabled: true,
+    url: "https://mcp.example.com/mcp",
+    headers: { Authorization: SECRET_REDACTED },
+  });
+});

@@ -97,7 +97,7 @@ export function mapSettingsSecrets(
     return next;
   };
 
-  return mapSecretFieldGroups(settings, mapFields, (instanceId, environment) =>
+  const base = mapSecretFieldGroups(settings, mapFields, (instanceId, environment) =>
     environment.map((variable) => {
       const { valueRedacted: _omit, ...rest } = variable;
       // A secret reference is not itself secret; storage sees the value cleared.
@@ -119,6 +119,37 @@ export function mapSettingsSecrets(
       };
     }),
   );
+
+  const mapRecordSecrets = (
+    entries: Readonly<Record<string, string>>,
+    prefix: string,
+  ): Record<string, string> =>
+    Object.fromEntries(
+      Object.entries(entries).map(([key, value]) => {
+        const result = map({
+          secretName: `${prefix}-${encode(key)}`,
+          kind: "field",
+          value,
+          redacted: value === SECRET_REDACTED,
+          sensitive: true,
+        });
+        return [key, result.redacted ? SECRET_REDACTED : result.value] as const;
+      }),
+    );
+
+  const mcpServers = Object.fromEntries(
+    Object.entries(base.mcpServers).map(([id, server]) => [
+      id,
+      server.transport === "stdio"
+        ? { ...server, env: mapRecordSecrets(server.env, `mcp-server-${encode(id)}-env`) }
+        : {
+            ...server,
+            headers: mapRecordSecrets(server.headers, `mcp-server-${encode(id)}-headers`),
+          },
+    ]),
+  ) as ServerSettings["mcpServers"];
+
+  return { ...base, mcpServers };
 }
 
 /**
