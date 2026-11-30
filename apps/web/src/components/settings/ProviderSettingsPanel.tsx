@@ -775,6 +775,7 @@ export function EnvironmentProviderSettings({
       hasDefaultSlot &&
       (driver === "codex" ||
         driver === "antigravity" ||
+        driver === "deepseek" ||
         isDirty ||
         resolveProviderInstanceEnabled(explicitInstance ?? { driver }) ||
         defaultInstanceId === targetInstanceId)
