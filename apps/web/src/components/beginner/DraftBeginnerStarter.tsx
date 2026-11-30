@@ -1,4 +1,5 @@
 import {
+  ArrowUpRightIcon,
   BookOpenIcon,
   FolderSearchIcon,
   GlobeIcon,
@@ -73,18 +74,17 @@ export function DraftBeginnerStarter({
   return (
     <section
       aria-label={gt("Beginner starter templates and guide")}
-      className="mx-auto w-full space-y-2.5 pt-1"
+      className="mx-auto w-full space-y-3 pt-1"
       data-beginner-starter="true"
     >
       <div className="flex flex-wrap items-center justify-between gap-2 px-0.5 text-xs text-muted-foreground">
         <span className="inline-flex items-center gap-1.5">
-          <BookOpenIcon className="size-3.5 text-foreground/70" aria-hidden />
-          <T>New to coding? Pick a template below, or read how features work first:</T>
+          <T>A little inspiration</T>
         </span>
         <div className="flex items-center gap-1.5">
           <Button
             type="button"
-            variant="outline"
+            variant="ghost-muted"
             size="xs"
             onClick={() => openBeginnerGuide("start")}
           >
@@ -106,14 +106,7 @@ export function DraftBeginnerStarter({
         </div>
       </div>
 
-      <p className="px-0.5 text-xs leading-relaxed text-muted-foreground">
-        <T>
-          Before sending, review the permissions menu. Supervised mode is a good starting point.
-          Templates fill in a draft; you can edit it before sending.
-        </T>
-      </p>
-
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
         {BEGINNER_STARTER_TEMPLATES.map((template) => {
           const Icon = template.icon;
           return (
@@ -121,23 +114,33 @@ export function DraftBeginnerStarter({
               key={template.id}
               type="button"
               onClick={() => onPickPrompt(m(template.prompt))}
-              className="group flex cursor-pointer items-start gap-2.5 rounded-xl border border-border/70 bg-card/55 px-3 py-2.5 text-left transition-colors hover:border-foreground/20 hover:bg-accent/45 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+              className="group relative flex cursor-pointer items-start gap-3 rounded-xl border border-border/70 bg-card/70 p-4 text-left transition-[background-color,border-color,box-shadow] hover:border-primary/35 hover:bg-card hover:shadow-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
             >
-              <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-md bg-accent/70 text-muted-foreground transition-colors group-hover:text-foreground">
-                <Icon className="size-3.5" aria-hidden />
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/8 text-primary">
+                <Icon className="size-4" aria-hidden />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block text-xs font-medium text-foreground">
+                <span className="block pr-3 text-xs font-medium leading-relaxed text-foreground">
                   {m(template.title)}
                 </span>
-                <span className="mt-0.5 block text-2xs leading-relaxed text-muted-foreground">
+                <span className="mt-1 block text-2xs leading-relaxed text-muted-foreground">
                   {m(template.subtitle)}
                 </span>
               </span>
+              <ArrowUpRightIcon
+                className="absolute right-3 top-3 size-3.5 text-muted-foreground/50 group-hover:text-primary"
+                aria-hidden
+              />
             </button>
           );
         })}
       </div>
+      <p className="px-0.5 text-2xs leading-relaxed text-muted-foreground">
+        <T>
+          Before sending, review the permissions menu. Supervised mode is a good starting point.
+          Templates fill in a draft; you can edit it before sending.
+        </T>
+      </p>
     </section>
   );
 }

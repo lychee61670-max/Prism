@@ -48,6 +48,7 @@ import { InlineButton } from "../ui/button";
 import { DraftProjectName } from "./DraftProjectName";
 import { DraftHeroProjectHeading } from "./DraftHeroProjectHeading";
 import { TriageDraftHero } from "./TriageDraftHero";
+import { PrismWelcomeMark } from "../PrismWelcomeMark";
 
 const ADD_PROJECT_VALUE = "add-project";
 
@@ -359,6 +360,9 @@ export function DraftHeroHeadline({
 
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col items-center">
+      <div className="mb-6 hidden sm:block [@media(max-height:46rem)]:hidden">
+        <PrismWelcomeMark />
+      </div>
       {hasResolvedProject && !isScratchDraft ? (
         <DraftHeroProjectHeading projectName={activeProjectTitle ?? gt("Choose a project")}>
           {projectSelector}
