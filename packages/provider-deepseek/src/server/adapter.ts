@@ -10,6 +10,7 @@ import {
   type OrchestrationV2ProviderTurn,
   type OrchestrationV2ProviderTurnTokenUsage,
   type ProviderThreadId,
+  type TurnTokenUsage,
 } from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
@@ -186,6 +187,25 @@ function toTokenUsage(
       ? { reasoningOutputTokens: usage.reasoningTokens }
       : {}),
     updatedAt: DateTime.formatIso(updatedAt),
+  };
+}
+
+function toTurnTokenUsage(
+  usage: DeepSeekUsage | undefined,
+  model: string,
+): TurnTokenUsage | undefined {
+  if (!usage) return undefined;
+  return {
+    usageScope: "main_agent",
+    usageStatus: "complete",
+    inputTokens: usage.promptTokens,
+    outputTokens: usage.completionTokens,
+    ...(usage.cachedPromptTokens !== undefined
+      ? { cachedInputTokens: usage.cachedPromptTokens }
+      : {}),
+    ...(usage.reasoningTokens !== undefined ? { reasoningTokens: usage.reasoningTokens } : {}),
+    hasSubagents: false,
+    models: [model],
   };
 }
 
@@ -659,6 +679,7 @@ const makeDeepSeekAdapterV2 = Effect.fn("DeepSeekAdapterV2.create")(function* (
           }
 
           const tokenUsage = toTokenUsage(lastUsage, reportedModel, completedAt);
+          const turnTokenUsage = toTurnTokenUsage(lastUsage, reportedModel);
           const finalStatus = interrupted
             ? "interrupted"
             : failure !== null
@@ -675,6 +696,7 @@ const makeDeepSeekAdapterV2 = Effect.fn("DeepSeekAdapterV2.create")(function* (
               model: reportedModel,
               completedAt,
               ...(tokenUsage ? { tokenUsage } : {}),
+              ...(turnTokenUsage ? { turnTokenUsage } : {}),
             },
           });
           yield* updateThread(state, { status: "idle" });

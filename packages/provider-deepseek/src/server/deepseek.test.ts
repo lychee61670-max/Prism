@@ -486,6 +486,18 @@ describe("DeepSeekAdapterV2Driver", () => {
           ? completedTurn.providerTurn.tokenUsage?.reasoningOutputTokens
           : undefined,
       ).toBe(5);
+      expect(
+        completedTurn?.type === "provider_turn.updated"
+          ? completedTurn.providerTurn.turnTokenUsage
+          : undefined,
+      ).toMatchObject({
+        usageScope: "main_agent",
+        usageStatus: "complete",
+        inputTokens: 12,
+        outputTokens: 8,
+        reasoningTokens: 5,
+        hasSubagents: false,
+      });
       expect(terminal?.type === "turn.terminal" ? terminal.status : undefined).toBe("completed");
 
       expect(capturedBodies).toHaveLength(1);
