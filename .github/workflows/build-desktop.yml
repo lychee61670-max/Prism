@@ -104,13 +104,13 @@ jobs:
             has_mac="true"
             case "$arch" in
               arm64)
-                mac_matrix='[{"arch":"arm64","runner":"macos-15","rust_target":"aarch64-apple-darwin"}]'
+                mac_matrix='[{"arch":"arm64","runner":"macos-latest","rust_target":"aarch64-apple-darwin"}]'
                 ;;
               x64)
-                mac_matrix='[{"arch":"x64","runner":"macos-15","rust_target":"x86_64-apple-darwin"}]'
+                mac_matrix='[{"arch":"x64","runner":"macos-latest","rust_target":"x86_64-apple-darwin"}]'
                 ;;
               both)
-                mac_matrix='[{"arch":"arm64","runner":"macos-15","rust_target":"aarch64-apple-darwin"},{"arch":"x64","runner":"macos-15","rust_target":"x86_64-apple-darwin"}]'
+                mac_matrix='[{"arch":"arm64","runner":"macos-latest","rust_target":"aarch64-apple-darwin"},{"arch":"x64","runner":"macos-latest","rust_target":"x86_64-apple-darwin"}]'
                 ;;
               *)
                 echo "::error::Unsupported arch: $arch"
