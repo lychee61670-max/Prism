@@ -584,4 +584,81 @@ describe("DeepSeekAdapterV2Driver", () => {
       ).toBe("permission_error");
     }).pipe(Effect.scoped),
   );
+
+  it.effect("rejects turns with attachments instead of silently dropping them", () =>
+    Effect.gen(function* () {
+      const httpClient = HttpClient.make((request) =>
+        Effect.succeed(makeJsonResponse(request, 200, {})),
+      );
+      const envLayer = Layer.merge(
+        IdAllocator.layer,
+        Layer.succeed(HttpClient.HttpClient, httpClient),
+      );
+
+      const adapter = yield* DeepSeekAdapterV2Driver.create({
+        instanceId: ProviderInstanceId.make("deepseek"),
+        displayName: "DeepSeek",
+        environment: [],
+        enabled: true,
+        config: decodeSettings({ apiKey: "sk-attach" }),
+      }).pipe(Effect.provide(envLayer));
+
+      const now = yield* DateTime.now;
+      const appThread = makeMockAppThread(now);
+      const session = yield* adapter.openSession({
+        threadId: appThread.id,
+        providerSessionId: ProviderSessionId.make("session-attach"),
+        modelSelection: appThread.modelSelection,
+        runtimePolicy: {
+          runtimeMode: "full-access",
+          interactionMode: "default",
+          cwd: "/tmp",
+        },
+      });
+      const providerThread = yield* session.ensureThread({
+        threadId: appThread.id,
+        modelSelection: appThread.modelSelection,
+        runtimePolicy: {
+          runtimeMode: "full-access",
+          interactionMode: "default",
+          cwd: "/tmp",
+        },
+      });
+
+      const exit = yield* Effect.exit(
+        session.startTurn({
+          appThread,
+          threadId: appThread.id,
+          providerThread,
+          runId: RunId.make("run-attach"),
+          attemptId: RunAttemptId.make("attempt-attach"),
+          rootNodeId: NodeId.make("node-attach"),
+          runOrdinal: 1,
+          providerTurnOrdinal: 1,
+          message: {
+            messageId: MessageId.make("msg-attach"),
+            text: "Look at this screenshot",
+            attachments: [
+              {
+                type: "image",
+                id: "att-1",
+                name: "screenshot.png",
+                mimeType: "image/png",
+                sizeBytes: 123,
+              },
+            ],
+            createdBy: "user",
+            creationSource: "web",
+          },
+          modelSelection: appThread.modelSelection,
+          runtimePolicy: {
+            runtimeMode: "full-access",
+            interactionMode: "default",
+            cwd: "/tmp",
+          },
+        }),
+      );
+      expect(exit._tag).toBe("Failure");
+    }).pipe(Effect.scoped),
+  );
 });
