@@ -112,7 +112,13 @@ function isValidHttpUrl(value: string): boolean {
 export function mcpServerFromDraft(
   draft: McpServerDraft,
   existingNames: ReadonlySet<string>,
-  mode: { readonly mode: "add" } | { readonly mode: "edit"; readonly originalName: string },
+  mode:
+    | { readonly mode: "add" }
+    | {
+        readonly mode: "edit";
+        readonly originalName: string;
+        readonly originalConfig?: McpServerConfig;
+      },
   m: MessageResolver,
 ): Result.Result<
   { readonly name: string; readonly config: McpServerConfig },
@@ -149,10 +155,16 @@ export function mcpServerFromDraft(
     if (Object.keys(issues).length > 0 || Result.isFailure(envResult)) {
       return Result.fail(issues);
     }
-    const args = draft.argsText
-      .split(/\r?\n/)
-      .map((line) => line.trim())
-      .filter((line) => line.length > 0);
+    const preserveOriginalArgs =
+      mode.mode === "edit" &&
+      mode.originalConfig?.transport === "stdio" &&
+      draft.argsText === mode.originalConfig.args.join("\n");
+    const args = preserveOriginalArgs
+      ? [...mode.originalConfig.args]
+      : draft.argsText
+          .split(/\r?\n/)
+          .map((line) => line.trim())
+          .filter((line) => line.length > 0);
     return Result.succeed({
       name,
       config: {

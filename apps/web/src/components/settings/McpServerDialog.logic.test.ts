@@ -131,4 +131,30 @@ describe("McpServerDialog.logic", () => {
     expect(Result.isFailure(invalidHttp)).toBe(true);
     if (Result.isFailure(invalidHttp)) expect(invalidHttp.failure.url).toBeDefined();
   });
+
+  it("preserves exact stdio arguments when renaming without modifying args", () => {
+    const originalConfig = {
+      transport: "stdio" as const,
+      enabled: true,
+      command: "my-mcp",
+      args: ["--prefix", "", " spaced value "],
+      env: {},
+    };
+    const draft = {
+      ...draftFromMcpServer("old-name", originalConfig),
+      name: "new-name",
+    };
+    const result = mcpServerFromDraft(
+      draft,
+      new Set(["old-name"]),
+      { mode: "edit", originalName: "old-name", originalConfig },
+      identityMessages,
+    );
+    expect(Result.isSuccess(result)).toBe(true);
+    if (Result.isFailure(result)) return;
+    expect(result.success).toEqual({
+      name: "new-name",
+      config: originalConfig,
+    });
+  });
 });

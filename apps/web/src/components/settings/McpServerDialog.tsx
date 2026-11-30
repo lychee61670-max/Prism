@@ -51,7 +51,9 @@ export function McpServerDialog({
   const result = mcpServerFromDraft(
     draft,
     existingNames,
-    existing ? { mode: "edit", originalName: existing.name } : { mode: "add" },
+    existing
+      ? { mode: "edit", originalName: existing.name, originalConfig: existing.config }
+      : { mode: "add" },
     messages,
   );
   const issues = Result.isFailure(result) ? result.failure : {};
