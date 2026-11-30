@@ -155,7 +155,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
 
 .wco {
   --native-titlebar-height: env(titlebar-area-height, 0px);
-  --workspace-topbar-height: max(40px, env(titlebar-area-height, 52px));
+  --workspace-topbar-height: max(52px, env(titlebar-area-height, 52px));
   --workspace-controls-top: env(titlebar-area-y, 0px);
   --workspace-controls-left: calc(env(titlebar-area-x, 0px) + 0.75rem);
   --workspace-controls-right: calc(
@@ -171,9 +171,11 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
    default stacks are mirrored in `appearanceFonts.ts`. */
 @theme {
   --font-sans:
-    -apple-system, BlinkMacSystemFont, "Inter Variable", "Segoe UI", system-ui, sans-serif;
+    -apple-system, BlinkMacSystemFont, "Inter Variable", "Segoe UI", "Microsoft YaHei UI",
+    "PingFang SC", system-ui, sans-serif;
   --font-mono:
-    ui-monospace, "SF Mono", "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
+    "SF Mono", "SFMono-Regular", Menlo, "Cascadia Mono", Consolas, "Liberation Mono", ui-monospace,
+    monospace;
 }
 
 @theme inline {
@@ -1779,7 +1781,9 @@ body {
 }
 
 .electron-windows {
-  --desktop-window-right-resize-inset: 6px;
+  /* Inset native scrollbars from the window resize edge via transparent thumb borders
+     rather than padding #root, so full-bleed surfaces and backdrops reach the right edge. */
+  --desktop-window-right-resize-inset: 0px;
 }
 
 /* App-chrome grain. Baked into each surface's own background (behind
@@ -1874,19 +1878,34 @@ code {
 /* Keep parent scrollbar styles off iframe owners to avoid WebKit resize loops: https://webkit.org/b/324485 */
 :where(:not(iframe))::-webkit-scrollbar {
   width: var(--app-scrollbar-width);
+  height: var(--app-scrollbar-width);
 }
 
 :where(:not(iframe))::-webkit-scrollbar-track {
   background: transparent;
 }
 
+:where(:not(iframe))::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
 :where(:not(iframe))::-webkit-scrollbar-thumb {
   background: var(--app-scrollbar-thumb);
-  border-radius: 3px;
+  border-radius: 9999px;
 }
 
 :where(:not(iframe))::-webkit-scrollbar-thumb:hover {
   background: var(--app-scrollbar-thumb-hover);
+}
+
+.electron-windows :where(:not(iframe))::-webkit-scrollbar {
+  width: calc(var(--app-scrollbar-width) + 4px);
+  height: calc(var(--app-scrollbar-width) + 4px);
+}
+
+.electron-windows :where(:not(iframe))::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  background-clip: content-box;
 }
 
 /* Chat markdown rendering */

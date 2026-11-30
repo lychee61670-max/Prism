@@ -1369,8 +1369,46 @@ describe("DesktopWindow", () => {
       assert.deepEqual(vi.mocked(framed.window.setBackgroundColor).mock.calls, [["#ffffff"]]);
       assert.lengthOf(vi.mocked(framed.window.setTitleBarOverlay).mock.calls, 0);
       assert.deepEqual(vi.mocked(overlay.window.setBackgroundColor).mock.calls, [["#ffffff"]]);
-      assert.lengthOf(vi.mocked(overlay.window.setTitleBarOverlay).mock.calls, 1);
+      assert.deepEqual(vi.mocked(overlay.window.setTitleBarOverlay).mock.calls, [
+        [
+          {
+            color: "#00000000",
+            height: 52,
+            symbolColor: "#3f3f46",
+          },
+        ],
+      ]);
     }),
+  );
+
+  it.effect(
+    "keeps Linux title bar overlay alpha workaround while matching 52px topbar height",
+    () =>
+      Effect.gen(function* () {
+        const overlay = makeFakeBrowserWindow();
+        const layer = layerTest({
+          window: overlay.window,
+          createCount: yield* Ref.make(0),
+          mainWindow: yield* Ref.make<Option.Option<Electron.BrowserWindow>>(Option.none()),
+          platform: "linux",
+          appearanceWindows: [{ window: overlay.window, titleBarOverlay: true }],
+        });
+
+        yield* Effect.gen(function* () {
+          const desktopWindow = yield* DesktopWindow.DesktopWindow;
+          yield* desktopWindow.syncAppearance;
+        }).pipe(Effect.provide(layer));
+
+        assert.deepEqual(vi.mocked(overlay.window.setTitleBarOverlay).mock.calls, [
+          [
+            {
+              color: "#01000000",
+              height: 52,
+              symbolColor: "#3f3f46",
+            },
+          ],
+        ]);
+      }),
   );
 
   it.effect.each([
