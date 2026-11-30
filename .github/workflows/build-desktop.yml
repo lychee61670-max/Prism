@@ -44,6 +44,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.meta.outputs.version }}
+      update_channel: ${{ steps.meta.outputs.update_channel }}
       release_tag: ${{ steps.meta.outputs.release_tag }}
       should_publish: ${{ steps.meta.outputs.should_publish }}
       has_mac: ${{ steps.meta.outputs.has_mac }}
@@ -137,7 +138,14 @@ jobs:
             esac
           fi
 
+          if [[ "$version" =~ -nightly\.[0-9]{8}\.[0-9]+$ ]]; then
+            update_channel="nightly"
+          else
+            update_channel="latest"
+          fi
+
           echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "update_channel=$update_channel" >> "$GITHUB_OUTPUT"
           echo "release_tag=$release_tag" >> "$GITHUB_OUTPUT"
           echo "should_publish=$should_publish" >> "$GITHUB_OUTPUT"
           echo "has_mac=$has_mac" >> "$GITHUB_OUTPUT"
@@ -256,6 +264,7 @@ jobs:
         shell: bash
         env:
           TARGET_ARCH: ${{ matrix.arch }}
+          UPDATE_CHANNEL: ${{ needs.prepare.outputs.update_channel }}
         run: |
           set -euo pipefail
           shopt -s nullglob
@@ -263,8 +272,8 @@ jobs:
           for file in release/*.dmg release/*.zip release/*.blockmap; do
             cp "$file" release-upload/
           done
-          if [[ -f release/latest-mac.yml ]]; then
-            cp release/latest-mac.yml "release-upload/latest-mac-${TARGET_ARCH}.yml"
+          if [[ -f "release/${UPDATE_CHANNEL}-mac.yml" ]]; then
+            cp "release/${UPDATE_CHANNEL}-mac.yml" "release-upload/${UPDATE_CHANNEL}-mac-${TARGET_ARCH}.yml"
           fi
           (
             cd release-upload
@@ -400,6 +409,7 @@ jobs:
         shell: bash
         env:
           TARGET_ARCH: ${{ matrix.arch }}
+          UPDATE_CHANNEL: ${{ needs.prepare.outputs.update_channel }}
         run: |
           set -euo pipefail
           mkdir -p release-upload
@@ -407,8 +417,8 @@ jobs:
           if compgen -G "release/*.exe.blockmap" > /dev/null; then
             cp release/*.exe.blockmap release-upload/
           fi
-          if [[ -f release/latest.yml ]]; then
-            cp release/latest.yml "release-upload/latest-win-${TARGET_ARCH}.yml"
+          if [[ -f "release/${UPDATE_CHANNEL}.yml" ]]; then
+            cp "release/${UPDATE_CHANNEL}.yml" "release-upload/${UPDATE_CHANNEL}-win-${TARGET_ARCH}.yml"
           fi
           (cd release-upload && sha256sum *.exe > "SHA256SUMS-win-${TARGET_ARCH}.txt")
           ls -la release-upload
@@ -460,11 +470,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ needs.prepare.outputs.release_tag }}
+          UPDATE_CHANNEL: ${{ needs.prepare.outputs.update_channel }}
         run: |
           set -euo pipefail
           mkdir -p existing-release
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-            for existing_asset in latest.yml latest-mac.yml SHA256SUMS-win.txt SHA256SUMS-mac.txt; do
+            for existing_asset in "${UPDATE_CHANNEL}.yml" "${UPDATE_CHANNEL}-mac.yml" SHA256SUMS-win.txt SHA256SUMS-mac.txt; do
               gh release download "$RELEASE_TAG" --pattern "$existing_asset" --dir existing-release >/dev/null 2>&1 || true
             done
           fi
@@ -513,8 +524,8 @@ jobs:
             fi
           }
 
-          merge_manifest "win" "Windows" "latest.yml" "latest-win-x64.yml" "latest-win-arm64.yml"
-          merge_manifest "mac" "macOS" "latest-mac.yml" "latest-mac-x64.yml" "latest-mac-arm64.yml"
+          merge_manifest "win" "Windows" "${UPDATE_CHANNEL}.yml" "${UPDATE_CHANNEL}-win-x64.yml" "${UPDATE_CHANNEL}-win-arm64.yml"
+          merge_manifest "mac" "macOS" "${UPDATE_CHANNEL}-mac.yml" "${UPDATE_CHANNEL}-mac-x64.yml" "${UPDATE_CHANNEL}-mac-arm64.yml"
 
           merge_checksums() {
             local prefix="$1"
