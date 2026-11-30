@@ -163,6 +163,11 @@
       // These workspace packages are private to this monorepo.
       "includeEntryExports": true,
     },
+    // Prism ships only Codex and Antigravity; keep these provider packages out of unused-export checks.
+    "packages/provider-{acp-registry,cursor,fx,grok,kiro,muse,opencode,pi}": {
+      "includeEntryExports": false,
+      "ignoreIssues": { "src/**": ["exports", "nsExports"] },
+    },
     "packages/effect-acp": {
       "includeEntryExports": true,
       "entry": ["test/fixtures/*.ts"],

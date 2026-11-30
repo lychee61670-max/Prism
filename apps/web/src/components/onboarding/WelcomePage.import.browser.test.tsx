@@ -673,18 +673,33 @@ it("checks an agent again once its install command finishes in the setup termina
     cwd: "/Users/dev",
     environment: { platform: { os: "darwin" } },
     keybindings: [],
-    settings: { providerInstances: {}, projectSettingsOverrides: {} },
+    settings: {
+      providerInstances: {
+        codex: { driver: "codex", config: { setupMode: "existing" } },
+      },
+      projectSettingsOverrides: {},
+    },
   });
+  const missingCodex: ServerProvider = {
+    ...readyClaude,
+    instanceId: ProviderInstanceId.make("codex"),
+    driver: ProviderDriverKind.make("codex"),
+    installed: false,
+    status: "error",
+    auth: { status: "unknown" },
+  };
   appAtomRegistry.set(state.providers as Atom.Writable<ReadonlyArray<ServerProvider>>, [
-    { ...readyClaude, installed: false, status: "error", auth: { status: "unknown" } },
+    missingCodex,
   ]);
   await using _screen = await mountWelcome();
-  await vi.waitFor(() => button("Install"));
-  await click("Install");
+  await vi.waitFor(() => button("Set up"));
+  await click("Set up");
+  await vi.waitFor(() => button("Use existing CLI"));
+  await click("Use existing CLI");
   await vi.waitFor(() => expect(state.writeTerminal).toHaveBeenCalledOnce());
   const { terminalId } = state.openTerminal.mock.calls[0]![0].input;
   const runningTerminalIds = state.runningTerminalIds as Atom.Writable<ReadonlyArray<string>>;
-  const recheck = { environmentId: primaryId, input: { instanceId: readyClaude.instanceId } };
+  const recheck = { environmentId: primaryId, input: { instanceId: missingCodex.instanceId } };
 
   await act(async () => appAtomRegistry.set(runningTerminalIds, [terminalId]));
   expect(state.refreshProviders).not.toHaveBeenCalledWith(recheck);
