@@ -116,6 +116,7 @@ export type CustomModelSetting = typeof CustomModelSetting.Type;
 
 const CODEX_DRIVER_KIND = ProviderDriverKind.make("codex");
 const ANTIGRAVITY_DRIVER_KIND = ProviderDriverKind.make("antigravity");
+const DEEPSEEK_DRIVER_KIND = ProviderDriverKind.make("deepseek");
 
 export const DEFAULT_MODEL = "gpt-6-astra";
 
@@ -136,6 +137,7 @@ export const MUSE_DEFAULT_MODEL = "default";
 export const DEFAULT_MODEL_BY_PROVIDER: Partial<Record<ProviderDriverKind, string>> = {
   [CODEX_DRIVER_KIND]: DEFAULT_MODEL,
   [ANTIGRAVITY_DRIVER_KIND]: ANTIGRAVITY_DEFAULT_MODEL,
+  [DEEPSEEK_DRIVER_KIND]: "deepseek-chat",
 };
 
 export const DEFAULT_TEXT_GENERATION_MODEL_BY_PROVIDER: Partial<
@@ -143,6 +145,7 @@ export const DEFAULT_TEXT_GENERATION_MODEL_BY_PROVIDER: Partial<
 > = {
   [CODEX_DRIVER_KIND]: DEFAULT_TEXT_GENERATION_MODEL,
   [ANTIGRAVITY_DRIVER_KIND]: ANTIGRAVITY_DEFAULT_MODEL,
+  [DEEPSEEK_DRIVER_KIND]: "deepseek-chat",
 };
 
 export const MODEL_SLUG_ALIASES_BY_PROVIDER: Partial<
@@ -161,4 +164,5 @@ export const MODEL_SLUG_ALIASES_BY_PROVIDER: Partial<
 export const PROVIDER_DISPLAY_NAMES: Partial<Record<ProviderDriverKind, string>> = {
   [ANTIGRAVITY_DRIVER_KIND]: "Antigravity",
   [CODEX_DRIVER_KIND]: "Codex",
+  [DEEPSEEK_DRIVER_KIND]: "DeepSeek",
 };
