@@ -468,6 +468,8 @@ jobs:
       always() &&
       needs.prepare.result == 'success' &&
       needs.prepare.outputs.should_publish == 'true' &&
+      (needs.build_mac.result == 'success' || needs.build_mac.result == 'skipped') &&
+      (needs.build_win.result == 'success' || needs.build_win.result == 'skipped') &&
       (needs.build_mac.result == 'success' || needs.build_win.result == 'success')
     runs-on: ubuntu-latest
     permissions:
