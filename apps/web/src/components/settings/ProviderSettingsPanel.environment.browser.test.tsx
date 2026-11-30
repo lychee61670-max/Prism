@@ -471,9 +471,17 @@ describe("EnvironmentProviderSettings routing", () => {
 describe("EnvironmentProviderSettings provider list", () => {
   it("selects a provider when its row is clicked near the edge", async () => {
     await setup();
-    await setProviders([provider()]);
+    await setProviders([
+      provider(),
+      {
+        ...provider(),
+        instanceId: ProviderInstanceId.make("antigravity"),
+        driver: ProviderDriverKind.make("antigravity"),
+        displayName: "Antigravity",
+      },
+    ]);
     await using _screen = await render(panel());
-    const select = page.getByRole("button", { name: "Select Claude" });
+    const select = page.getByRole("button", { name: "Select Antigravity" });
     await expect.element(select).toHaveAttribute("aria-pressed", "false");
     const row = page.elementLocator(select.element().closest('[data-slot="settings-row"]')!);
 
