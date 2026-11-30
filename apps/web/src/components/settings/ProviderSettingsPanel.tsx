@@ -774,7 +774,8 @@ export function EnvironmentProviderSettings({
     if (
       hasDefaultSlot &&
       (driver === "codex" ||
-        driver === "claudeAgent" ||
+        driver === "antigravity" ||
+        driver === "deepseek" ||
         isDirty ||
         resolveProviderInstanceEnabled(explicitInstance ?? { driver }) ||
         defaultInstanceId === targetInstanceId)

@@ -89,13 +89,14 @@ const layerRuntimeRepository = (imported: ScannerTestInput["importedTranscripts"
       ),
   });
 
+const ALL_SCAN_SOURCES = new Set<string>(["claudeAgent", "codex", "pi"]);
+
 const layerScannerTest = (input: ScannerTestInput) =>
-  (input.processRunner === undefined
-    ? AgentSessionScanner.layer
-    : Layer.effect(AgentSessionScanner.AgentSessionScanner, AgentSessionScanner.make).pipe(
-        Layer.provide(input.processRunner),
-      )
+  Layer.effect(
+    AgentSessionScanner.AgentSessionScanner,
+    AgentSessionScanner.makeWithSupportedSources(ALL_SCAN_SOURCES),
   ).pipe(
+    Layer.provide(input.processRunner ?? ProcessRunner.layer),
     Layer.provide(
       Layer.mergeAll(
         ServerSettings.layerTest({

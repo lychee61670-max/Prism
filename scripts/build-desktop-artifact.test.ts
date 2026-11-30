@@ -1739,6 +1739,40 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
     assert.notInclude(error.message, secret);
   });
 
+  it.effect("configures Prism Windows NSIS artifacts and GitHub update feed", () =>
+    Effect.gen(function* () {
+      const config = yield* createBuildConfig(
+        "win",
+        "nsis",
+        "0.1.11",
+        false,
+        false,
+        undefined,
+        undefined,
+      );
+
+      assert.equal(config.productName, "Prism (Beta)");
+      assert.equal(config.artifactName, "Prism-${version}-${arch}.${ext}");
+      assert.nestedPropertyVal(config, "win.icon", "icon.ico");
+      assert.deepStrictEqual((config.win as Record<string, unknown>).target, ["nsis"]);
+      assert.nestedPropertyVal(config, "nsis.include", "apps/desktop/resources/installer.nsh");
+      assert.deepStrictEqual(config.publish, [
+        {
+          provider: "github",
+          owner: "lychee61670-max",
+          repo: "Prism",
+          releaseType: "release",
+        },
+      ]);
+    }).pipe(
+      Effect.provide(
+        ConfigProvider.layer(
+          ConfigProvider.fromEnv({ env: { GITHUB_REPOSITORY: "lychee61670-max/Prism" } }),
+        ),
+      ),
+    ),
+  );
+
   it.effect("signs Windows builds with signtool on Windows and the jsign hook elsewhere", () =>
     Effect.gen(function* () {
       const signedWinConfig = (hostPlatform: string) =>

@@ -14,7 +14,7 @@
   <a href="#为什么选择-prism">核心特性</a>
 </p>
 
-**Prism** 是一款开源的桌面与 Web AI 工作台，让你可以用最自然的方式（无需编程基础）指挥本地的 AI 助手（Claude Code、Codex、Cursor、OpenCode、Grok、Antigravity、Kiro、Pi、Muse Code 等）帮你做网页、整理文件、写自动化工具或协作开发。
+**Prism** 是一款开源的桌面与 Web AI 工作台，让你可以用最自然的方式（无需编程基础）指挥本地的 AI 助手（Codex、Antigravity）帮你做网页、整理文件、写自动化工具或协作开发。
 
 ## 为什么选择 Prism
 
@@ -27,6 +27,21 @@
 
 ## 快速开始
 
+### 安装 Windows 桌面版
+
+- **直接下载安装包**：前往 [GitHub Releases](https://github.com/lychee61670-max/Prism/releases) 下载 `Prism-<版本>-x64.exe`（常见 Intel / AMD 电脑）或 `Prism-<版本>-arm64.exe`（ARM Windows 电脑），双击即可安装。
+- **通过 GitHub Actions 自动打包**：在仓库的 **Actions → Build Windows Desktop** 中点击 **Run workflow**，选择架构（`x64` / `arm64` / `both`）即可自动构建并下载 `.exe` 安装包；推送 `v*` 标签会自动构建并发布到 GitHub Release。
+- **在 Windows 本地自行打包**（需要 Rust、Python 3 和 Visual Studio C++ Build Tools）：
+
+```powershell
+git clone -c core.longpaths=true https://github.com/lychee61670-max/Prism.git
+cd Prism
+vp i
+vp run dist:desktop:win:x64
+```
+
+打包完成后，安装包会输出到 `release/Prism-<版本>-x64.exe`。
+
 ### 本地开发运行
 
 ```bash
@@ -38,8 +53,8 @@ vp run dev
 
 Prism 需要至少一个已安装并登录的 AI 助手，例如：
 
-- 安装 [Claude Code](https://claude.com/product/claude-code) 并运行 `claude auth login`
-- 或安装 [Codex CLI](https://developers.openai.com/codex/cli) 并运行 `codex login`
+- 安装 [Codex CLI](https://developers.openai.com/codex/cli) 并运行 `codex login`
+- 或在 Prism 设置中启用并登录 Antigravity
 
 更多配置说明见 [docs/user/install.md](./docs/user/install.md)。
 

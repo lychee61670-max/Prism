@@ -113,30 +113,24 @@ describe("resolveOnboardingProviderLoginCommand", () => {
     ).toBe("& 'C:\\Program Files\\Codex & Tools\\codex.exe' login");
   });
 
-  it("quotes a Claude path with shell metacharacters on POSIX", () => {
-    const provider: ServerProvider = {
-      ...readyCodex,
-      driver: ProviderDriverKind.make("claudeAgent"),
-      instanceId: ProviderInstanceId.make("claude"),
-    };
-
+  it("quotes a Codex path with shell metacharacters on POSIX", () => {
     expect(
       resolveOnboardingProviderLoginCommand(
-        provider,
+        readyCodex,
         {
           ...DEFAULT_SERVER_SETTINGS,
           providerInstances: {
-            [ProviderInstanceId.make("claude")]: {
-              driver: ProviderDriverKind.make("claudeAgent"),
+            [ProviderInstanceId.make("codex")]: {
+              driver: ProviderDriverKind.make("codex"),
               config: {
-                binaryPath: "/opt/Claude Tools/$current/claude",
+                binaryPath: "/opt/Codex Tools/$current/codex",
               },
             },
           },
         },
         "linux",
       ),
-    ).toBe("'/opt/Claude Tools/$current/claude' auth login");
+    ).toBe("'/opt/Codex Tools/$current/codex' login");
   });
 
   it.each([
