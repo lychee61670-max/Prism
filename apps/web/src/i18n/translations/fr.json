@@ -9117,6 +9117,15 @@
   "ebffe4dabf52835f": "Activer {name}",
   "e7be812c63baaaa3": "Use Prism in another app",
   "762d2bedd4f63fcd": "Connect external MCP clients such as Claude Desktop or Cursor to this environment.",
+  "41d2a410452a6f63": [
+    "Update Prism on ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " to manage its MCP servers."
+  ],
   "48058edfb2259f0f": "Connect an environment to manage its MCP servers.",
   "88466f5a03be2419": "Paramètre propre à l’environnement. Sélectionnez un environnement pour le modifier.",
   "111a44209dc6e701": "Supprimer",

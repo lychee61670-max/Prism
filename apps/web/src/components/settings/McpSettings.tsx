@@ -36,7 +36,20 @@ export function McpSettingsPanel() {
 
   return (
     <SettingsPageContainer>
-      {connected ? (
+      {connected &&
+      environment.serverConfig !== null &&
+      environment.serverConfig.mcpServerSettings !== true ? (
+        <>
+          <SettingsSection {...setting("mcp-servers")}>
+            <p className="px-4 py-3 text-sm text-muted-foreground">
+              <T>
+                Update Prism on <Var>{environment.label}</Var> to manage its MCP servers.
+              </T>
+            </p>
+          </SettingsSection>
+          <PrismMcpEndpointSection environmentId={environment.environmentId} />
+        </>
+      ) : connected ? (
         <EnvironmentMcpSettings
           key={environment.environmentId}
           environment={environment}
