@@ -49,7 +49,7 @@ jobs:
       should_publish: ${{ steps.meta.outputs.should_publish }}
       has_mac: ${{ steps.meta.outputs.has_mac }}
       has_win: ${{ steps.meta.outputs.has_win }}
-      mac_matrix: ${{ steps.meta.outputs.mac_matrix }}
+      mac_arches: ${{ steps.meta.outputs.mac_arches }}
       win_matrix: ${{ steps.meta.outputs.win_matrix }}
     steps:
       - name: Checkout package metadata
@@ -97,20 +97,20 @@ jobs:
 
           has_mac="false"
           has_win="false"
-          mac_matrix="[]"
+          mac_arches=""
           win_matrix="[]"
 
           if [[ "$platforms" == "both" || "$platforms" == "mac" ]]; then
             has_mac="true"
             case "$arch" in
               arm64)
-                mac_matrix='[{"arch":"arm64","runner":"macos-latest","rust_target":"aarch64-apple-darwin"}]'
+                mac_arches="arm64"
                 ;;
               x64)
-                mac_matrix='[{"arch":"x64","runner":"macos-latest","rust_target":"x86_64-apple-darwin"}]'
+                mac_arches="x64"
                 ;;
               both)
-                mac_matrix='[{"arch":"arm64","runner":"macos-latest","rust_target":"aarch64-apple-darwin"},{"arch":"x64","runner":"macos-latest","rust_target":"x86_64-apple-darwin"}]'
+                mac_arches="arm64 x64"
                 ;;
               *)
                 echo "::error::Unsupported arch: $arch"
@@ -150,19 +150,15 @@ jobs:
           echo "should_publish=$should_publish" >> "$GITHUB_OUTPUT"
           echo "has_mac=$has_mac" >> "$GITHUB_OUTPUT"
           echo "has_win=$has_win" >> "$GITHUB_OUTPUT"
-          echo "mac_matrix=$mac_matrix" >> "$GITHUB_OUTPUT"
+          echo "mac_arches=$mac_arches" >> "$GITHUB_OUTPUT"
           echo "win_matrix=$win_matrix" >> "$GITHUB_OUTPUT"
 
   build_mac:
-    name: Build macOS ${{ matrix.arch }}
+    name: Build macOS (${{ needs.prepare.outputs.mac_arches }})
     needs: [prepare]
     if: needs.prepare.outputs.has_mac == 'true'
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        include: ${{ fromJson(needs.prepare.outputs.mac_matrix) }}
+    runs-on: macos-latest
+    timeout-minutes: 75
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
@@ -188,39 +184,63 @@ jobs:
         run: vp run build:desktop:bundle
 
       - name: Ensure Rosetta for macOS x64
-        if: matrix.arch == 'x64'
+        if: contains(needs.prepare.outputs.mac_arches, 'x64')
         shell: bash
         run: |
           if [[ "$(uname -m)" == "arm64" ]] && ! /usr/bin/arch -x86_64 /usr/bin/true; then
             sudo /usr/sbin/softwareupdate --install-rosetta --agree-to-license
           fi
 
-      - name: Cache resource monitor
-        id: resource_monitor_cache
+      - name: Cache resource monitor (arm64)
+        id: resource_monitor_cache_arm64
+        if: contains(needs.prepare.outputs.mac_arches, 'arm64')
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: native/resource-monitor/target/${{ matrix.rust_target }}/release/t3-resource-monitor
-          key: resource-monitor-${{ matrix.rust_target }}-${{ hashFiles('.cargo/config.toml', 'native/resource-monitor/Cargo.lock', 'native/resource-monitor/Cargo.toml', 'native/resource-monitor/src/**') }}
+          path: native/resource-monitor/target/aarch64-apple-darwin/release/t3-resource-monitor
+          key: resource-monitor-aarch64-apple-darwin-${{ hashFiles('.cargo/config.toml', 'native/resource-monitor/Cargo.lock', 'native/resource-monitor/Cargo.toml', 'native/resource-monitor/src/**') }}
+
+      - name: Cache resource monitor (x64)
+        id: resource_monitor_cache_x64
+        if: contains(needs.prepare.outputs.mac_arches, 'x64')
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: native/resource-monitor/target/x86_64-apple-darwin/release/t3-resource-monitor
+          key: resource-monitor-x86_64-apple-darwin-${{ hashFiles('.cargo/config.toml', 'native/resource-monitor/Cargo.lock', 'native/resource-monitor/Cargo.toml', 'native/resource-monitor/src/**') }}
 
       - name: Setup Rust
-        if: steps.resource_monitor_cache.outputs.cache-hit != 'true'
+        if: >-
+          (contains(needs.prepare.outputs.mac_arches, 'arm64') && steps.resource_monitor_cache_arm64.outputs.cache-hit != 'true') ||
+          (contains(needs.prepare.outputs.mac_arches, 'x64') && steps.resource_monitor_cache_x64.outputs.cache-hit != 'true')
         uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
         with:
           toolchain: stable
-          targets: ${{ matrix.rust_target }}
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
 
       - name: Build resource monitor
-        if: steps.resource_monitor_cache.outputs.cache-hit != 'true'
+        if: >-
+          (contains(needs.prepare.outputs.mac_arches, 'arm64') && steps.resource_monitor_cache_arm64.outputs.cache-hit != 'true') ||
+          (contains(needs.prepare.outputs.mac_arches, 'x64') && steps.resource_monitor_cache_x64.outputs.cache-hit != 'true')
         shell: bash
         env:
-          RUST_TARGET: ${{ matrix.rust_target }}
-        run: cargo build --locked --release --manifest-path native/resource-monitor/Cargo.toml --target "$RUST_TARGET"
+          MAC_ARCHES: ${{ needs.prepare.outputs.mac_arches }}
+          HIT_ARM64: ${{ steps.resource_monitor_cache_arm64.outputs.cache-hit }}
+          HIT_X64: ${{ steps.resource_monitor_cache_x64.outputs.cache-hit }}
+        run: |
+          set -euo pipefail
+          for target_arch in $MAC_ARCHES; do
+            if [[ "$target_arch" == "arm64" && "$HIT_ARM64" != "true" ]]; then
+              cargo build --locked --release --manifest-path native/resource-monitor/Cargo.toml --target aarch64-apple-darwin
+            elif [[ "$target_arch" == "x64" && "$HIT_X64" != "true" ]]; then
+              cargo build --locked --release --manifest-path native/resource-monitor/Cargo.toml --target x86_64-apple-darwin
+            fi
+          done
 
-      - name: Build macOS DMG installer
+      - name: Build macOS installers and checksums
         shell: bash
         env:
           BUILD_VERSION: ${{ needs.prepare.outputs.version }}
-          TARGET_ARCH: ${{ matrix.arch }}
+          MAC_ARCHES: ${{ needs.prepare.outputs.mac_arches }}
+          UPDATE_CHANNEL: ${{ needs.prepare.outputs.update_channel }}
           T3CODE_DESKTOP_REUSE_RESOURCE_MONITOR: "true"
           CSC_LINK: ${{ secrets.CSC_LINK }}
           CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
@@ -233,14 +253,9 @@ jobs:
           T3CODE_CLERK_PASSKEY_RP_DOMAINS: ${{ secrets.T3CODE_CLERK_PASSKEY_RP_DOMAINS || vars.T3CODE_CLERK_PASSKEY_RP_DOMAINS }}
         run: |
           set -euo pipefail
-          args=(
-            --platform mac
-            --target dmg
-            --arch "$TARGET_ARCH"
-            --build-version "$BUILD_VERSION"
-            --skip-build
-            --verbose
-          )
+          shopt -s nullglob
+
+          signing_enabled="false"
           if [[ -n "${CSC_LINK:-}" && -n "${CSC_KEY_PASSWORD:-}" && -n "${APPLE_API_KEY:-}" && -n "${APPLE_API_KEY_ID:-}" && -n "${APPLE_API_ISSUER:-}" && -n "${APPLE_TEAM_ID:-}" && -n "${MACOS_PROVISIONING_PROFILE:-}" && ( -n "${T3CODE_CLERK_PUBLISHABLE_KEY:-}" || -n "${T3CODE_CLERK_PASSKEY_RP_DOMAINS:-}" ) ]]; then
             key_path="$RUNNER_TEMP/AuthKey_${APPLE_API_KEY_ID}.p8"
             printf '%s' "$APPLE_API_KEY" > "$key_path"
@@ -253,42 +268,57 @@ jobs:
             export T3CODE_MACOS_PROVISIONING_PROFILE="$profile_path"
 
             echo "macOS signing enabled."
-            args+=(--signed)
+            signing_enabled="true"
           else
             echo "macOS signing disabled (missing one or more Apple signing or passkey domain credentials)."
           fi
 
-          vp run dist:desktop:artifact "${args[@]}"
-
-      - name: Prepare macOS release files and checksums
-        shell: bash
-        env:
-          TARGET_ARCH: ${{ matrix.arch }}
-          UPDATE_CHANNEL: ${{ needs.prepare.outputs.update_channel }}
-        run: |
-          set -euo pipefail
-          shopt -s nullglob
+          rm -rf release-upload
           mkdir -p release-upload
-          for file in release/*.dmg release/*.zip release/*.blockmap; do
-            cp "$file" release-upload/
-          done
-          if [[ -f "release/${UPDATE_CHANNEL}-mac.yml" ]]; then
-            cp "release/${UPDATE_CHANNEL}-mac.yml" "release-upload/${UPDATE_CHANNEL}-mac-${TARGET_ARCH}.yml"
-          fi
-          (
-            cd release-upload
-            shopt -s nullglob
-            installers=(*.dmg *.zip)
-            if (( ${#installers[@]} > 0 )); then
-              shasum -a 256 "${installers[@]}" > "SHA256SUMS-mac-${TARGET_ARCH}.txt"
+
+          for TARGET_ARCH in $MAC_ARCHES; do
+            echo "::group::Packaging macOS ${TARGET_ARCH}"
+            rm -rf release release-upload-arch
+            mkdir -p release-upload-arch
+
+            args=(
+              --platform mac
+              --target dmg
+              --arch "$TARGET_ARCH"
+              --build-version "$BUILD_VERSION"
+              --skip-build
+              --verbose
+            )
+            if [[ "$signing_enabled" == "true" ]]; then
+              args+=(--signed)
             fi
-          )
+            vp run dist:desktop:artifact "${args[@]}"
+
+            for file in release/*.dmg release/*.zip release/*.blockmap; do
+              cp "$file" release-upload-arch/
+            done
+            if [[ -f "release/${UPDATE_CHANNEL}-mac.yml" ]]; then
+              cp "release/${UPDATE_CHANNEL}-mac.yml" "release-upload-arch/${UPDATE_CHANNEL}-mac-${TARGET_ARCH}.yml"
+            fi
+            (
+              cd release-upload-arch
+              shopt -s nullglob
+              installers=(*.dmg *.zip)
+              if (( ${#installers[@]} > 0 )); then
+                shasum -a 256 "${installers[@]}" > "SHA256SUMS-mac-${TARGET_ARCH}.txt"
+              fi
+            )
+            cp release-upload-arch/* release-upload/
+            rm -rf release-upload-arch
+            echo "::endgroup::"
+          done
+
           ls -la release-upload
 
       - name: Upload macOS installer artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: prism-macos-${{ matrix.arch }}
+          name: prism-macos
           path: release-upload/*
           if-no-files-found: error
           retention-days: 14
