@@ -491,19 +491,6 @@ const makeDeepSeekAdapterV2 = Effect.fn("DeepSeekAdapterV2.create")(function* (
         });
       }
 
-      if (turnInput.message.attachments.length > 0) {
-        return yield* new ProviderAdapter.ProviderAdapterTurnStartError({
-          driver: DEEPSEEK_PROVIDER,
-          threadId: turnInput.threadId,
-          providerThreadId: turnInput.providerThread.id,
-          runId: turnInput.runId,
-          refusedBeforePrompt: true,
-          cause: new Error(
-            "DeepSeek API models do not support image or file attachments. Remove the attachment or switch providers.",
-          ),
-        });
-      }
-
       const startedAt = yield* DateTime.now;
       const syntheticNativeTurnId = `${state.providerThread.id}:attempt:${turnInput.attemptId}`;
       const providerTurnId = idAllocator.derive.providerTurn({
@@ -736,6 +723,18 @@ const makeDeepSeekAdapterV2 = Effect.fn("DeepSeekAdapterV2.create")(function* (
             threadDisposition: "reusable",
           });
         });
+
+        if (turnInput.message.attachments.length > 0) {
+          yield* finishTurn(
+            makeProviderFailure({
+              class: "provider_error",
+              message:
+                "DeepSeek API models do not support image or file attachments. Remove the attachment or switch providers.",
+              retryable: false,
+            }),
+          );
+          return;
+        }
 
         if (!connection.apiKey) {
           yield* finishTurn(

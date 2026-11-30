@@ -585,48 +585,57 @@ describe("DeepSeekAdapterV2Driver", () => {
     }).pipe(Effect.scoped),
   );
 
-  it.effect("rejects turns with attachments instead of silently dropping them", () =>
-    Effect.gen(function* () {
-      const httpClient = HttpClient.make((request) =>
-        Effect.succeed(makeJsonResponse(request, 200, {})),
-      );
-      const envLayer = Layer.merge(
-        IdAllocator.layer,
-        Layer.succeed(HttpClient.HttpClient, httpClient),
-      );
+  it.effect(
+    "fails turns with attachments via terminal error without dropping them or blocking follow-ups",
+    () =>
+      Effect.gen(function* () {
+        let apiCalls = 0;
+        const httpClient = HttpClient.make((request) => {
+          apiCalls += 1;
+          return Effect.succeed(makeJsonResponse(request, 200, {}));
+        });
+        const envLayer = Layer.merge(
+          IdAllocator.layer,
+          Layer.succeed(HttpClient.HttpClient, httpClient),
+        );
 
-      const adapter = yield* DeepSeekAdapterV2Driver.create({
-        instanceId: ProviderInstanceId.make("deepseek"),
-        displayName: "DeepSeek",
-        environment: [],
-        enabled: true,
-        config: decodeSettings({ apiKey: "sk-attach" }),
-      }).pipe(Effect.provide(envLayer));
+        const adapter = yield* DeepSeekAdapterV2Driver.create({
+          instanceId: ProviderInstanceId.make("deepseek"),
+          displayName: "DeepSeek",
+          environment: [],
+          enabled: true,
+          config: decodeSettings({ apiKey: "sk-attach" }),
+        }).pipe(Effect.provide(envLayer));
 
-      const now = yield* DateTime.now;
-      const appThread = makeMockAppThread(now);
-      const session = yield* adapter.openSession({
-        threadId: appThread.id,
-        providerSessionId: ProviderSessionId.make("session-attach"),
-        modelSelection: appThread.modelSelection,
-        runtimePolicy: {
-          runtimeMode: "full-access",
-          interactionMode: "default",
-          cwd: "/tmp",
-        },
-      });
-      const providerThread = yield* session.ensureThread({
-        threadId: appThread.id,
-        modelSelection: appThread.modelSelection,
-        runtimePolicy: {
-          runtimeMode: "full-access",
-          interactionMode: "default",
-          cwd: "/tmp",
-        },
-      });
+        const now = yield* DateTime.now;
+        const appThread = makeMockAppThread(now);
+        const session = yield* adapter.openSession({
+          threadId: appThread.id,
+          providerSessionId: ProviderSessionId.make("session-attach"),
+          modelSelection: appThread.modelSelection,
+          runtimePolicy: {
+            runtimeMode: "full-access",
+            interactionMode: "default",
+            cwd: "/tmp",
+          },
+        });
+        const providerThread = yield* session.ensureThread({
+          threadId: appThread.id,
+          modelSelection: appThread.modelSelection,
+          runtimePolicy: {
+            runtimeMode: "full-access",
+            interactionMode: "default",
+            cwd: "/tmp",
+          },
+        });
 
-      const exit = yield* Effect.exit(
-        session.startTurn({
+        const eventsFiber = yield* session.events.pipe(
+          Stream.takeUntil((event) => event.type === "turn.terminal"),
+          Stream.runCollect,
+          Effect.forkChild,
+        );
+
+        yield* session.startTurn({
           appThread,
           threadId: appThread.id,
           providerThread,
@@ -656,9 +665,17 @@ describe("DeepSeekAdapterV2Driver", () => {
             interactionMode: "default",
             cwd: "/tmp",
           },
-        }),
-      );
-      expect(exit._tag).toBe("Failure");
-    }).pipe(Effect.scoped),
+        });
+
+        const events = Array.from(yield* Fiber.join(eventsFiber));
+        const terminal = events.find((e) => e.type === "turn.terminal");
+        expect(terminal?.type === "turn.terminal" ? terminal.status : undefined).toBe("failed");
+        expect(
+          terminal?.type === "turn.terminal" && terminal.status === "failed"
+            ? terminal.failure.message
+            : "",
+        ).toContain("do not support image or file attachments");
+        expect(apiCalls).toBe(0);
+      }).pipe(Effect.scoped),
   );
 });
