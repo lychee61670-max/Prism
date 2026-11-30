@@ -437,6 +437,31 @@ export const make = Effect.gen(function* () {
 
   const currentMainWindow = electronWindow.currentMainOrFirst.pipe(Effect.flatMap(withoutSplash));
 
+  const syncWindowTitleBarForZoom = Effect.fn("desktop.window.syncTitleBarForZoom")(function* (
+    window: Electron.BrowserWindow,
+  ) {
+    if (environment.platform === "darwin") {
+      syncMacosWindowButtons(window);
+      return;
+    }
+    if (window.isDestroyed()) {
+      return;
+    }
+    const shouldUseDarkColors = yield* electronTheme.shouldUseDarkColors;
+    const zoomFactor =
+      typeof window.webContents?.getZoomFactor === "function"
+        ? window.webContents.getZoomFactor()
+        : 1;
+    const { titleBarOverlay } = getWindowTitleBarOptions(
+      shouldUseDarkColors,
+      environment.platform,
+      zoomFactor,
+    );
+    if (typeof titleBarOverlay === "object") {
+      window.setTitleBarOverlay(titleBarOverlay);
+    }
+  });
+
   const zoomWindow = Effect.fn("desktop.window.zoomWindow")(function* (
     window: Electron.BrowserWindow,
     direction: MainWindowZoomDirection,
@@ -445,19 +470,7 @@ export const make = Effect.gen(function* () {
     webContents.setZoomLevel(
       direction === "reset" ? 0 : webContents.getZoomLevel() + (direction === "in" ? 0.5 : -0.5),
     );
-    if (environment.platform === "darwin") {
-      syncMacosWindowButtons(window);
-    } else if (!window.isDestroyed()) {
-      const shouldUseDarkColors = yield* electronTheme.shouldUseDarkColors;
-      const { titleBarOverlay } = getWindowTitleBarOptions(
-        shouldUseDarkColors,
-        environment.platform,
-        webContents.getZoomFactor(),
-      );
-      if (typeof titleBarOverlay === "object") {
-        window.setTitleBarOverlay(titleBarOverlay);
-      }
-    }
+    yield* syncWindowTitleBarForZoom(window);
     // App zoom propagates to guests; restore each preview's own zoom.
     yield* previewManager.reapplyZoom();
   });
@@ -960,7 +973,7 @@ export const make = Effect.gen(function* () {
       }
       clearDevelopmentLoadRetry();
       developmentLoadRetryIndex = 0;
-      if (environment.platform === "darwin") syncMacosWindowButtons(window);
+      runFork(syncWindowTitleBarForZoom(window));
     });
     window.webContents.on(
       "did-fail-load",
