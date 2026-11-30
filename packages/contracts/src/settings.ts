@@ -1386,6 +1386,30 @@ export const CloudSpeechCredentials = Schema.Struct({
   openrouter: CloudSpeechCredential,
 });
 
+export const StdioMcpServerConfig = Schema.Struct({
+  transport: Schema.Literal("stdio"),
+  enabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
+  command: TrimmedNonEmptyString,
+  args: Schema.Array(Schema.String).pipe(Schema.withDecodingDefault(Effect.succeed([]))),
+  env: Schema.Record(TrimmedNonEmptyString, Schema.String).pipe(
+    Schema.withDecodingDefault(Effect.succeed({})),
+  ),
+});
+export type StdioMcpServerConfig = typeof StdioMcpServerConfig.Type;
+
+export const HttpMcpServerConfig = Schema.Struct({
+  transport: Schema.Literal("http"),
+  enabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
+  url: TrimmedNonEmptyString,
+  headers: Schema.Record(TrimmedNonEmptyString, Schema.String).pipe(
+    Schema.withDecodingDefault(Effect.succeed({})),
+  ),
+});
+export type HttpMcpServerConfig = typeof HttpMcpServerConfig.Type;
+
+export const McpServerConfig = Schema.Union([StdioMcpServerConfig, HttpMcpServerConfig]);
+export type McpServerConfig = typeof McpServerConfig.Type;
+
 export const ServerSettings = Schema.Struct({
   // Null means unmigrated; empty is authoritative and must not resurrect cleared preferences.
   favorites: Schema.NullOr(ModelFavorites).pipe(Schema.withDecodingDefault(Effect.succeed(null))),
@@ -1616,6 +1640,9 @@ export const ServerSettings = Schema.Struct({
     Schema.withDecodingDefault(Effect.succeed({})),
   ),
   secretProviders: Schema.Record(SecretProviderId, SecretProviderConfig).pipe(
+    Schema.withDecodingDefault(Effect.succeed({})),
+  ),
+  mcpServers: Schema.Record(TrimmedNonEmptyString, McpServerConfig).pipe(
     Schema.withDecodingDefault(Effect.succeed({})),
   ),
 
@@ -2013,6 +2040,9 @@ export const ServerSettingsPatch = Schema.Struct({
   secretProviders: Schema.optionalKey(
     Schema.Record(SecretProviderId, Schema.NullOr(SecretProviderConfigWrite)),
   ),
+  mcpServers: Schema.optionalKey(
+    Schema.Record(TrimmedNonEmptyString, Schema.NullOr(McpServerConfig)),
+  ),
 
   usageHistoryRetentionDays: Schema.optionalKey(UsageHistoryRetentionDays),
 
@@ -2057,7 +2087,8 @@ export function requiredScopesForServerSettingsPatch(
       key === "providerInstances" ||
       key === "usageLimitSources" ||
       key === "textGenerators" ||
-      key === "secretProviders"
+      key === "secretProviders" ||
+      key === "mcpServers"
     ) {
       changesProviders = true;
     } else {

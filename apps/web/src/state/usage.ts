@@ -15,6 +15,7 @@ import { msg } from "gt-react";
 import { useState } from "react";
 
 import { mergeUsage, type EnvironmentUsage, type MergedUsage } from "@t3tools/shared/usageMerge";
+import { PROVIDER_ORDER } from "../components/usage/usageProviders";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { environmentPresentations } from "./presentation";
 import { serverEnvironment } from "./server";
@@ -112,12 +113,12 @@ export function mergeAnsweredUsage(
 }
 
 const NO_HIDDEN_PROVIDERS: ReadonlySet<UsageProviderKind> = new Set();
+const SUPPORTED_USAGE_PROVIDERS: ReadonlySet<UsageProviderKind> = new Set(PROVIDER_ORDER);
 
 function withoutProviders(
   environments: readonly EnvironmentUsageStatus[],
   hiddenProviders: ReadonlySet<UsageProviderKind>,
 ): readonly EnvironmentUsageStatus[] {
-  if (hiddenProviders.size === 0) return environments;
   return environments.map((environment) =>
     environment.summary === null
       ? environment
@@ -126,10 +127,14 @@ function withoutProviders(
           summary: {
             ...environment.summary,
             buckets: environment.summary.buckets.filter(
-              (bucket) => !hiddenProviders.has(bucket.provider),
+              (bucket) =>
+                SUPPORTED_USAGE_PROVIDERS.has(bucket.provider) &&
+                !hiddenProviders.has(bucket.provider),
             ),
             sources: environment.summary.sources.filter(
-              (source) => !hiddenProviders.has(source.fingerprint.provider),
+              (source) =>
+                SUPPORTED_USAGE_PROVIDERS.has(source.fingerprint.provider) &&
+                !hiddenProviders.has(source.fingerprint.provider),
             ),
           },
         },

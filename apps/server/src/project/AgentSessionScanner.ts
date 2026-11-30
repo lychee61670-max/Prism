@@ -32,6 +32,8 @@ import * as Stream from "effect/Stream";
 import { splitsSurrogatePair } from "@t3tools/shared/assistantCitations";
 import { isBareGitConfig, parseOriginUrlFromGitConfig } from "@t3tools/shared/git";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+
+import { BUILT_IN_DRIVERS } from "../provider/builtInDrivers.ts";
 import { normalizeProjectPathForComparison } from "@t3tools/shared/path";
 import { repositoryPathFromRemoteUrl } from "@t3tools/source-control-core/server/SourceControlProvider";
 
@@ -910,609 +912,842 @@ function sameTranscriptIdentity(left: TranscriptIdentity, right: TranscriptIdent
   );
 }
 
-/** @public */
-export const make = Effect.gen(function* () {
-  const fileSystem = yield* FileSystem.FileSystem;
-  const processRunner = yield* ProcessRunner.ProcessRunner;
-  // Concurrent client imports must not hold multiple selected-history budgets.
-  const importReadLock = yield* Semaphore.make(1);
-  const path = yield* Path.Path;
-  const serverConfig = yield* ServerConfig.ServerConfig;
-  const serverSettings = yield* ServerSettings.ServerSettingsService;
-  const projectStore = yield* ProjectStore.ProjectStoreV2;
-  const runtimes = yield* ProviderSessionRuntime.ProviderSessionRuntimeRepository;
-  const configuredT3Dirs = {
-    baseDir: path.resolve(serverConfig.baseDir),
-    worktreesDir: path.resolve(serverConfig.worktreesDir),
-  };
-  // Resolved candidates are compared with T3's folders as resolved too, so a symlinked base still matches.
-  const realPathOf = (directory: string) =>
-    fileSystem.realPath(directory).pipe(Effect.orElseSucceed(() => directory));
-  const realT3Dirs = {
-    baseDir: yield* realPathOf(configuredT3Dirs.baseDir),
-    worktreesDir: yield* realPathOf(configuredT3Dirs.worktreesDir),
-  };
-  const platform = yield* HostProcess.Platform;
-  const isWindows = platform === "win32";
-  const foldWorktreeCase = isWindows;
-  const hostEnvironment = yield* HostProcess.Environment;
-  const homeDir = yield* HostProcess.HomeDirectory;
-  // `/private/tmp` is what macOS reports for sessions started in `/tmp`.
-  const excludedProjectRoots = new Set(
-    [homeDir, NodeOS.tmpdir(), "/tmp", "/private/tmp"].map((directory) =>
-      normalizeProjectPathForComparison(path.resolve(directory)),
-    ),
-  );
-  const excludedProjectAncestors = [
-    path.join(homeDir, "Downloads"),
-    path.join(homeDir, "Documents", "Codex"),
-  ];
+const defaultSupportedSources = () =>
+  new Set<string>(BUILT_IN_DRIVERS.map((driver) => driver.driverKind));
 
-  const isScratchPath = (candidatePath: string) =>
-    excludedProjectRoots.has(normalizeProjectPathForComparison(candidatePath)) ||
-    excludedProjectAncestors.some((ancestor) =>
-      normalizeForWorktreeMatch(candidatePath, foldWorktreeCase).startsWith(
-        normalizeForWorktreeMatch(ancestor, foldWorktreeCase),
+/** @public */
+export const makeWithSupportedSources = Effect.fn("AgentSessionScanner.makeWithSupportedSources")(
+  function* (supportedSources: ReadonlySet<string>) {
+    const fileSystem = yield* FileSystem.FileSystem;
+    const processRunner = yield* ProcessRunner.ProcessRunner;
+    // Concurrent client imports must not hold multiple selected-history budgets.
+    const importReadLock = yield* Semaphore.make(1);
+    const path = yield* Path.Path;
+    const serverConfig = yield* ServerConfig.ServerConfig;
+    const serverSettings = yield* ServerSettings.ServerSettingsService;
+    const projectStore = yield* ProjectStore.ProjectStoreV2;
+    const runtimes = yield* ProviderSessionRuntime.ProviderSessionRuntimeRepository;
+    const configuredT3Dirs = {
+      baseDir: path.resolve(serverConfig.baseDir),
+      worktreesDir: path.resolve(serverConfig.worktreesDir),
+    };
+    // Resolved candidates are compared with T3's folders as resolved too, so a symlinked base still matches.
+    const realPathOf = (directory: string) =>
+      fileSystem.realPath(directory).pipe(Effect.orElseSucceed(() => directory));
+    const realT3Dirs = {
+      baseDir: yield* realPathOf(configuredT3Dirs.baseDir),
+      worktreesDir: yield* realPathOf(configuredT3Dirs.worktreesDir),
+    };
+    const platform = yield* HostProcess.Platform;
+    const isWindows = platform === "win32";
+    const foldWorktreeCase = isWindows;
+    const hostEnvironment = yield* HostProcess.Environment;
+    const homeDir = yield* HostProcess.HomeDirectory;
+    // `/private/tmp` is what macOS reports for sessions started in `/tmp`.
+    const excludedProjectRoots = new Set(
+      [homeDir, NodeOS.tmpdir(), "/tmp", "/private/tmp"].map((directory) =>
+        normalizeProjectPathForComparison(path.resolve(directory)),
       ),
     );
-  const isT3OwnedPath = (candidatePath: string, t3Dirs = configuredT3Dirs) =>
-    normalizeForWorktreeMatch(candidatePath, foldWorktreeCase).startsWith(
-      normalizeForWorktreeMatch(t3Dirs.baseDir, foldWorktreeCase),
-    ) || isT3ManagedWorktree(candidatePath, t3Dirs.worktreesDir, foldWorktreeCase);
-  const isExcludedProjectPath = (candidatePath: string, t3Dirs = configuredT3Dirs) =>
-    isScratchPath(candidatePath) || isT3OwnedPath(candidatePath, t3Dirs);
+    const excludedProjectAncestors = [
+      path.join(homeDir, "Downloads"),
+      path.join(homeDir, "Documents", "Codex"),
+    ];
 
-  const listDirectory = (directory: string) =>
-    fileSystem.readDirectory(directory).pipe(Effect.orElseSucceed((): ReadonlyArray<string> => []));
-
-  const statOption = (target: string) =>
-    fileSystem.stat(target).pipe(Effect.asSome, Effect.orElseSucceed(Option.none));
-
-  const transcriptChunkReader = Effect.fn("AgentSessionScanner.transcriptChunkReader")(function* (
-    file: FileSystem.File,
-    filePath: string,
-  ) {
-    if (!isCompressedTranscript(filePath)) return (size: number) => file.readAlloc(size);
-    const pull = yield* Stream.toPull(
-      fileSystem
-        .stream(filePath)
-        .pipe(NodeStream.pipeThroughSimple(() => NodeZlib.createZstdDecompress())),
-    );
-    let pending: Array<Uint8Array> = [];
-    let done = false;
-    // Untraced: called once per chunk inside the caller's traced read.
-    return Effect.fnUntraced(function* (size: number) {
-      while (pending.length === 0) {
-        if (done) return Option.none<Uint8Array>();
-        const next = yield* pull.pipe(Pull.catchDone(() => Effect.undefined));
-        if (next === undefined) done = true;
-        else pending = [...next];
-      }
-      const chunk = pending.shift();
-      if (chunk === undefined) return Option.none<Uint8Array>();
-      if (chunk.byteLength > size) pending.unshift(chunk.subarray(size));
-      return Option.some(chunk.subarray(0, size));
-    });
-  });
-
-  const directoryIdentity = Effect.fn("AgentSessionScanner.directoryIdentity")(function* (
-    target: string,
-    knownStats?: FileSystem.File.Info,
-  ) {
-    const resolved = path.resolve(target);
-    const stats = knownStats === undefined ? yield* statOption(resolved) : Option.some(knownStats);
-    if (Option.isSome(stats) && Option.isSome(stats.value.ino) && stats.value.ino.value > 0n) {
-      return `inode:${stats.value.dev}:${stats.value.ino.value}`;
-    }
-    const realPath = yield* fileSystem
-      .realPath(resolved)
-      .pipe(Effect.orElseSucceed(() => resolved));
-    return `path:${normalizeProjectPathForComparison(realPath)}`;
-  });
-
-  /** Stats a directory that may be offered as a project, or none when it is missing or excluded. */
-  const projectDirectoryStats = Effect.fn("AgentSessionScanner.projectDirectoryStats")(function* (
-    directory: string,
-  ) {
-    if (isExcludedProjectPath(directory)) return Option.none<FileSystem.File.Info>();
-    const stats = yield* statOption(directory);
-    if (Option.isNone(stats) || stats.value.type !== "Directory") return Option.none();
-    const realPath = yield* fileSystem
-      .realPath(directory)
-      .pipe(Effect.orElseSucceed(() => directory));
-    // Symlinks can disguise excluded worktree paths; re-check their targets.
-    return isExcludedProjectPath(realPath, realT3Dirs) ? Option.none() : stats;
-  });
-
-  // Paths whose own read outlived the deadline, mapped to when they may be read
-  // again. Without this every later scan would wait out the deadline again for
-  // each phase that touches them.
-  const blockedGitFilePaths = new Map<string, number>();
-
-  /** Reads small files without the libuv pool; "" when missing, unreadable or blocked. */
-  const readGitFiles = Effect.fn("AgentSessionScanner.readGitFiles")(function* (
-    filePaths: ReadonlyArray<string>,
-  ) {
-    const unique = Array.from(new Set(filePaths));
-    const now = yield* Clock.currentTimeMillis;
-    const contents = yield* Effect.forEach(
-      unique,
-      (filePath) => {
-        // No privacy prompts or FIFOs to block open() here.
-        if (isWindows) {
-          return fileSystem.readFileString(filePath).pipe(Effect.orElseSucceed(() => ""));
-        }
-        if ((blockedGitFilePaths.get(filePath) ?? 0) > now) return Effect.succeed("");
-        blockedGitFilePaths.delete(filePath);
-        return processRunner
-          .run({
-            command: "cat",
-            args: ["--", filePath],
-            timeout: GIT_FILE_READ_DEADLINE,
-            timeoutBehavior: "timedOutResult",
-            maxOutputBytes: MAX_GIT_FILE_BYTES,
-            outputMode: "truncate",
-          })
-          .pipe(
-            Effect.map((result) => {
-              if (result.timedOut) {
-                if (blockedGitFilePaths.size >= MAX_BLOCKED_GIT_FILE_PATHS) {
-                  blockedGitFilePaths.delete(blockedGitFilePaths.keys().next().value!);
-                }
-                blockedGitFilePaths.set(filePath, now + BLOCKED_GIT_FILE_RETRY_MS);
-              }
-              return result.code === 0 ? result.stdout : "";
-            }),
-            Effect.orElseSucceed(() => ""),
-          );
-      },
-      { concurrency: isWindows ? 1 : GIT_FILE_READ_CONCURRENCY },
-    );
-    return new Map(unique.map((filePath, index) => [filePath, contents[index]!]));
-  });
-
-  /** Reads every directory's git identity in three phases of concurrent reads. */
-  const readGitIdentities = Effect.fn("AgentSessionScanner.readGitIdentities")(function* (
-    directories: ReadonlyArray<string>,
-  ) {
-    type GitIdentity =
-      | { readonly _tag: "Repository"; readonly git: AgentSessionProjectGit | null }
-      | {
-          readonly _tag: "Worktree";
-          readonly gitDir: string;
-          readonly mainCheckout: string | null;
-          readonly git: AgentSessionProjectGit | null;
-        }
-      | { readonly _tag: "NotGit" };
-    const identities = new Map<string, GitIdentity>();
-    const repositories: Array<{
-      directory: string;
-      gitDir: string;
-      worktreeGitDir: string | null;
-    }> = [];
-    const pointers: Array<{ directory: string; gitPath: string }> = [];
-    for (const directory of directories) {
-      const gitPath = path.join(directory, ".git");
-      const gitStats = yield* statOption(gitPath);
-      if (Option.isNone(gitStats)) identities.set(directory, { _tag: "NotGit" });
-      else if (gitStats.value.type === "Directory") {
-        repositories.push({ directory, gitDir: gitPath, worktreeGitDir: null });
-      } else pointers.push({ directory, gitPath });
-    }
-
-    const pointerTexts = yield* readGitFiles(pointers.map(({ gitPath }) => gitPath));
-    const linkedWorktrees: Array<{ directory: string; gitDir: string }> = [];
-    for (const { directory, gitPath } of pointers) {
-      const target = /^gitdir:\s*(.+)$/m.exec(pointerTexts.get(gitPath) ?? "")?.[1]?.trim();
-      if (target === undefined || target.length === 0) {
-        identities.set(directory, { _tag: "NotGit" });
-        continue;
-      }
-      const gitDir = path.resolve(directory, target);
-      if (/[\\/]worktrees[\\/][^\\/]+[\\/]?$/.test(gitDir)) {
-        linkedWorktrees.push({ directory, gitDir });
-      } else repositories.push({ directory, gitDir, worktreeGitDir: null });
-    }
-
-    const commonDirTexts = yield* readGitFiles(
-      linkedWorktrees.map(({ gitDir }) => path.join(gitDir, "commondir")),
-    );
-    for (const { directory, gitDir } of linkedWorktrees) {
-      const commonDir = (commonDirTexts.get(path.join(gitDir, "commondir")) ?? "").trim();
-      if (commonDir.length === 0) {
-        identities.set(directory, { _tag: "Worktree", gitDir, mainCheckout: null, git: null });
-      } else
-        repositories.push({
-          directory,
-          gitDir: path.resolve(gitDir, commonDir),
-          worktreeGitDir: gitDir,
-        });
-    }
-
-    const configTexts = yield* readGitFiles(
-      repositories.map(({ gitDir }) => path.join(gitDir, "config")),
-    );
-    for (const { directory, gitDir, worktreeGitDir } of repositories) {
-      const configText = configTexts.get(path.join(gitDir, "config")) ?? "";
-      const originUrl = parseOriginUrlFromGitConfig(configText);
-      const git: AgentSessionProjectGit = {
-        remoteKey:
-          originUrl === null ? null : sourceControlDefinitions.repositoryKeyFromRemote(originUrl),
-        repository: repositoryPathFromRemoteUrl(originUrl),
-      };
-      // Bare repositories have no main checkout, so offer their linked worktrees independently.
-      if (worktreeGitDir !== null && !isBareGitConfig(configText)) {
-        identities.set(directory, {
-          _tag: "Worktree",
-          gitDir: worktreeGitDir,
-          // Only a common dir named .git sits inside its main checkout, and an
-          // unreadable config can't rule out a bare repository.
-          mainCheckout:
-            configText.length > 0 && path.basename(gitDir) === ".git" ? path.dirname(gitDir) : null,
-          git,
-        });
-        continue;
-      }
-      identities.set(directory, { _tag: "Repository", git });
-    }
-    return identities;
-  });
-
-  /** Maps each directory to the project it counts toward: a linked worktree counts toward its main checkout. */
-  const resolveDirectoryProjects = Effect.fn("AgentSessionScanner.resolveDirectoryProjects")(
-    function* (resolvedDirectories: ReadonlyArray<string>) {
-      // Stat every directory first so one batch reads all git identities.
-      const directories = new Map<string, Option.Option<FileSystem.File.Info>>();
-      for (const resolved of resolvedDirectories) {
-        if (directories.has(resolved)) continue;
-        directories.set(resolved, yield* projectDirectoryStats(resolved));
-      }
-      const directoryGitIdentities = yield* readGitIdentities(
-        Array.from(directories).flatMap(([directory, stats]) =>
-          Option.isSome(stats) ? [directory] : [],
+    const isScratchPath = (candidatePath: string) =>
+      excludedProjectRoots.has(normalizeProjectPathForComparison(candidatePath)) ||
+      excludedProjectAncestors.some((ancestor) =>
+        normalizeForWorktreeMatch(candidatePath, foldWorktreeCase).startsWith(
+          normalizeForWorktreeMatch(ancestor, foldWorktreeCase),
         ),
       );
-      const projects = new Map<
-        string,
-        {
-          readonly key: string;
-          readonly path: string;
-          readonly git: AgentSessionProjectGit | null;
-          readonly worktreeGitDir: string | null;
-        } | null
-      >();
-      for (const [resolved, stats] of directories) {
-        const gitIdentity = directoryGitIdentities.get(resolved);
-        if (Option.isNone(stats) || gitIdentity === undefined) {
-          projects.set(resolved, null);
-        } else if (gitIdentity._tag === "Worktree") {
-          const { mainCheckout } = gitIdentity;
-          const mainStats =
-            mainCheckout === null ? Option.none() : yield* projectDirectoryStats(mainCheckout);
-          projects.set(
-            resolved,
-            mainCheckout !== null && Option.isSome(mainStats)
-              ? {
-                  key: yield* directoryIdentity(mainCheckout, mainStats.value),
-                  path: mainCheckout,
-                  git: gitIdentity.git,
-                  worktreeGitDir: gitIdentity.gitDir,
+    const isT3OwnedPath = (candidatePath: string, t3Dirs = configuredT3Dirs) =>
+      normalizeForWorktreeMatch(candidatePath, foldWorktreeCase).startsWith(
+        normalizeForWorktreeMatch(t3Dirs.baseDir, foldWorktreeCase),
+      ) || isT3ManagedWorktree(candidatePath, t3Dirs.worktreesDir, foldWorktreeCase);
+    const isExcludedProjectPath = (candidatePath: string, t3Dirs = configuredT3Dirs) =>
+      isScratchPath(candidatePath) || isT3OwnedPath(candidatePath, t3Dirs);
+
+    const listDirectory = (directory: string) =>
+      fileSystem
+        .readDirectory(directory)
+        .pipe(Effect.orElseSucceed((): ReadonlyArray<string> => []));
+
+    const statOption = (target: string) =>
+      fileSystem.stat(target).pipe(Effect.asSome, Effect.orElseSucceed(Option.none));
+
+    const transcriptChunkReader = Effect.fn("AgentSessionScanner.transcriptChunkReader")(function* (
+      file: FileSystem.File,
+      filePath: string,
+    ) {
+      if (!isCompressedTranscript(filePath)) return (size: number) => file.readAlloc(size);
+      const pull = yield* Stream.toPull(
+        fileSystem
+          .stream(filePath)
+          .pipe(NodeStream.pipeThroughSimple(() => NodeZlib.createZstdDecompress())),
+      );
+      let pending: Array<Uint8Array> = [];
+      let done = false;
+      // Untraced: called once per chunk inside the caller's traced read.
+      return Effect.fnUntraced(function* (size: number) {
+        while (pending.length === 0) {
+          if (done) return Option.none<Uint8Array>();
+          const next = yield* pull.pipe(Pull.catchDone(() => Effect.undefined));
+          if (next === undefined) done = true;
+          else pending = [...next];
+        }
+        const chunk = pending.shift();
+        if (chunk === undefined) return Option.none<Uint8Array>();
+        if (chunk.byteLength > size) pending.unshift(chunk.subarray(size));
+        return Option.some(chunk.subarray(0, size));
+      });
+    });
+
+    const directoryIdentity = Effect.fn("AgentSessionScanner.directoryIdentity")(function* (
+      target: string,
+      knownStats?: FileSystem.File.Info,
+    ) {
+      const resolved = path.resolve(target);
+      const stats =
+        knownStats === undefined ? yield* statOption(resolved) : Option.some(knownStats);
+      if (Option.isSome(stats) && Option.isSome(stats.value.ino) && stats.value.ino.value > 0n) {
+        return `inode:${stats.value.dev}:${stats.value.ino.value}`;
+      }
+      const realPath = yield* fileSystem
+        .realPath(resolved)
+        .pipe(Effect.orElseSucceed(() => resolved));
+      return `path:${normalizeProjectPathForComparison(realPath)}`;
+    });
+
+    /** Stats a directory that may be offered as a project, or none when it is missing or excluded. */
+    const projectDirectoryStats = Effect.fn("AgentSessionScanner.projectDirectoryStats")(function* (
+      directory: string,
+    ) {
+      if (isExcludedProjectPath(directory)) return Option.none<FileSystem.File.Info>();
+      const stats = yield* statOption(directory);
+      if (Option.isNone(stats) || stats.value.type !== "Directory") return Option.none();
+      const realPath = yield* fileSystem
+        .realPath(directory)
+        .pipe(Effect.orElseSucceed(() => directory));
+      // Symlinks can disguise excluded worktree paths; re-check their targets.
+      return isExcludedProjectPath(realPath, realT3Dirs) ? Option.none() : stats;
+    });
+
+    // Paths whose own read outlived the deadline, mapped to when they may be read
+    // again. Without this every later scan would wait out the deadline again for
+    // each phase that touches them.
+    const blockedGitFilePaths = new Map<string, number>();
+
+    /** Reads small files without the libuv pool; "" when missing, unreadable or blocked. */
+    const readGitFiles = Effect.fn("AgentSessionScanner.readGitFiles")(function* (
+      filePaths: ReadonlyArray<string>,
+    ) {
+      const unique = Array.from(new Set(filePaths));
+      const now = yield* Clock.currentTimeMillis;
+      const contents = yield* Effect.forEach(
+        unique,
+        (filePath) => {
+          // No privacy prompts or FIFOs to block open() here.
+          if (isWindows) {
+            return fileSystem.readFileString(filePath).pipe(Effect.orElseSucceed(() => ""));
+          }
+          if ((blockedGitFilePaths.get(filePath) ?? 0) > now) return Effect.succeed("");
+          blockedGitFilePaths.delete(filePath);
+          return processRunner
+            .run({
+              command: "cat",
+              args: ["--", filePath],
+              timeout: GIT_FILE_READ_DEADLINE,
+              timeoutBehavior: "timedOutResult",
+              maxOutputBytes: MAX_GIT_FILE_BYTES,
+              outputMode: "truncate",
+            })
+            .pipe(
+              Effect.map((result) => {
+                if (result.timedOut) {
+                  if (blockedGitFilePaths.size >= MAX_BLOCKED_GIT_FILE_PATHS) {
+                    blockedGitFilePaths.delete(blockedGitFilePaths.keys().next().value!);
+                  }
+                  blockedGitFilePaths.set(filePath, now + BLOCKED_GIT_FILE_RETRY_MS);
                 }
-              : null,
+                return result.code === 0 ? result.stdout : "";
+              }),
+              Effect.orElseSucceed(() => ""),
+            );
+        },
+        { concurrency: isWindows ? 1 : GIT_FILE_READ_CONCURRENCY },
+      );
+      return new Map(unique.map((filePath, index) => [filePath, contents[index]!]));
+    });
+
+    /** Reads every directory's git identity in three phases of concurrent reads. */
+    const readGitIdentities = Effect.fn("AgentSessionScanner.readGitIdentities")(function* (
+      directories: ReadonlyArray<string>,
+    ) {
+      type GitIdentity =
+        | { readonly _tag: "Repository"; readonly git: AgentSessionProjectGit | null }
+        | {
+            readonly _tag: "Worktree";
+            readonly gitDir: string;
+            readonly mainCheckout: string | null;
+            readonly git: AgentSessionProjectGit | null;
+          }
+        | { readonly _tag: "NotGit" };
+      const identities = new Map<string, GitIdentity>();
+      const repositories: Array<{
+        directory: string;
+        gitDir: string;
+        worktreeGitDir: string | null;
+      }> = [];
+      const pointers: Array<{ directory: string; gitPath: string }> = [];
+      for (const directory of directories) {
+        const gitPath = path.join(directory, ".git");
+        const gitStats = yield* statOption(gitPath);
+        if (Option.isNone(gitStats)) identities.set(directory, { _tag: "NotGit" });
+        else if (gitStats.value.type === "Directory") {
+          repositories.push({ directory, gitDir: gitPath, worktreeGitDir: null });
+        } else pointers.push({ directory, gitPath });
+      }
+
+      const pointerTexts = yield* readGitFiles(pointers.map(({ gitPath }) => gitPath));
+      const linkedWorktrees: Array<{ directory: string; gitDir: string }> = [];
+      for (const { directory, gitPath } of pointers) {
+        const target = /^gitdir:\s*(.+)$/m.exec(pointerTexts.get(gitPath) ?? "")?.[1]?.trim();
+        if (target === undefined || target.length === 0) {
+          identities.set(directory, { _tag: "NotGit" });
+          continue;
+        }
+        const gitDir = path.resolve(directory, target);
+        if (/[\\/]worktrees[\\/][^\\/]+[\\/]?$/.test(gitDir)) {
+          linkedWorktrees.push({ directory, gitDir });
+        } else repositories.push({ directory, gitDir, worktreeGitDir: null });
+      }
+
+      const commonDirTexts = yield* readGitFiles(
+        linkedWorktrees.map(({ gitDir }) => path.join(gitDir, "commondir")),
+      );
+      for (const { directory, gitDir } of linkedWorktrees) {
+        const commonDir = (commonDirTexts.get(path.join(gitDir, "commondir")) ?? "").trim();
+        if (commonDir.length === 0) {
+          identities.set(directory, { _tag: "Worktree", gitDir, mainCheckout: null, git: null });
+        } else
+          repositories.push({
+            directory,
+            gitDir: path.resolve(gitDir, commonDir),
+            worktreeGitDir: gitDir,
+          });
+      }
+
+      const configTexts = yield* readGitFiles(
+        repositories.map(({ gitDir }) => path.join(gitDir, "config")),
+      );
+      for (const { directory, gitDir, worktreeGitDir } of repositories) {
+        const configText = configTexts.get(path.join(gitDir, "config")) ?? "";
+        const originUrl = parseOriginUrlFromGitConfig(configText);
+        const git: AgentSessionProjectGit = {
+          remoteKey:
+            originUrl === null ? null : sourceControlDefinitions.repositoryKeyFromRemote(originUrl),
+          repository: repositoryPathFromRemoteUrl(originUrl),
+        };
+        // Bare repositories have no main checkout, so offer their linked worktrees independently.
+        if (worktreeGitDir !== null && !isBareGitConfig(configText)) {
+          identities.set(directory, {
+            _tag: "Worktree",
+            gitDir: worktreeGitDir,
+            // Only a common dir named .git sits inside its main checkout, and an
+            // unreadable config can't rule out a bare repository.
+            mainCheckout:
+              configText.length > 0 && path.basename(gitDir) === ".git"
+                ? path.dirname(gitDir)
+                : null,
+            git,
+          });
+          continue;
+        }
+        identities.set(directory, { _tag: "Repository", git });
+      }
+      return identities;
+    });
+
+    /** Maps each directory to the project it counts toward: a linked worktree counts toward its main checkout. */
+    const resolveDirectoryProjects = Effect.fn("AgentSessionScanner.resolveDirectoryProjects")(
+      function* (resolvedDirectories: ReadonlyArray<string>) {
+        // Stat every directory first so one batch reads all git identities.
+        const directories = new Map<string, Option.Option<FileSystem.File.Info>>();
+        for (const resolved of resolvedDirectories) {
+          if (directories.has(resolved)) continue;
+          directories.set(resolved, yield* projectDirectoryStats(resolved));
+        }
+        const directoryGitIdentities = yield* readGitIdentities(
+          Array.from(directories).flatMap(([directory, stats]) =>
+            Option.isSome(stats) ? [directory] : [],
+          ),
+        );
+        const projects = new Map<
+          string,
+          {
+            readonly key: string;
+            readonly path: string;
+            readonly git: AgentSessionProjectGit | null;
+            readonly worktreeGitDir: string | null;
+          } | null
+        >();
+        for (const [resolved, stats] of directories) {
+          const gitIdentity = directoryGitIdentities.get(resolved);
+          if (Option.isNone(stats) || gitIdentity === undefined) {
+            projects.set(resolved, null);
+          } else if (gitIdentity._tag === "Worktree") {
+            const { mainCheckout } = gitIdentity;
+            const mainStats =
+              mainCheckout === null ? Option.none() : yield* projectDirectoryStats(mainCheckout);
+            projects.set(
+              resolved,
+              mainCheckout !== null && Option.isSome(mainStats)
+                ? {
+                    key: yield* directoryIdentity(mainCheckout, mainStats.value),
+                    path: mainCheckout,
+                    git: gitIdentity.git,
+                    worktreeGitDir: gitIdentity.gitDir,
+                  }
+                : null,
+            );
+          } else {
+            projects.set(resolved, {
+              key: yield* directoryIdentity(resolved, stats.value),
+              path: resolved,
+              git: gitIdentity._tag === "Repository" ? gitIdentity.git : null,
+              worktreeGitDir: null,
+            });
+          }
+        }
+        return projects;
+      },
+    );
+
+    const readCwd = Effect.fn("AgentSessionScanner.readCwd")(function* (
+      source: AgentSessionSource,
+      transcript: TranscriptCandidate,
+      budget: MetadataReadBudget,
+    ) {
+      if (transcript.identity.size === 0) return null;
+      if (
+        budget.bytesRemaining === 0 ||
+        budget.operationsRemaining < 2 ||
+        budget.recordsRemaining === 0
+      ) {
+        budget.truncated = true;
+        return null;
+      }
+      budget.operationsRemaining -= 1;
+      return yield* Effect.scoped(
+        fileSystem.open(transcript.filePath, { flag: "r" }).pipe(
+          Effect.flatMap((file) =>
+            Effect.gen(function* () {
+              const readChunk = yield* transcriptChunkReader(file, transcript.filePath);
+              const size = isCompressedTranscript(transcript.filePath)
+                ? Number.POSITIVE_INFINITY
+                : transcript.identity.size;
+              let bytesRead = 0;
+              let recordsRead = 0;
+              let selectedBytes = 0;
+              const reserveSelected = (bytes: number) => {
+                selectedBytes += bytes;
+                if (selectedBytes > MAX_TRANSCRIPT_SCAN_BYTES) {
+                  throw new TranscriptJsonLimitError({
+                    message: "Transcript cwd fields exceed the scan limit",
+                  });
+                }
+              };
+              // Claude writes cwd before message, so a record with a large image need not be read to its end.
+              let topLevelCwd: string | null = null;
+              const createReader = () =>
+                createTranscriptJsonReader(reserveSelected, selectCwdPath, {
+                  onTopLevelString: (key, value) => {
+                    if (key === "cwd" && value.trim().length > 0) topLevelCwd ??= value;
+                  },
+                });
+              let reader = createReader();
+              let decoder = new TextDecoder();
+              let recordStarted = false;
+              const reserveRecord = () => {
+                if (
+                  recordsRead === MAX_METADATA_RECORDS_PER_TRANSCRIPT ||
+                  budget.recordsRemaining === 0
+                ) {
+                  budget.truncated = true;
+                  return false;
+                }
+                recordsRead += 1;
+                budget.recordsRemaining -= 1;
+                return true;
+              };
+              const finishRecord = () => {
+                reader.write(decoder.decode());
+                const value = reader.finish();
+                reader = createReader();
+                decoder = new TextDecoder();
+                recordStarted = false;
+                selectedBytes = 0;
+                return extractCwd(value, source);
+              };
+              const scanChunk = (chunk: Uint8Array): string | false | null | undefined => {
+                let start = 0;
+                while (start < chunk.byteLength) {
+                  const newline = chunk.indexOf(10, start);
+                  const end = newline === -1 ? chunk.byteLength : newline;
+                  if (end > start) {
+                    recordStarted = true;
+                    reader.write(decoder.decode(chunk.subarray(start, end), { stream: true }));
+                    if (topLevelCwd !== null) return reserveRecord() ? topLevelCwd : null;
+                  }
+                  if (newline === -1) return undefined;
+                  if (!reserveRecord()) return null;
+                  const cwd = finishRecord();
+                  if (cwd !== null) return cwd;
+                  start = newline + 1;
+                }
+                return undefined;
+              };
+              const parse = <A>(f: () => A) =>
+                Effect.try({
+                  try: f,
+                  catch: (cause) =>
+                    new TranscriptParseError({ filePath: transcript.filePath, cause }),
+                });
+              const readLastRecord = () =>
+                !recordStarted || !reserveRecord() ? null : finishRecord();
+
+              const maxBytes = Math.min(MAX_TRANSCRIPT_SCAN_BYTES, size);
+              while (bytesRead < maxBytes) {
+                if (budget.bytesRemaining === 0 || budget.operationsRemaining === 0) {
+                  budget.truncated = true;
+                  return null;
+                }
+                const readSize = Math.min(
+                  METADATA_READ_BYTES,
+                  maxBytes - bytesRead,
+                  budget.bytesRemaining,
+                );
+                budget.operationsRemaining -= 1;
+                budget.bytesRemaining -= readSize;
+                const next = yield* readChunk(readSize);
+                if (Option.isNone(next)) {
+                  return yield* parse(readLastRecord);
+                }
+
+                bytesRead += next.value.byteLength;
+                const result = yield* parse(() => scanChunk(next.value));
+                if (result !== undefined) return result;
+              }
+
+              if (bytesRead < size) {
+                budget.truncated = true;
+                return null;
+              }
+              return yield* parse(readLastRecord);
+            }),
+          ),
+        ),
+      ).pipe(Effect.orElseSucceed(() => null));
+    });
+
+    const readTranscript = Effect.fn("AgentSessionScanner.readTranscript")(function* (
+      filePath: string,
+      expected: ReturnType<typeof transcriptIdentity>,
+      source: AgentSessionSource,
+      prefix?: { readonly endByteOffset: number; readonly historyBytes: number },
+    ) {
+      const compressed = isCompressedTranscript(filePath);
+      const readBytes =
+        prefix?.endByteOffset ?? (compressed ? MAX_IMPORTED_TRANSCRIPT_BYTES : expected.size);
+      if ((!compressed && readBytes > expected.size) || readBytes > MAX_IMPORTED_TRANSCRIPT_BYTES) {
+        return null;
+      }
+
+      return yield* Effect.scoped(
+        fileSystem.open(filePath, { flag: "r" }).pipe(
+          Effect.flatMap((file) =>
+            Effect.gen(function* () {
+              if (
+                !sameTranscriptIdentity(expected, transcriptIdentity(filePath, yield* file.stat))
+              ) {
+                return null;
+              }
+              const readChunk = yield* transcriptChunkReader(file, filePath);
+              const records: Array<DecodedTranscriptRecord> = [];
+              const claudeHistory = createClaudeHistoryWindow();
+              let cwd = Option.none<string>();
+              let claudeFields = emptyClaudeFields;
+              let historyBytes = prefix?.historyBytes ?? 0;
+              let recordBytes = 0;
+              let bytesRead = 0;
+              const reserve = (bytes: number) => {
+                recordBytes += bytes;
+                if (historyBytes + recordBytes > MAX_IMPORT_HISTORY_BYTES) {
+                  throw new TranscriptJsonLimitError({
+                    message: "Transcript selected history exceeds the 32 MiB memory budget",
+                  });
+                }
+              };
+              let reader = createTranscriptJsonReader(reserve, selectTranscriptPath);
+              let decoder = new TextDecoder();
+              let recordStarted = false;
+
+              const finishRecord = () => {
+                reader.write(decoder.decode());
+                const value = reader.finish();
+                const decoded = decodeTranscriptValue(value);
+                if (Option.isNone(decoded) && source === "pi") {
+                  // Pi accepts messages this schema rejects, such as null content; keep their tree links.
+                  records.push(...Option.toArray(decodePiEntryLinks(value)));
+                } else if (Option.isSome(decoded)) {
+                  if (Option.isNone(cwd)) cwd = Option.fromNullOr(extractDecodedCwd(decoded.value));
+                  if (source === "claudeAgent") {
+                    claudeFields = foldClaudeFields(claudeFields, decoded.value);
+                  }
+                  if (shouldRetainDecodedRecord(source, decoded.value)) {
+                    if (source === "claudeAgent") {
+                      historyBytes += recordBytes - claudeHistory.push(decoded.value, recordBytes);
+                    } else if (
+                      source === "pi" &&
+                      decoded.value.type === "message" &&
+                      !isPiConversationRecord(decoded.value)
+                    ) {
+                      // Tool output can dwarf the conversation; keep only the tree links.
+                      const { message: _message, ...links } = decoded.value;
+                      records.push(links);
+                    } else {
+                      records.push(decoded.value);
+                      historyBytes += recordBytes;
+                    }
+                  }
+                }
+                recordBytes = 0;
+                reader = createTranscriptJsonReader(reserve, selectTranscriptPath);
+                decoder = new TextDecoder();
+                recordStarted = false;
+                return records.length <= MAX_IMPORT_RECORDS;
+              };
+
+              while (bytesRead < readBytes) {
+                const next = yield* readChunk(
+                  Math.min(TRANSCRIPT_PREFIX_BYTES, readBytes - bytesRead),
+                );
+                if (Option.isNone(next)) {
+                  // A compressed rollout's decompressed length is only known at its end.
+                  if (compressed && prefix === undefined) break;
+                  return null;
+                }
+
+                bytesRead += next.value.byteLength;
+                const withinBudget = yield* Effect.try({
+                  try: () => {
+                    let start = 0;
+                    while (start < next.value.byteLength) {
+                      const newline = next.value.indexOf(10, start);
+                      const end = newline === -1 ? next.value.byteLength : newline;
+                      recordStarted = true;
+                      reader.write(
+                        decoder.decode(next.value.subarray(start, end), { stream: true }),
+                      );
+                      if (newline === -1) break;
+                      if (!finishRecord()) return false;
+                      start = newline + 1;
+                    }
+                    return true;
+                  },
+                  catch: (cause) => new TranscriptParseError({ filePath, cause }),
+                });
+                if (!withinBudget) return null;
+              }
+
+              if (
+                recordStarted &&
+                !(yield* Effect.try({
+                  try: finishRecord,
+                  catch: (cause) => new TranscriptParseError({ filePath, cause }),
+                }))
+              )
+                return null;
+              return sameTranscriptIdentity(
+                expected,
+                transcriptIdentity(filePath, yield* file.stat),
+              )
+                ? {
+                    records: source === "claudeAgent" ? claudeHistory.records() : records,
+                    droppedMessageCount: claudeHistory.droppedMessageCount(),
+                    cwd,
+                    claudeFields,
+                    historyBytes,
+                  }
+                : null;
+            }),
+          ),
+        ),
+      ).pipe(
+        Effect.catch((cause) =>
+          Effect.logWarning("Could not read imported transcript", { filePath, cause }).pipe(
+            Effect.as(null),
+          ),
+        ),
+      );
+    });
+
+    const readCodexThreadNames = Effect.fn("AgentSessionScanner.readCodexThreadNames")(function* (
+      homePath: string,
+    ) {
+      const indexPath = path.join(homePath, "session_index.jsonl");
+      return yield* Effect.scoped(
+        Effect.gen(function* () {
+          const file = yield* fileSystem.open(indexPath, { flag: "r" });
+          const size = Number((yield* file.stat).size);
+          const start = Math.max(0, size - MAX_CODEX_SESSION_INDEX_BYTES);
+          yield* file.seek(BigInt(start), "start");
+          const bytes = yield* file.readAlloc(size - start);
+          const contents = Option.match(bytes, {
+            onNone: () => "",
+            onSome: (value) => new TextDecoder().decode(value),
+          });
+          // A tail read can start mid-record.
+          return parseCodexThreadNames(
+            start > 0 ? contents.slice(contents.indexOf("\n") + 1) : contents,
           );
-        } else {
-          projects.set(resolved, {
-            key: yield* directoryIdentity(resolved, stats.value),
-            path: resolved,
-            git: gitIdentity._tag === "Repository" ? gitIdentity.git : null,
-            worktreeGitDir: null,
+        }),
+      ).pipe(Effect.orElseSucceed((): ReadonlyMap<string, string> => new Map()));
+    });
+
+    const resolveClaudeConfigDir = (homePath: string, environmentHome?: string): string => {
+      const configured = homePath.trim();
+      if (configured.length > 0) {
+        return path.resolve(expandHomePath(configured, homeDir));
+      }
+      const fromEnvironment = environmentHome?.trim() ?? "";
+      if (fromEnvironment.length > 0) {
+        return path.resolve(expandHomePath(fromEnvironment, homeDir));
+      }
+      return path.join(homeDir, ".claude");
+    };
+
+    const discoverClaudeTranscripts = Effect.fn("AgentSessionScanner.discoverClaudeTranscripts")(
+      function* (
+        homePath: string,
+        providerInstanceId: ProviderInstanceId,
+        operationBudget: number,
+      ) {
+        const projectsDir = path.join(homePath, "projects");
+        let operationsRemaining = operationBudget;
+        let truncated = false;
+        const readDirectory = (directory: string) => {
+          if (operationsRemaining <= 0) {
+            truncated = true;
+            return Effect.succeed<ReadonlyArray<string>>([]);
+          }
+          operationsRemaining -= 1;
+          return listDirectory(directory);
+        };
+        // Folder names carry no date, so read the newest folders first: a budget that runs out
+        // then drops the oldest sessions. Dating has its own allowance, apart from the reads.
+        let datesRemaining = operationBudget;
+        const dated: Array<{ readonly name: string; readonly mtimeMs: number }> = [];
+        const undated: Array<string> = [];
+        for (const name of yield* readDirectory(projectsDir)) {
+          if (datesRemaining <= 0) {
+            undated.push(name);
+            continue;
+          }
+          datesRemaining -= 1;
+          const stats = yield* statOption(path.join(projectsDir, name));
+          if (Option.isNone(stats) || stats.value.type !== "Directory") continue;
+          dated.push({
+            name,
+            mtimeMs: Option.match(stats.value.mtime, {
+              onNone: () => 0,
+              onSome: (mtime) => mtime.getTime(),
+            }),
           });
         }
-      }
-      return projects;
-    },
-  );
-
-  const readCwd = Effect.fn("AgentSessionScanner.readCwd")(function* (
-    source: AgentSessionSource,
-    transcript: TranscriptCandidate,
-    budget: MetadataReadBudget,
-  ) {
-    if (transcript.identity.size === 0) return null;
-    if (
-      budget.bytesRemaining === 0 ||
-      budget.operationsRemaining < 2 ||
-      budget.recordsRemaining === 0
-    ) {
-      budget.truncated = true;
-      return null;
-    }
-    budget.operationsRemaining -= 1;
-    return yield* Effect.scoped(
-      fileSystem.open(transcript.filePath, { flag: "r" }).pipe(
-        Effect.flatMap((file) =>
-          Effect.gen(function* () {
-            const readChunk = yield* transcriptChunkReader(file, transcript.filePath);
-            const size = isCompressedTranscript(transcript.filePath)
-              ? Number.POSITIVE_INFINITY
-              : transcript.identity.size;
-            let bytesRead = 0;
-            let recordsRead = 0;
-            let selectedBytes = 0;
-            const reserveSelected = (bytes: number) => {
-              selectedBytes += bytes;
-              if (selectedBytes > MAX_TRANSCRIPT_SCAN_BYTES) {
-                throw new TranscriptJsonLimitError({
-                  message: "Transcript cwd fields exceed the scan limit",
-                });
-              }
-            };
-            // Claude writes cwd before message, so a record with a large image need not be read to its end.
-            let topLevelCwd: string | null = null;
-            const createReader = () =>
-              createTranscriptJsonReader(reserveSelected, selectCwdPath, {
-                onTopLevelString: (key, value) => {
-                  if (key === "cwd" && value.trim().length > 0) topLevelCwd ??= value;
-                },
-              });
-            let reader = createReader();
-            let decoder = new TextDecoder();
-            let recordStarted = false;
-            const reserveRecord = () => {
-              if (
-                recordsRead === MAX_METADATA_RECORDS_PER_TRANSCRIPT ||
-                budget.recordsRemaining === 0
-              ) {
-                budget.truncated = true;
-                return false;
-              }
-              recordsRead += 1;
-              budget.recordsRemaining -= 1;
-              return true;
-            };
-            const finishRecord = () => {
-              reader.write(decoder.decode());
-              const value = reader.finish();
-              reader = createReader();
-              decoder = new TextDecoder();
-              recordStarted = false;
-              selectedBytes = 0;
-              return extractCwd(value, source);
-            };
-            const scanChunk = (chunk: Uint8Array): string | false | null | undefined => {
-              let start = 0;
-              while (start < chunk.byteLength) {
-                const newline = chunk.indexOf(10, start);
-                const end = newline === -1 ? chunk.byteLength : newline;
-                if (end > start) {
-                  recordStarted = true;
-                  reader.write(decoder.decode(chunk.subarray(start, end), { stream: true }));
-                  if (topLevelCwd !== null) return reserveRecord() ? topLevelCwd : null;
-                }
-                if (newline === -1) return undefined;
-                if (!reserveRecord()) return null;
-                const cwd = finishRecord();
-                if (cwd !== null) return cwd;
-                start = newline + 1;
-              }
-              return undefined;
-            };
-            const parse = <A>(f: () => A) =>
-              Effect.try({
-                try: f,
-                catch: (cause) =>
-                  new TranscriptParseError({ filePath: transcript.filePath, cause }),
-              });
-            const readLastRecord = () =>
-              !recordStarted || !reserveRecord() ? null : finishRecord();
-
-            const maxBytes = Math.min(MAX_TRANSCRIPT_SCAN_BYTES, size);
-            while (bytesRead < maxBytes) {
-              if (budget.bytesRemaining === 0 || budget.operationsRemaining === 0) {
-                budget.truncated = true;
-                return null;
-              }
-              const readSize = Math.min(
-                METADATA_READ_BYTES,
-                maxBytes - bytesRead,
-                budget.bytesRemaining,
-              );
-              budget.operationsRemaining -= 1;
-              budget.bytesRemaining -= readSize;
-              const next = yield* readChunk(readSize);
-              if (Option.isNone(next)) {
-                return yield* parse(readLastRecord);
-              }
-
-              bytesRead += next.value.byteLength;
-              const result = yield* parse(() => scanChunk(next.value));
-              if (result !== undefined) return result;
-            }
-
-            if (bytesRead < size) {
-              budget.truncated = true;
-              return null;
-            }
-            return yield* parse(readLastRecord);
-          }),
-        ),
-      ),
-    ).pipe(Effect.orElseSucceed(() => null));
-  });
-
-  const readTranscript = Effect.fn("AgentSessionScanner.readTranscript")(function* (
-    filePath: string,
-    expected: ReturnType<typeof transcriptIdentity>,
-    source: AgentSessionSource,
-    prefix?: { readonly endByteOffset: number; readonly historyBytes: number },
-  ) {
-    const compressed = isCompressedTranscript(filePath);
-    const readBytes =
-      prefix?.endByteOffset ?? (compressed ? MAX_IMPORTED_TRANSCRIPT_BYTES : expected.size);
-    if ((!compressed && readBytes > expected.size) || readBytes > MAX_IMPORTED_TRANSCRIPT_BYTES) {
-      return null;
-    }
-
-    return yield* Effect.scoped(
-      fileSystem.open(filePath, { flag: "r" }).pipe(
-        Effect.flatMap((file) =>
-          Effect.gen(function* () {
-            if (!sameTranscriptIdentity(expected, transcriptIdentity(filePath, yield* file.stat))) {
-              return null;
-            }
-            const readChunk = yield* transcriptChunkReader(file, filePath);
-            const records: Array<DecodedTranscriptRecord> = [];
-            const claudeHistory = createClaudeHistoryWindow();
-            let cwd = Option.none<string>();
-            let claudeFields = emptyClaudeFields;
-            let historyBytes = prefix?.historyBytes ?? 0;
-            let recordBytes = 0;
-            let bytesRead = 0;
-            const reserve = (bytes: number) => {
-              recordBytes += bytes;
-              if (historyBytes + recordBytes > MAX_IMPORT_HISTORY_BYTES) {
-                throw new TranscriptJsonLimitError({
-                  message: "Transcript selected history exceeds the 32 MiB memory budget",
-                });
-              }
-            };
-            let reader = createTranscriptJsonReader(reserve, selectTranscriptPath);
-            let decoder = new TextDecoder();
-            let recordStarted = false;
-
-            const finishRecord = () => {
-              reader.write(decoder.decode());
-              const value = reader.finish();
-              const decoded = decodeTranscriptValue(value);
-              if (Option.isNone(decoded) && source === "pi") {
-                // Pi accepts messages this schema rejects, such as null content; keep their tree links.
-                records.push(...Option.toArray(decodePiEntryLinks(value)));
-              } else if (Option.isSome(decoded)) {
-                if (Option.isNone(cwd)) cwd = Option.fromNullOr(extractDecodedCwd(decoded.value));
-                if (source === "claudeAgent") {
-                  claudeFields = foldClaudeFields(claudeFields, decoded.value);
-                }
-                if (shouldRetainDecodedRecord(source, decoded.value)) {
-                  if (source === "claudeAgent") {
-                    historyBytes += recordBytes - claudeHistory.push(decoded.value, recordBytes);
-                  } else if (
-                    source === "pi" &&
-                    decoded.value.type === "message" &&
-                    !isPiConversationRecord(decoded.value)
-                  ) {
-                    // Tool output can dwarf the conversation; keep only the tree links.
-                    const { message: _message, ...links } = decoded.value;
-                    records.push(links);
-                  } else {
-                    records.push(decoded.value);
-                    historyBytes += recordBytes;
-                  }
-                }
-              }
-              recordBytes = 0;
-              reader = createTranscriptJsonReader(reserve, selectTranscriptPath);
-              decoder = new TextDecoder();
-              recordStarted = false;
-              return records.length <= MAX_IMPORT_RECORDS;
-            };
-
-            while (bytesRead < readBytes) {
-              const next = yield* readChunk(
-                Math.min(TRANSCRIPT_PREFIX_BYTES, readBytes - bytesRead),
-              );
-              if (Option.isNone(next)) {
-                // A compressed rollout's decompressed length is only known at its end.
-                if (compressed && prefix === undefined) break;
-                return null;
-              }
-
-              bytesRead += next.value.byteLength;
-              const withinBudget = yield* Effect.try({
-                try: () => {
-                  let start = 0;
-                  while (start < next.value.byteLength) {
-                    const newline = next.value.indexOf(10, start);
-                    const end = newline === -1 ? next.value.byteLength : newline;
-                    recordStarted = true;
-                    reader.write(decoder.decode(next.value.subarray(start, end), { stream: true }));
-                    if (newline === -1) break;
-                    if (!finishRecord()) return false;
-                    start = newline + 1;
-                  }
-                  return true;
-                },
-                catch: (cause) => new TranscriptParseError({ filePath, cause }),
-              });
-              if (!withinBudget) return null;
-            }
-
-            if (
-              recordStarted &&
-              !(yield* Effect.try({
-                try: finishRecord,
-                catch: (cause) => new TranscriptParseError({ filePath, cause }),
-              }))
+        const projectDirectories = [
+          ...dated
+            .toSorted(
+              (left, right) => right.mtimeMs - left.mtimeMs || left.name.localeCompare(right.name),
             )
-              return null;
-            return sameTranscriptIdentity(expected, transcriptIdentity(filePath, yield* file.stat))
-              ? {
-                  records: source === "claudeAgent" ? claudeHistory.records() : records,
-                  droppedMessageCount: claudeHistory.droppedMessageCount(),
-                  cwd,
-                  claudeFields,
-                  historyBytes,
-                }
-              : null;
-          }),
-        ),
-      ),
-    ).pipe(
-      Effect.catch((cause) =>
-        Effect.logWarning("Could not read imported transcript", { filePath, cause }).pipe(
-          Effect.as(null),
-        ),
-      ),
+            .map((entry) => entry.name),
+          ...undated,
+        ];
+        const transcripts: Array<TranscriptCandidate> = [];
+
+        for (const projectDirectory of projectDirectories) {
+          if (operationsRemaining <= 0) {
+            truncated = true;
+            break;
+          }
+          const directory = path.join(projectsDir, projectDirectory);
+          const directoryTranscripts = (yield* readDirectory(directory))
+            .filter((entry) => entry.endsWith(".jsonl"))
+            .map((entry) => path.join(directory, entry));
+
+          for (const filePath of directoryTranscripts) {
+            if (operationsRemaining <= 0) {
+              truncated = true;
+              break;
+            }
+            operationsRemaining -= 1;
+            const stats = yield* statOption(filePath);
+            if (
+              Option.isNone(stats) ||
+              stats.value.type !== "File" ||
+              Option.isNone(stats.value.mtime)
+            ) {
+              continue;
+            }
+            transcripts.push({
+              filePath,
+              mtimeMs: stats.value.mtime.value.getTime(),
+              providerInstanceId,
+              homePath,
+              identity: transcriptIdentity(filePath, stats.value),
+            });
+          }
+        }
+        return { transcripts, truncated, operationsUsed: operationBudget - operationsRemaining };
+      },
     );
-  });
 
-  const readCodexThreadNames = Effect.fn("AgentSessionScanner.readCodexThreadNames")(function* (
-    homePath: string,
-  ) {
-    const indexPath = path.join(homePath, "session_index.jsonl");
-    return yield* Effect.scoped(
-      Effect.gen(function* () {
-        const file = yield* fileSystem.open(indexPath, { flag: "r" });
-        const size = Number((yield* file.stat).size);
-        const start = Math.max(0, size - MAX_CODEX_SESSION_INDEX_BYTES);
-        yield* file.seek(BigInt(start), "start");
-        const bytes = yield* file.readAlloc(size - start);
-        const contents = Option.match(bytes, {
-          onNone: () => "",
-          onSome: (value) => new TextDecoder().decode(value),
-        });
-        // A tail read can start mid-record.
-        return parseCodexThreadNames(
-          start > 0 ? contents.slice(contents.indexOf("\n") + 1) : contents,
-        );
-      }),
-    ).pipe(Effect.orElseSucceed((): ReadonlyMap<string, string> => new Map()));
-  });
+    const readCodexProjectRoots = Effect.fn("AgentSessionScanner.readCodexProjectRoots")(function* (
+      homePath: string,
+    ) {
+      const rootsByThread = new Map<string, Array<string>>();
+      const databasePath = path.join(homePath, CODEX_STATE_DATABASE);
+      return yield* Effect.try({
+        try: () => {
+          const database = new NodeSqlite.DatabaseSync(databasePath, { readOnly: true });
+          try {
+            database.exec("PRAGMA busy_timeout = 100");
+            const rows = database
+              .prepare(
+                `SELECT threads.id AS id, project_roots.path AS path
+               FROM threads JOIN project_roots ON project_roots.project_id = threads.project_id
+               ORDER BY threads.rowid DESC, project_roots.position LIMIT ?`,
+              )
+              .all(MAX_CODEX_PROJECT_ROOT_ROWS);
+            for (const { id, path: root } of rows) {
+              if (typeof id !== "string" || typeof root !== "string" || root.trim().length === 0) {
+                continue;
+              }
+              const roots = rootsByThread.get(id);
+              if (roots === undefined) rootsByThread.set(id, [root]);
+              else roots.push(root);
+            }
+            return rootsByThread;
+          } finally {
+            database.close();
+          }
+        },
+        catch: (cause) => new CodexStateReadError({ databasePath, cause }),
+      }).pipe(Effect.orElseSucceed((): ReadonlyMap<string, ReadonlyArray<string>> => new Map()));
+    });
 
-  const resolveClaudeConfigDir = (homePath: string, environmentHome?: string): string => {
-    const configured = homePath.trim();
-    if (configured.length > 0) {
-      return path.resolve(expandHomePath(configured, homeDir));
-    }
-    const fromEnvironment = environmentHome?.trim() ?? "";
-    if (fromEnvironment.length > 0) {
-      return path.resolve(expandHomePath(fromEnvironment, homeDir));
-    }
-    return path.join(homeDir, ".claude");
-  };
+    // Only chats left in a scratch folder, such as Codex's, take their project's root; T3's own stay excluded.
+    const projectCwd = Effect.fnUntraced(function* (
+      cwd: string,
+      projectRoots: ReadonlyArray<string> | undefined,
+    ) {
+      if (projectRoots === undefined) return cwd;
+      const resolved = path.resolve(expandHomePath(cwd.trim(), homeDir));
+      if (!isScratchPath(resolved) || isT3OwnedPath(resolved)) return cwd;
+      const realCwd = yield* realPathOf(resolved);
+      return isT3OwnedPath(realCwd, realT3Dirs) ? cwd : projectRoots[0]!;
+    });
 
-  const discoverClaudeTranscripts = Effect.fn("AgentSessionScanner.discoverClaudeTranscripts")(
-    function* (homePath: string, providerInstanceId: ProviderInstanceId, operationBudget: number) {
-      const projectsDir = path.join(homePath, "projects");
+    const discoverCodexTranscripts = Effect.fn("AgentSessionScanner.discoverCodexTranscripts")(
+      function* (
+        homePath: string,
+        providerInstanceId: ProviderInstanceId,
+        operationBudget: number,
+      ) {
+        const sessionsDir = path.join(homePath, "sessions");
+
+        const transcripts: Array<TranscriptCandidate> = [];
+        let operationsRemaining = operationBudget;
+        let truncated = false;
+        const readDirectory = (directory: string) => {
+          if (operationsRemaining <= 0) {
+            truncated = true;
+            return Effect.succeed<ReadonlyArray<string>>([]);
+          }
+          operationsRemaining -= 1;
+          return listDirectory(directory);
+        };
+        for (const year of (yield* readDirectory(sessionsDir)).toSorted().toReversed()) {
+          if (operationsRemaining <= 0) {
+            truncated = true;
+            break;
+          }
+          for (const month of (yield* readDirectory(path.join(sessionsDir, year)))
+            .toSorted()
+            .toReversed()) {
+            if (operationsRemaining <= 0) {
+              truncated = true;
+              break;
+            }
+            for (const day of (yield* readDirectory(path.join(sessionsDir, year, month)))
+              .toSorted()
+              .toReversed()) {
+              if (operationsRemaining <= 0) {
+                truncated = true;
+                break;
+              }
+              const directory = path.join(sessionsDir, year, month, day);
+              for (const entry of (yield* readDirectory(directory)).toSorted().toReversed()) {
+                if (
+                  !entry.startsWith("rollout-") ||
+                  !(entry.endsWith(".jsonl") || isCompressedTranscript(entry))
+                ) {
+                  continue;
+                }
+                if (operationsRemaining <= 0) {
+                  truncated = true;
+                  break;
+                }
+                const filePath = path.join(directory, entry);
+                operationsRemaining -= 1;
+                const stats = yield* statOption(filePath);
+                if (
+                  Option.isSome(stats) &&
+                  stats.value.type === "File" &&
+                  Option.isSome(stats.value.mtime)
+                ) {
+                  transcripts.push({
+                    filePath,
+                    mtimeMs: stats.value.mtime.value.getTime(),
+                    providerInstanceId,
+                    homePath,
+                    identity: transcriptIdentity(filePath, stats.value),
+                  });
+                }
+              }
+            }
+          }
+        }
+        const projectRoots = yield* readCodexProjectRoots(homePath);
+        return {
+          transcripts: transcripts.map((transcript) => {
+            const threadId = CODEX_ROLLOUT_ID_PATTERN.exec(transcript.filePath)?.[1];
+            const roots = threadId === undefined ? undefined : projectRoots.get(threadId);
+            return roots === undefined ? transcript : { ...transcript, projectRoots: roots };
+          }),
+          truncated,
+          operationsUsed: operationBudget - operationsRemaining,
+        };
+      },
+    );
+
+    // Pi nests sessions in one directory per cwd, but a custom session directory holds them flat.
+    const discoverPiTranscripts = Effect.fn("AgentSessionScanner.discoverPiTranscripts")(function* (
+      sessionsDir: string,
+      providerInstanceId: ProviderInstanceId,
+      operationBudget: number,
+    ) {
       let operationsRemaining = operationBudget;
       let truncated = false;
       const readDirectory = (directory: string) => {
@@ -1523,48 +1758,20 @@ export const make = Effect.gen(function* () {
         operationsRemaining -= 1;
         return listDirectory(directory);
       };
-      // Folder names carry no date, so read the newest folders first: a budget that runs out
-      // then drops the oldest sessions. Dating has its own allowance, apart from the reads.
-      let datesRemaining = operationBudget;
-      const dated: Array<{ readonly name: string; readonly mtimeMs: number }> = [];
-      const undated: Array<string> = [];
-      for (const name of yield* readDirectory(projectsDir)) {
-        if (datesRemaining <= 0) {
-          undated.push(name);
-          continue;
-        }
-        datesRemaining -= 1;
-        const stats = yield* statOption(path.join(projectsDir, name));
-        if (Option.isNone(stats) || stats.value.type !== "Directory") continue;
-        dated.push({
-          name,
-          mtimeMs: Option.match(stats.value.mtime, {
-            onNone: () => 0,
-            onSome: (mtime) => mtime.getTime(),
-          }),
-        });
-      }
-      const projectDirectories = [
-        ...dated
-          .toSorted(
-            (left, right) => right.mtimeMs - left.mtimeMs || left.name.localeCompare(right.name),
-          )
-          .map((entry) => entry.name),
-        ...undated,
-      ];
       const transcripts: Array<TranscriptCandidate> = [];
-
-      for (const projectDirectory of projectDirectories) {
+      for (const entry of yield* readDirectory(sessionsDir)) {
         if (operationsRemaining <= 0) {
           truncated = true;
           break;
         }
-        const directory = path.join(projectsDir, projectDirectory);
-        const directoryTranscripts = (yield* readDirectory(directory))
-          .filter((entry) => entry.endsWith(".jsonl"))
-          .map((entry) => path.join(directory, entry));
+        const entryPath = path.join(sessionsDir, entry);
+        const filePaths = entry.endsWith(".jsonl")
+          ? [entryPath]
+          : (yield* readDirectory(entryPath))
+              .filter((nested) => nested.endsWith(".jsonl"))
+              .map((nested) => path.join(entryPath, nested));
 
-        for (const filePath of directoryTranscripts) {
+        for (const filePath of filePaths) {
           if (operationsRemaining <= 0) {
             truncated = true;
             break;
@@ -1572,822 +1779,655 @@ export const make = Effect.gen(function* () {
           operationsRemaining -= 1;
           const stats = yield* statOption(filePath);
           if (
-            Option.isNone(stats) ||
-            stats.value.type !== "File" ||
-            Option.isNone(stats.value.mtime)
+            Option.isSome(stats) &&
+            stats.value.type === "File" &&
+            Option.isSome(stats.value.mtime)
           ) {
-            continue;
+            transcripts.push({
+              filePath,
+              mtimeMs: stats.value.mtime.value.getTime(),
+              providerInstanceId,
+              homePath: sessionsDir,
+              identity: transcriptIdentity(filePath, stats.value),
+            });
           }
-          transcripts.push({
-            filePath,
-            mtimeMs: stats.value.mtime.value.getTime(),
-            providerInstanceId,
-            homePath,
-            identity: transcriptIdentity(filePath, stats.value),
-          });
         }
       }
       return { transcripts, truncated, operationsUsed: operationBudget - operationsRemaining };
-    },
-  );
+    });
 
-  const readCodexProjectRoots = Effect.fn("AgentSessionScanner.readCodexProjectRoots")(function* (
-    homePath: string,
-  ) {
-    const rootsByThread = new Map<string, Array<string>>();
-    const databasePath = path.join(homePath, CODEX_STATE_DATABASE);
-    return yield* Effect.try({
-      try: () => {
-        const database = new NodeSqlite.DatabaseSync(databasePath, { readOnly: true });
-        try {
-          database.exec("PRAGMA busy_timeout = 100");
-          const rows = database
-            .prepare(
-              `SELECT threads.id AS id, project_roots.path AS path
-               FROM threads JOIN project_roots ON project_roots.project_id = threads.project_id
-               ORDER BY threads.rowid DESC, project_roots.position LIMIT ?`,
-            )
-            .all(MAX_CODEX_PROJECT_ROOT_ROWS);
-          for (const { id, path: root } of rows) {
-            if (typeof id !== "string" || typeof root !== "string" || root.trim().length === 0) {
-              continue;
-            }
-            const roots = rootsByThread.get(id);
-            if (roots === undefined) rootsByThread.set(id, [root]);
-            else roots.push(root);
-          }
-          return rootsByThread;
-        } finally {
-          database.close();
+    const groupTranscriptsByCwd = Effect.fn("AgentSessionScanner.groupTranscriptsByCwd")(function* (
+      source: AgentSessionSource,
+      transcripts: ReadonlyArray<TranscriptCandidate>,
+      budget: MetadataReadBudget,
+      importedByFile: ReadonlyMap<
+        string,
+        ReadonlyArray<{ readonly cwd: string; readonly source: AgentSessionImportSource }>
+      >,
+    ) {
+      const byOwnerAndCwd = new Map<
+        string,
+        {
+          cwd: string;
+          providerInstanceId: ProviderInstanceId;
+          homePath: string;
+          lastActiveAtMs: number;
+          transcripts: Array<TranscriptCandidate>;
         }
-      },
-      catch: (cause) => new CodexStateReadError({ databasePath, cause }),
-    }).pipe(Effect.orElseSucceed((): ReadonlyMap<string, ReadonlyArray<string>> => new Map()));
-  });
+      >();
 
-  // Only chats left in a scratch folder, such as Codex's, take their project's root; T3's own stay excluded.
-  const projectCwd = Effect.fnUntraced(function* (
-    cwd: string,
-    projectRoots: ReadonlyArray<string> | undefined,
-  ) {
-    if (projectRoots === undefined) return cwd;
-    const resolved = path.resolve(expandHomePath(cwd.trim(), homeDir));
-    if (!isScratchPath(resolved) || isT3OwnedPath(resolved)) return cwd;
-    const realCwd = yield* realPathOf(resolved);
-    return isT3OwnedPath(realCwd, realT3Dirs) ? cwd : projectRoots[0]!;
-  });
-
-  const discoverCodexTranscripts = Effect.fn("AgentSessionScanner.discoverCodexTranscripts")(
-    function* (homePath: string, providerInstanceId: ProviderInstanceId, operationBudget: number) {
-      const sessionsDir = path.join(homePath, "sessions");
-
-      const transcripts: Array<TranscriptCandidate> = [];
-      let operationsRemaining = operationBudget;
-      let truncated = false;
-      const readDirectory = (directory: string) => {
-        if (operationsRemaining <= 0) {
-          truncated = true;
-          return Effect.succeed<ReadonlyArray<string>>([]);
-        }
-        operationsRemaining -= 1;
-        return listDirectory(directory);
-      };
-      for (const year of (yield* readDirectory(sessionsDir)).toSorted().toReversed()) {
-        if (operationsRemaining <= 0) {
-          truncated = true;
-          break;
-        }
-        for (const month of (yield* readDirectory(path.join(sessionsDir, year)))
-          .toSorted()
-          .toReversed()) {
-          if (operationsRemaining <= 0) {
-            truncated = true;
-            break;
-          }
-          for (const day of (yield* readDirectory(path.join(sessionsDir, year, month)))
-            .toSorted()
-            .toReversed()) {
-            if (operationsRemaining <= 0) {
-              truncated = true;
-              break;
-            }
-            const directory = path.join(sessionsDir, year, month, day);
-            for (const entry of (yield* readDirectory(directory)).toSorted().toReversed()) {
-              if (
-                !entry.startsWith("rollout-") ||
-                !(entry.endsWith(".jsonl") || isCompressedTranscript(entry))
-              ) {
-                continue;
-              }
-              if (operationsRemaining <= 0) {
-                truncated = true;
-                break;
-              }
-              const filePath = path.join(directory, entry);
-              operationsRemaining -= 1;
-              const stats = yield* statOption(filePath);
-              if (
-                Option.isSome(stats) &&
-                stats.value.type === "File" &&
-                Option.isSome(stats.value.mtime)
-              ) {
-                transcripts.push({
-                  filePath,
-                  mtimeMs: stats.value.mtime.value.getTime(),
-                  providerInstanceId,
-                  homePath,
-                  identity: transcriptIdentity(filePath, stats.value),
-                });
-              }
-            }
-          }
-        }
-      }
-      const projectRoots = yield* readCodexProjectRoots(homePath);
-      return {
-        transcripts: transcripts.map((transcript) => {
-          const threadId = CODEX_ROLLOUT_ID_PATTERN.exec(transcript.filePath)?.[1];
-          const roots = threadId === undefined ? undefined : projectRoots.get(threadId);
-          return roots === undefined ? transcript : { ...transcript, projectRoots: roots };
-        }),
-        truncated,
-        operationsUsed: operationBudget - operationsRemaining,
-      };
-    },
-  );
-
-  // Pi nests sessions in one directory per cwd, but a custom session directory holds them flat.
-  const discoverPiTranscripts = Effect.fn("AgentSessionScanner.discoverPiTranscripts")(function* (
-    sessionsDir: string,
-    providerInstanceId: ProviderInstanceId,
-    operationBudget: number,
-  ) {
-    let operationsRemaining = operationBudget;
-    let truncated = false;
-    const readDirectory = (directory: string) => {
-      if (operationsRemaining <= 0) {
-        truncated = true;
-        return Effect.succeed<ReadonlyArray<string>>([]);
-      }
-      operationsRemaining -= 1;
-      return listDirectory(directory);
-    };
-    const transcripts: Array<TranscriptCandidate> = [];
-    for (const entry of yield* readDirectory(sessionsDir)) {
-      if (operationsRemaining <= 0) {
-        truncated = true;
-        break;
-      }
-      const entryPath = path.join(sessionsDir, entry);
-      const filePaths = entry.endsWith(".jsonl")
-        ? [entryPath]
-        : (yield* readDirectory(entryPath))
-            .filter((nested) => nested.endsWith(".jsonl"))
-            .map((nested) => path.join(entryPath, nested));
-
-      for (const filePath of filePaths) {
-        if (operationsRemaining <= 0) {
-          truncated = true;
-          break;
-        }
-        operationsRemaining -= 1;
-        const stats = yield* statOption(filePath);
-        if (
-          Option.isSome(stats) &&
-          stats.value.type === "File" &&
-          Option.isSome(stats.value.mtime)
-        ) {
-          transcripts.push({
-            filePath,
-            mtimeMs: stats.value.mtime.value.getTime(),
-            providerInstanceId,
-            homePath: sessionsDir,
-            identity: transcriptIdentity(filePath, stats.value),
+      for (const transcript of transcripts) {
+        // Unchanged imported transcripts keep their import cwd, so they never spend the read budget.
+        // Codex is excluded: its first record carries the cwd and the subagent marker, and
+        // rollouts imported before subagents were skipped must still be excluded by it.
+        const rolloutCwd =
+          (source === "codex"
+            ? undefined
+            : importedByFile.get(`${transcript.providerInstanceId}\0${transcript.filePath}`)
+          )?.find(
+            (imported) =>
+              imported.source.provider === source &&
+              sameTranscriptIdentity(imported.source, transcript.identity),
+          )?.cwd ?? (yield* readCwd(source, transcript, budget));
+        if (rolloutCwd === null || rolloutCwd === false) continue;
+        const cwd = yield* projectCwd(rolloutCwd, transcript.projectRoots);
+        const key = `${transcript.providerInstanceId}\0${cwd}`;
+        const existing = byOwnerAndCwd.get(key);
+        if (existing) {
+          existing.lastActiveAtMs = Math.max(existing.lastActiveAtMs, transcript.mtimeMs);
+          existing.transcripts.push(transcript);
+        } else {
+          byOwnerAndCwd.set(key, {
+            cwd,
+            providerInstanceId: transcript.providerInstanceId,
+            homePath: transcript.homePath,
+            lastActiveAtMs: transcript.mtimeMs,
+            transcripts: [transcript],
           });
         }
       }
-    }
-    return { transcripts, truncated, operationsUsed: operationBudget - operationsRemaining };
-  });
 
-  const groupTranscriptsByCwd = Effect.fn("AgentSessionScanner.groupTranscriptsByCwd")(function* (
-    source: AgentSessionSource,
-    transcripts: ReadonlyArray<TranscriptCandidate>,
-    budget: MetadataReadBudget,
-    importedByFile: ReadonlyMap<
-      string,
-      ReadonlyArray<{ readonly cwd: string; readonly source: AgentSessionImportSource }>
-    >,
-  ) {
-    const byOwnerAndCwd = new Map<
-      string,
-      {
-        cwd: string;
-        providerInstanceId: ProviderInstanceId;
-        homePath: string;
-        lastActiveAtMs: number;
-        transcripts: Array<TranscriptCandidate>;
-      }
-    >();
+      return Array.from(byOwnerAndCwd.values(), (group): RawCandidate => ({
+        cwd: group.cwd,
+        source,
+        providerInstanceId: group.providerInstanceId,
+        homePath: group.homePath,
+        threadCount: group.transcripts.length,
+        lastActiveAtMs: group.lastActiveAtMs,
+        transcripts: group.transcripts,
+      }));
+    });
 
-    for (const transcript of transcripts) {
-      // Unchanged imported transcripts keep their import cwd, so they never spend the read budget.
-      // Codex is excluded: its first record carries the cwd and the subagent marker, and
-      // rollouts imported before subagents were skipped must still be excluded by it.
-      const rolloutCwd =
-        (source === "codex"
-          ? undefined
-          : importedByFile.get(`${transcript.providerInstanceId}\0${transcript.filePath}`)
-        )?.find(
-          (imported) =>
-            imported.source.provider === source &&
-            sameTranscriptIdentity(imported.source, transcript.identity),
-        )?.cwd ?? (yield* readCwd(source, transcript, budget));
-      if (rolloutCwd === null || rolloutCwd === false) continue;
-      const cwd = yield* projectCwd(rolloutCwd, transcript.projectRoots);
-      const key = `${transcript.providerInstanceId}\0${cwd}`;
-      const existing = byOwnerAndCwd.get(key);
-      if (existing) {
-        existing.lastActiveAtMs = Math.max(existing.lastActiveAtMs, transcript.mtimeMs);
-        existing.transcripts.push(transcript);
-      } else {
-        byOwnerAndCwd.set(key, {
-          cwd,
-          providerInstanceId: transcript.providerInstanceId,
-          homePath: transcript.homePath,
-          lastActiveAtMs: transcript.mtimeMs,
-          transcripts: [transcript],
-        });
-      }
-    }
-
-    return Array.from(byOwnerAndCwd.values(), (group): RawCandidate => ({
-      cwd: group.cwd,
-      source,
-      providerInstanceId: group.providerInstanceId,
-      homePath: group.homePath,
-      threadCount: group.transcripts.length,
-      lastActiveAtMs: group.lastActiveAtMs,
-      transcripts: group.transcripts,
-    }));
-  });
-
-  const collectCandidates = Effect.fn("AgentSessionScanner.collectCandidates")(function* () {
-    const settings = yield* serverSettings.getSettings.pipe(
-      Effect.mapError((cause) => new AgentSessionScanError({ operation: "read-settings", cause })),
-    );
-
-    const runtimeRows = yield* runtimes
-      .list()
-      .pipe(
+    const collectCandidates = Effect.fn("AgentSessionScanner.collectCandidates")(function* () {
+      const settings = yield* serverSettings.getSettings.pipe(
         Effect.mapError(
-          (cause) => new AgentSessionScanError({ operation: "read-projects", cause }),
+          (cause) => new AgentSessionScanError({ operation: "read-settings", cause }),
         ),
       );
-    const importedByFile = Map.groupBy(
-      runtimeRows.flatMap((runtime) => {
-        const payload = decodeImportedTranscriptPayload(runtime.runtimePayload);
-        if (Option.isNone(payload) || payload.value.cwd === undefined) return [];
-        const cwd = payload.value.cwd;
-        return (payload.value.importedTranscripts ?? []).map((source) => ({ cwd, source }));
-      }),
-      ({ source }) => `${source.providerInstanceId}\0${source.filePath}`,
-    );
-    const raw: Array<RawCandidate> = [];
-    let truncated = false;
-    let metadataTruncated = false;
 
-    for (const source of ["claudeAgent", "codex", "pi"] as const) {
-      const instances: Array<{
-        readonly instanceId: ProviderInstanceId;
-        readonly config: ProviderInstanceConfig;
-      }> = Object.entries(settings.providerInstances)
-        .filter(
-          ([, instance]) => instance.driver === source && resolveProviderInstanceEnabled(instance),
-        )
-        .map(([instanceId, config]) => ({
-          instanceId: ProviderInstanceId.make(instanceId),
-          config,
-        }));
-      if (!Object.hasOwn(settings.providerInstances, source)) {
-        const defaultInstance = {
-          instanceId: ProviderInstanceId.make(source),
-          config: { driver: ProviderDriverKind.make(source) },
-        };
-        if (resolveProviderInstanceEnabled(defaultInstance.config)) {
-          instances.push(defaultInstance);
-        }
-      }
-
-      instances.sort((left, right) => {
-        const leftDefault = left.instanceId === source ? 0 : 1;
-        const rightDefault = right.instanceId === source ? 0 : 1;
-        return leftDefault - rightDefault;
-      });
-      const homes: Array<{ homePath: string; providerInstanceId: ProviderInstanceId }> = [];
-      const seenHomes = new Set<string>();
-      for (const { instanceId, config: instance } of instances) {
-        const environmentHome = (name: "CLAUDE_CONFIG_DIR" | "CODEX_HOME") => {
-          const configured = instance.environment?.findLast(
-            (variable) => variable.name === name,
-          )?.value;
-          return typeof configured === "string" ? configured : hostEnvironment[name];
-        };
-
-        let homePath: string;
-        if (source === "pi") {
-          const environment = yield* mergeProviderInstanceEnvironment(
-            instance.environment,
-            hostEnvironment,
-          ).pipe(Effect.provideService(HostProcess.HomeDirectory, homeDir));
-          homePath = resolvePiSessionsDir(
-            environment,
-            piHome(environment, homeDir, platform),
-            path,
-          );
-        } else if (source === "claudeAgent") {
-          const config = decodeClaudeSettings(instance.config ?? {});
-          if (Option.isNone(config)) continue;
-          homePath = resolveClaudeConfigDir(
-            config.value.homePath,
-            environmentHome("CLAUDE_CONFIG_DIR"),
-          );
-        } else {
-          const config = decodeCodexSettings(instance.config ?? {});
-          if (Option.isNone(config)) continue;
-          const codexHome = environmentHome("CODEX_HOME");
-          const codexSettings =
-            config.value.homePath.trim().length === 0 &&
-            config.value.shadowHomePath.trim().length === 0 &&
-            codexHome?.trim()
-              ? { ...config.value, homePath: codexHome }
-              : config.value;
-          const layout = yield* resolveCodexHomeLayout(codexSettings).pipe(
-            Effect.provideService(Path.Path, path),
-          );
-          homePath = layout.sharedHomePath;
-        }
-
-        const homeKey = `${source}\0${yield* directoryIdentity(homePath)}`;
-        if (seenHomes.has(homeKey)) continue;
-        seenHomes.add(homeKey);
-        homes.push({ homePath, providerInstanceId: instanceId });
-      }
-
-      const transcriptCandidates: Array<TranscriptCandidate> = [];
-      const discover =
-        source === "claudeAgent"
-          ? discoverClaudeTranscripts
-          : source === "codex"
-            ? discoverCodexTranscripts
-            : discoverPiTranscripts;
-      const shares = splitOperationBudget(MAX_DISCOVERY_OPERATIONS_PER_SOURCE, homes.length);
-      const discovered: Array<{
-        readonly transcripts: ReadonlyArray<TranscriptCandidate>;
-        readonly truncated: boolean;
-        readonly operationsUsed: number;
-      }> = [];
-      for (const [index, home] of homes.entries()) {
-        const operationBudget = shares[index] ?? 0;
-        discovered.push(
-          operationBudget === 0
-            ? { transcripts: [], truncated: true, operationsUsed: 0 }
-            : yield* discover(home.homePath, home.providerInstanceId, operationBudget),
-        );
-      }
-      // Budget that small homes left unused goes to the homes that ran out, which rescan with it.
-      // Each takes an even split of what is still unused; a pass in which no home finishes spends
-      // it all, so every repeat has fewer starved homes.
-      let unused =
-        MAX_DISCOVERY_OPERATIONS_PER_SOURCE -
-        discovered.reduce((total, result) => total + result.operationsUsed, 0);
-      let starved = discovered.flatMap((result, index) => (result.truncated ? [index] : []));
-      while (unused > 0 && starved.length > 0) {
-        for (const [position, index] of starved.entries()) {
-          if (unused <= 0) break;
-          const home = homes[index]!;
-          const before = discovered[index]!.operationsUsed;
-          const extra = Math.ceil(unused / (starved.length - position));
-          const result = yield* discover(home.homePath, home.providerInstanceId, before + extra);
-          discovered[index] = result;
-          unused -= result.operationsUsed - before;
-        }
-        starved = starved.filter((index) => discovered[index]!.truncated);
-      }
-      for (const result of discovered) {
-        truncated ||= result.truncated;
-        transcriptCandidates.push(...result.transcripts);
-      }
-
-      transcriptCandidates.sort(
-        (left, right) =>
-          right.mtimeMs - left.mtimeMs || left.filePath.localeCompare(right.filePath),
-      );
-      if (transcriptCandidates.length > MAX_TRANSCRIPTS_PER_SOURCE) {
-        truncated = true;
-      }
-      const selectedTranscripts = selectMetadataTranscripts(transcriptCandidates);
-      const metadataBudget: MetadataReadBudget = {
-        bytesRemaining: MAX_METADATA_BYTES_PER_SOURCE,
-        operationsRemaining: MAX_METADATA_OPERATIONS_PER_SOURCE,
-        recordsRemaining: MAX_METADATA_RECORDS_PER_SOURCE,
-        truncated: false,
-      };
-      raw.push(
-        ...(yield* groupTranscriptsByCwd(
-          source,
-          selectedTranscripts,
-          metadataBudget,
-          importedByFile,
-        )),
-      );
-      metadataTruncated ||= metadataBudget.truncated;
-    }
-
-    return { candidates: raw, truncated: truncated || metadataTruncated, metadataTruncated };
-  });
-
-  let cachedCandidates: Effect.Success<ReturnType<typeof collectCandidates>> | null = null;
-
-  const scan: AgentSessionScanner["Service"]["scan"] = Effect.gen(function* () {
-    cachedCandidates = yield* collectCandidates();
-    const { candidates: raw, truncated } = cachedCandidates;
-
-    const merged = new Map<
-      string,
-      {
-        path: string;
-        sources: Array<AgentSessionSource>;
-        threadCount: number;
-        lastActiveAtMs: number | null;
-        git: AgentSessionProjectGit | null;
-      }
-    >();
-    const directoryProjects = yield* resolveDirectoryProjects(
-      raw.flatMap((candidate) => {
-        const expanded = expandHomePath(candidate.cwd.trim(), homeDir);
-        return path.isAbsolute(expanded) ? [path.resolve(expanded)] : [];
-      }),
-    );
-
-    for (const candidate of raw) {
-      const expanded = expandHomePath(candidate.cwd.trim(), homeDir);
-      if (!path.isAbsolute(expanded)) continue;
-      const project = directoryProjects.get(path.resolve(expanded));
-      if (project === undefined || project === null) continue;
-
-      const existing = merged.get(project.key);
-      if (!existing) {
-        merged.set(project.key, {
-          path: project.path,
-          sources: [candidate.source],
-          threadCount: candidate.threadCount,
-          lastActiveAtMs: candidate.lastActiveAtMs,
-          git: project.git,
-        });
-        continue;
-      }
-      if (!existing.sources.includes(candidate.source)) {
-        existing.sources.push(candidate.source);
-      }
-      existing.threadCount += candidate.threadCount;
-      existing.lastActiveAtMs =
-        existing.lastActiveAtMs === null || candidate.lastActiveAtMs === null
-          ? (existing.lastActiveAtMs ?? candidate.lastActiveAtMs)
-          : Math.max(existing.lastActiveAtMs, candidate.lastActiveAtMs);
-    }
-
-    // Resolve persisted roots too; transcripts may use different symlinks to the same directory.
-    const importedProjects = yield* projectStore
-      .listShells()
-      .pipe(
-        Effect.mapError(
-          (cause) => new AgentSessionScanError({ operation: "read-projects", cause }),
-        ),
-      );
-    const importedProjectsByRoot = new Map<string, (typeof importedProjects)[number]>();
-    for (const project of importedProjects) {
-      const projectRoot = path.resolve(expandHomePath(project.workspaceRoot, homeDir));
-      importedProjectsByRoot.set(normalizeProjectPathForComparison(projectRoot), project);
-      importedProjectsByRoot.set(yield* directoryIdentity(projectRoot), project);
-    }
-
-    const candidates: Array<AgentSessionProjectCandidate> = [];
-    for (const [key, entry] of merged.entries()) {
-      const importedProject =
-        importedProjectsByRoot.get(normalizeProjectPathForComparison(entry.path)) ??
-        importedProjectsByRoot.get(key);
-      const candidatePath = importedProject?.workspaceRoot ?? entry.path;
-      candidates.push({
-        path: candidatePath,
-        title: path.basename(candidatePath) || candidatePath,
-        ...(importedProject === undefined ? {} : { projectId: importedProject.id }),
-        sources: entry.sources,
-        threadCount: entry.threadCount,
-        lastActiveAt:
-          entry.lastActiveAtMs === null
-            ? null
-            : DateTime.formatIso(DateTime.makeUnsafe(entry.lastActiveAtMs)),
-        alreadyImported: importedProject !== undefined,
-        git: entry.git,
-      });
-    }
-
-    candidates.sort((left, right) => {
-      if (left.lastActiveAt === right.lastActiveAt) return left.path.localeCompare(right.path);
-      if (left.lastActiveAt === null) return 1;
-      if (right.lastActiveAt === null) return -1;
-      return right.lastActiveAt.localeCompare(left.lastActiveAt);
-    });
-
-    return {
-      candidates,
-      scannedAt: DateTime.formatIso(yield* DateTime.now),
-      ...(truncated ? { truncated: true } : {}),
-    };
-  });
-
-  const prepareRecentThreads = Effect.fn("AgentSessionScanner.prepareRecentThreads")(function* (
-    workspaceRoot: string,
-    completedSources: ReadonlyArray<AgentSessionImportSource>,
-  ) {
-    const root = path.resolve(expandHomePath(workspaceRoot, homeDir));
-    const realRoot = yield* fileSystem.realPath(root).pipe(Effect.orElseSucceed(() => root));
-    if (isExcludedProjectPath(root) || isExcludedProjectPath(realRoot, realT3Dirs)) {
-      return Stream.empty;
-    }
-    const rootIdentity = yield* directoryIdentity(root);
-    const nowMs = DateTime.toEpochMillis(yield* DateTime.now);
-    const cutoffMs = nowMs - RECENT_THREAD_WINDOW_MS;
-
-    // Imports recorded since a budget-truncated collection can free budget for transcripts it cut off.
-    if (cachedCandidates === null || cachedCandidates.metadataTruncated) {
-      cachedCandidates = yield* collectCandidates();
-    }
-    const { candidates } = cachedCandidates;
-
-    // The scan counts a linked worktree's sessions toward its main checkout, so import them with it.
-    const candidateDirectories = candidates.flatMap((candidate) => {
-      const expanded = expandHomePath(candidate.cwd.trim(), homeDir);
-      return path.isAbsolute(expanded) ? [path.resolve(expanded)] : [];
-    });
-    const directoryProjects = yield* resolveDirectoryProjects(candidateDirectories);
-    const belongsToRoot = Effect.fn("AgentSessionScanner.belongsToRoot")(function* (
-      resolved: string,
-    ) {
-      if ((yield* directoryIdentity(resolved)) === rootIdentity) return true;
-      if (!directoryProjects.has(resolved)) {
-        const project = (yield* resolveDirectoryProjects([resolved])).get(resolved) ?? null;
-        directoryProjects.set(resolved, project);
-      }
-      return directoryProjects.get(resolved)?.key === rootIdentity;
-    });
-    const worktreesByDirectory = new Map<string, { path: string; branch: string | null } | null>();
-    const rootWorktree = Effect.fn("AgentSessionScanner.rootWorktree")(function* (
-      resolved: string,
-    ) {
-      const known = worktreesByDirectory.get(resolved);
-      if (known !== undefined) return known;
-      const gitDir =
-        (yield* directoryIdentity(resolved)) === rootIdentity
-          ? null
-          : (directoryProjects.get(resolved)?.worktreeGitDir ?? null);
-      let worktree: { path: string; branch: string | null } | null = null;
-      if (gitDir !== null) {
-        const headPath = path.join(gitDir, "HEAD");
-        const head = (yield* readGitFiles([headPath])).get(headPath) ?? "";
-        worktree = {
-          path: resolved,
-          branch: /^ref: refs\/heads\/(.+)$/.exec(head.trim())?.[1] ?? null,
-        };
-      }
-      worktreesByDirectory.set(resolved, worktree);
-      return worktree;
-    });
-
-    const eligibleTranscripts: Array<{
-      readonly candidate: RawCandidate;
-      readonly transcript: RawCandidate["transcripts"][number] & { readonly mtimeMs: number };
-    }> = [];
-    for (const candidate of candidates) {
-      const expanded = expandHomePath(candidate.cwd.trim(), homeDir);
-      if (!path.isAbsolute(expanded)) continue;
-      const resolved = path.resolve(expanded);
-      if (!(yield* belongsToRoot(resolved))) continue;
-
-      for (const transcript of candidate.transcripts) {
-        if (
-          transcript.mtimeMs === null ||
-          transcript.mtimeMs < cutoffMs ||
-          transcript.mtimeMs > nowMs
-        ) {
-          continue;
-        }
-        eligibleTranscripts.push({
-          candidate,
-          transcript: { ...transcript, mtimeMs: transcript.mtimeMs },
-        });
-      }
-    }
-
-    eligibleTranscripts.sort((left, right) => {
-      if (left.transcript.mtimeMs !== right.transcript.mtimeMs) {
-        return right.transcript.mtimeMs - left.transcript.mtimeMs;
-      }
-      return left.transcript.filePath.localeCompare(right.transcript.filePath);
-    });
-
-    const completedByFile = Map.groupBy(
-      completedSources,
-      (source) => `${source.providerInstanceId}\0${source.filePath}`,
-    );
-    const importedSessions = new Set<string>();
-    const codexThreadNamesByHome = new Map<string, ReadonlyMap<string, string>>();
-    let bytesRemaining = MAX_IMPORT_BYTES;
-    let transcriptsRemaining = MAX_IMPORT_TRANSCRIPTS;
-    const codexRolloutPaths = new Map<ProviderInstanceId, ReadonlyMap<string, string>>();
-    const codexRolloutPath = (providerInstanceId: ProviderInstanceId, rolloutId: string) => {
-      let paths = codexRolloutPaths.get(providerInstanceId);
-      if (paths === undefined) {
-        paths = new Map(
-          candidates.flatMap((candidate) =>
-            candidate.source === "codex" && candidate.providerInstanceId === providerInstanceId
-              ? candidate.transcripts.flatMap((transcript) => {
-                  const match = CODEX_ROLLOUT_ID_PATTERN.exec(transcript.filePath);
-                  const id = match?.[2] ?? match?.[1];
-                  return id === undefined ? [] : [[id, transcript.filePath] as const];
-                })
-              : [],
+      const runtimeRows = yield* runtimes
+        .list()
+        .pipe(
+          Effect.mapError(
+            (cause) => new AgentSessionScanError({ operation: "read-projects", cause }),
           ),
         );
-        codexRolloutPaths.set(providerInstanceId, paths);
-      }
-      return paths.get(rolloutId);
-    };
-    // Reads the prefixes a rewound rollout inherits, oldest first. Without all of
-    // them the rollout is imported on its own, as before.
-    const readCodexHistoryBase = Effect.fn("AgentSessionScanner.readCodexHistoryBase")(function* (
-      providerInstanceId: ProviderInstanceId,
-      records: ReadonlyArray<DecodedTranscriptRecord>,
-      historyBytes: number,
-    ) {
-      const prefixes: Array<ReadonlyArray<DecodedTranscriptRecord>> = [];
-      const visited = new Set<string>();
-      for (let base = codexHistoryBase(records); base !== undefined;) {
-        const filePath = visited.has(base.thread_id)
-          ? undefined
-          : codexRolloutPath(providerInstanceId, base.thread_id);
-        if (filePath === undefined || base.end_byte_offset > bytesRemaining) return null;
-        visited.add(base.thread_id);
-        const stats = yield* statOption(filePath);
-        if (Option.isNone(stats) || stats.value.type !== "File") return null;
-        bytesRemaining -= base.end_byte_offset;
-        const inherited = yield* readTranscript(
-          filePath,
-          transcriptIdentity(filePath, stats.value),
-          "codex",
-          { endByteOffset: base.end_byte_offset, historyBytes },
+      const importedByFile = Map.groupBy(
+        runtimeRows.flatMap((runtime) => {
+          const payload = decodeImportedTranscriptPayload(runtime.runtimePayload);
+          if (Option.isNone(payload) || payload.value.cwd === undefined) return [];
+          const cwd = payload.value.cwd;
+          return (payload.value.importedTranscripts ?? []).map((source) => ({ cwd, source }));
+        }),
+        ({ source }) => `${source.providerInstanceId}\0${source.filePath}`,
+      );
+      const raw: Array<RawCandidate> = [];
+      let truncated = false;
+      let metadataTruncated = false;
+
+      for (const source of ["claudeAgent", "codex", "pi"] as const) {
+        if (!supportedSources.has(source)) continue;
+        const instances: Array<{
+          readonly instanceId: ProviderInstanceId;
+          readonly config: ProviderInstanceConfig;
+        }> = Object.entries(settings.providerInstances)
+          .filter(
+            ([, instance]) =>
+              instance.driver === source && resolveProviderInstanceEnabled(instance),
+          )
+          .map(([instanceId, config]) => ({
+            instanceId: ProviderInstanceId.make(instanceId),
+            config,
+          }));
+        if (!Object.hasOwn(settings.providerInstances, source)) {
+          const defaultInstance = {
+            instanceId: ProviderInstanceId.make(source),
+            config: { driver: ProviderDriverKind.make(source) },
+          };
+          if (resolveProviderInstanceEnabled(defaultInstance.config)) {
+            instances.push(defaultInstance);
+          }
+        }
+
+        instances.sort((left, right) => {
+          const leftDefault = left.instanceId === source ? 0 : 1;
+          const rightDefault = right.instanceId === source ? 0 : 1;
+          return leftDefault - rightDefault;
+        });
+        const homes: Array<{ homePath: string; providerInstanceId: ProviderInstanceId }> = [];
+        const seenHomes = new Set<string>();
+        for (const { instanceId, config: instance } of instances) {
+          const environmentHome = (name: "CLAUDE_CONFIG_DIR" | "CODEX_HOME") => {
+            const configured = instance.environment?.findLast(
+              (variable) => variable.name === name,
+            )?.value;
+            return typeof configured === "string" ? configured : hostEnvironment[name];
+          };
+
+          let homePath: string;
+          if (source === "pi") {
+            const environment = yield* mergeProviderInstanceEnvironment(
+              instance.environment,
+              hostEnvironment,
+            ).pipe(Effect.provideService(HostProcess.HomeDirectory, homeDir));
+            homePath = resolvePiSessionsDir(
+              environment,
+              piHome(environment, homeDir, platform),
+              path,
+            );
+          } else if (source === "claudeAgent") {
+            const config = decodeClaudeSettings(instance.config ?? {});
+            if (Option.isNone(config)) continue;
+            homePath = resolveClaudeConfigDir(
+              config.value.homePath,
+              environmentHome("CLAUDE_CONFIG_DIR"),
+            );
+          } else {
+            const config = decodeCodexSettings(instance.config ?? {});
+            if (Option.isNone(config)) continue;
+            const codexHome = environmentHome("CODEX_HOME");
+            const codexSettings =
+              config.value.homePath.trim().length === 0 &&
+              config.value.shadowHomePath.trim().length === 0 &&
+              codexHome?.trim()
+                ? { ...config.value, homePath: codexHome }
+                : config.value;
+            const layout = yield* resolveCodexHomeLayout(codexSettings).pipe(
+              Effect.provideService(Path.Path, path),
+            );
+            homePath = layout.sharedHomePath;
+          }
+
+          const homeKey = `${source}\0${yield* directoryIdentity(homePath)}`;
+          if (seenHomes.has(homeKey)) continue;
+          seenHomes.add(homeKey);
+          homes.push({ homePath, providerInstanceId: instanceId });
+        }
+
+        const transcriptCandidates: Array<TranscriptCandidate> = [];
+        const discover =
+          source === "claudeAgent"
+            ? discoverClaudeTranscripts
+            : source === "codex"
+              ? discoverCodexTranscripts
+              : discoverPiTranscripts;
+        const shares = splitOperationBudget(MAX_DISCOVERY_OPERATIONS_PER_SOURCE, homes.length);
+        const discovered: Array<{
+          readonly transcripts: ReadonlyArray<TranscriptCandidate>;
+          readonly truncated: boolean;
+          readonly operationsUsed: number;
+        }> = [];
+        for (const [index, home] of homes.entries()) {
+          const operationBudget = shares[index] ?? 0;
+          discovered.push(
+            operationBudget === 0
+              ? { transcripts: [], truncated: true, operationsUsed: 0 }
+              : yield* discover(home.homePath, home.providerInstanceId, operationBudget),
+          );
+        }
+        // Budget that small homes left unused goes to the homes that ran out, which rescan with it.
+        // Each takes an even split of what is still unused; a pass in which no home finishes spends
+        // it all, so every repeat has fewer starved homes.
+        let unused =
+          MAX_DISCOVERY_OPERATIONS_PER_SOURCE -
+          discovered.reduce((total, result) => total + result.operationsUsed, 0);
+        let starved = discovered.flatMap((result, index) => (result.truncated ? [index] : []));
+        while (unused > 0 && starved.length > 0) {
+          for (const [position, index] of starved.entries()) {
+            if (unused <= 0) break;
+            const home = homes[index]!;
+            const before = discovered[index]!.operationsUsed;
+            const extra = Math.ceil(unused / (starved.length - position));
+            const result = yield* discover(home.homePath, home.providerInstanceId, before + extra);
+            discovered[index] = result;
+            unused -= result.operationsUsed - before;
+          }
+          starved = starved.filter((index) => discovered[index]!.truncated);
+        }
+        for (const result of discovered) {
+          truncated ||= result.truncated;
+          transcriptCandidates.push(...result.transcripts);
+        }
+
+        transcriptCandidates.sort(
+          (left, right) =>
+            right.mtimeMs - left.mtimeMs || left.filePath.localeCompare(right.filePath),
         );
-        if (inherited === null) return null;
-        historyBytes = inherited.historyBytes;
-        // The rollout's own session_meta names the thread; inherited ones may name a fork parent.
-        prefixes.unshift(inherited.records.filter((record) => record.type !== "session_meta"));
-        base = codexHistoryBase(inherited.records);
+        if (transcriptCandidates.length > MAX_TRANSCRIPTS_PER_SOURCE) {
+          truncated = true;
+        }
+        const selectedTranscripts = selectMetadataTranscripts(transcriptCandidates);
+        const metadataBudget: MetadataReadBudget = {
+          bytesRemaining: MAX_METADATA_BYTES_PER_SOURCE,
+          operationsRemaining: MAX_METADATA_OPERATIONS_PER_SOURCE,
+          recordsRemaining: MAX_METADATA_RECORDS_PER_SOURCE,
+          truncated: false,
+        };
+        raw.push(
+          ...(yield* groupTranscriptsByCwd(
+            source,
+            selectedTranscripts,
+            metadataBudget,
+            importedByFile,
+          )),
+        );
+        metadataTruncated ||= metadataBudget.truncated;
       }
-      return prefixes.flat();
+
+      return { candidates: raw, truncated: truncated || metadataTruncated, metadataTruncated };
     });
-    return Stream.fromIteratorSucceed(eligibleTranscripts.values(), 1).pipe(
-      Stream.mapEffect(({ candidate, transcript }) =>
-        Effect.gen(function* () {
-          const completed = completedByFile.get(
-            `${candidate.providerInstanceId}\0${transcript.filePath}`,
-          );
-          if (completed === undefined && (transcriptsRemaining === 0 || bytesRemaining === 0)) {
-            return Option.some<AgentSessionRecentThread>({ _tag: "Skipped" });
-          }
-          const stats = yield* statOption(transcript.filePath);
-          if (Option.isNone(stats) || stats.value.type !== "File") {
-            return Option.some<AgentSessionRecentThread>({ _tag: "Skipped" });
-          }
-          const identity = transcriptIdentity(transcript.filePath, stats.value);
-          const completedSource = completed?.find(
-            (source) =>
-              source.provider === candidate.source && sameTranscriptIdentity(source, identity),
-          );
-          if (completedSource !== undefined) {
-            const sessionKey = `${completedSource.providerInstanceId}\0${completedSource.providerSessionId}`;
-            if (importedSessions.has(sessionKey)) return Option.none<AgentSessionRecentThread>();
-            importedSessions.add(sessionKey);
-            return Option.some<AgentSessionRecentThread>({
-              _tag: "AlreadyImported",
-              source: completedSource,
-            });
-          }
+
+    let cachedCandidates: Effect.Success<ReturnType<typeof collectCandidates>> | null = null;
+
+    const scan: AgentSessionScanner["Service"]["scan"] = Effect.gen(function* () {
+      cachedCandidates = yield* collectCandidates();
+      const { candidates: raw, truncated } = cachedCandidates;
+
+      const merged = new Map<
+        string,
+        {
+          path: string;
+          sources: Array<AgentSessionSource>;
+          threadCount: number;
+          lastActiveAtMs: number | null;
+          git: AgentSessionProjectGit | null;
+        }
+      >();
+      const directoryProjects = yield* resolveDirectoryProjects(
+        raw.flatMap((candidate) => {
+          const expanded = expandHomePath(candidate.cwd.trim(), homeDir);
+          return path.isAbsolute(expanded) ? [path.resolve(expanded)] : [];
+        }),
+      );
+
+      for (const candidate of raw) {
+        const expanded = expandHomePath(candidate.cwd.trim(), homeDir);
+        if (!path.isAbsolute(expanded)) continue;
+        const project = directoryProjects.get(path.resolve(expanded));
+        if (project === undefined || project === null) continue;
+
+        const existing = merged.get(project.key);
+        if (!existing) {
+          merged.set(project.key, {
+            path: project.path,
+            sources: [candidate.source],
+            threadCount: candidate.threadCount,
+            lastActiveAtMs: candidate.lastActiveAtMs,
+            git: project.git,
+          });
+          continue;
+        }
+        if (!existing.sources.includes(candidate.source)) {
+          existing.sources.push(candidate.source);
+        }
+        existing.threadCount += candidate.threadCount;
+        existing.lastActiveAtMs =
+          existing.lastActiveAtMs === null || candidate.lastActiveAtMs === null
+            ? (existing.lastActiveAtMs ?? candidate.lastActiveAtMs)
+            : Math.max(existing.lastActiveAtMs, candidate.lastActiveAtMs);
+      }
+
+      // Resolve persisted roots too; transcripts may use different symlinks to the same directory.
+      const importedProjects = yield* projectStore
+        .listShells()
+        .pipe(
+          Effect.mapError(
+            (cause) => new AgentSessionScanError({ operation: "read-projects", cause }),
+          ),
+        );
+      const importedProjectsByRoot = new Map<string, (typeof importedProjects)[number]>();
+      for (const project of importedProjects) {
+        const projectRoot = path.resolve(expandHomePath(project.workspaceRoot, homeDir));
+        importedProjectsByRoot.set(normalizeProjectPathForComparison(projectRoot), project);
+        importedProjectsByRoot.set(yield* directoryIdentity(projectRoot), project);
+      }
+
+      const candidates: Array<AgentSessionProjectCandidate> = [];
+      for (const [key, entry] of merged.entries()) {
+        const importedProject =
+          importedProjectsByRoot.get(normalizeProjectPathForComparison(entry.path)) ??
+          importedProjectsByRoot.get(key);
+        const candidatePath = importedProject?.workspaceRoot ?? entry.path;
+        candidates.push({
+          path: candidatePath,
+          title: path.basename(candidatePath) || candidatePath,
+          ...(importedProject === undefined ? {} : { projectId: importedProject.id }),
+          sources: entry.sources,
+          threadCount: entry.threadCount,
+          lastActiveAt:
+            entry.lastActiveAtMs === null
+              ? null
+              : DateTime.formatIso(DateTime.makeUnsafe(entry.lastActiveAtMs)),
+          alreadyImported: importedProject !== undefined,
+          git: entry.git,
+        });
+      }
+
+      candidates.sort((left, right) => {
+        if (left.lastActiveAt === right.lastActiveAt) return left.path.localeCompare(right.path);
+        if (left.lastActiveAt === null) return 1;
+        if (right.lastActiveAt === null) return -1;
+        return right.lastActiveAt.localeCompare(left.lastActiveAt);
+      });
+
+      return {
+        candidates,
+        scannedAt: DateTime.formatIso(yield* DateTime.now),
+        ...(truncated ? { truncated: true } : {}),
+      };
+    });
+
+    const prepareRecentThreads = Effect.fn("AgentSessionScanner.prepareRecentThreads")(function* (
+      workspaceRoot: string,
+      completedSources: ReadonlyArray<AgentSessionImportSource>,
+    ) {
+      const root = path.resolve(expandHomePath(workspaceRoot, homeDir));
+      const realRoot = yield* fileSystem.realPath(root).pipe(Effect.orElseSucceed(() => root));
+      if (isExcludedProjectPath(root) || isExcludedProjectPath(realRoot, realT3Dirs)) {
+        return Stream.empty;
+      }
+      const rootIdentity = yield* directoryIdentity(root);
+      const nowMs = DateTime.toEpochMillis(yield* DateTime.now);
+      const cutoffMs = nowMs - RECENT_THREAD_WINDOW_MS;
+
+      // Imports recorded since a budget-truncated collection can free budget for transcripts it cut off.
+      if (cachedCandidates === null || cachedCandidates.metadataTruncated) {
+        cachedCandidates = yield* collectCandidates();
+      }
+      const { candidates } = cachedCandidates;
+
+      // The scan counts a linked worktree's sessions toward its main checkout, so import them with it.
+      const candidateDirectories = candidates.flatMap((candidate) => {
+        const expanded = expandHomePath(candidate.cwd.trim(), homeDir);
+        return path.isAbsolute(expanded) ? [path.resolve(expanded)] : [];
+      });
+      const directoryProjects = yield* resolveDirectoryProjects(candidateDirectories);
+      const belongsToRoot = Effect.fn("AgentSessionScanner.belongsToRoot")(function* (
+        resolved: string,
+      ) {
+        if ((yield* directoryIdentity(resolved)) === rootIdentity) return true;
+        if (!directoryProjects.has(resolved)) {
+          const project = (yield* resolveDirectoryProjects([resolved])).get(resolved) ?? null;
+          directoryProjects.set(resolved, project);
+        }
+        return directoryProjects.get(resolved)?.key === rootIdentity;
+      });
+      const worktreesByDirectory = new Map<
+        string,
+        { path: string; branch: string | null } | null
+      >();
+      const rootWorktree = Effect.fn("AgentSessionScanner.rootWorktree")(function* (
+        resolved: string,
+      ) {
+        const known = worktreesByDirectory.get(resolved);
+        if (known !== undefined) return known;
+        const gitDir =
+          (yield* directoryIdentity(resolved)) === rootIdentity
+            ? null
+            : (directoryProjects.get(resolved)?.worktreeGitDir ?? null);
+        let worktree: { path: string; branch: string | null } | null = null;
+        if (gitDir !== null) {
+          const headPath = path.join(gitDir, "HEAD");
+          const head = (yield* readGitFiles([headPath])).get(headPath) ?? "";
+          worktree = {
+            path: resolved,
+            branch: /^ref: refs\/heads\/(.+)$/.exec(head.trim())?.[1] ?? null,
+          };
+        }
+        worktreesByDirectory.set(resolved, worktree);
+        return worktree;
+      });
+
+      const eligibleTranscripts: Array<{
+        readonly candidate: RawCandidate;
+        readonly transcript: RawCandidate["transcripts"][number] & { readonly mtimeMs: number };
+      }> = [];
+      for (const candidate of candidates) {
+        const expanded = expandHomePath(candidate.cwd.trim(), homeDir);
+        if (!path.isAbsolute(expanded)) continue;
+        const resolved = path.resolve(expanded);
+        if (!(yield* belongsToRoot(resolved))) continue;
+
+        for (const transcript of candidate.transcripts) {
           if (
-            transcriptsRemaining === 0 ||
-            identity.size > MAX_IMPORTED_TRANSCRIPT_BYTES ||
-            identity.size > bytesRemaining
+            transcript.mtimeMs === null ||
+            transcript.mtimeMs < cutoffMs ||
+            transcript.mtimeMs > nowMs
           ) {
-            return Option.some<AgentSessionRecentThread>({ _tag: "Skipped" });
+            continue;
           }
-          transcriptsRemaining -= 1;
-          bytesRemaining -= identity.size;
-          const snapshot = yield* readTranscript(transcript.filePath, identity, candidate.source);
-          if (snapshot === null) {
-            return Option.some<AgentSessionRecentThread>({ _tag: "Skipped" });
-          }
+          eligibleTranscripts.push({
+            candidate,
+            transcript: { ...transcript, mtimeMs: transcript.mtimeMs },
+          });
+        }
+      }
 
-          if (Option.isNone(snapshot.cwd)) {
-            return Option.some<AgentSessionRecentThread>({ _tag: "Skipped" });
-          }
-          const expandedCwd = expandHomePath(
-            (yield* projectCwd(snapshot.cwd.value, transcript.projectRoots)).trim(),
-            homeDir,
-          );
-          if (!path.isAbsolute(expandedCwd) || !(yield* belongsToRoot(path.resolve(expandedCwd)))) {
-            return Option.some<AgentSessionRecentThread>({ _tag: "Skipped" });
-          }
-          const worktree = yield* rootWorktree(path.resolve(expandedCwd));
+      eligibleTranscripts.sort((left, right) => {
+        if (left.transcript.mtimeMs !== right.transcript.mtimeMs) {
+          return right.transcript.mtimeMs - left.transcript.mtimeMs;
+        }
+        return left.transcript.filePath.localeCompare(right.transcript.filePath);
+      });
 
-          const inheritedRecords =
-            candidate.source === "codex"
-              ? yield* readCodexHistoryBase(
-                  candidate.providerInstanceId,
-                  snapshot.records,
-                  snapshot.historyBytes,
-                )
-              : null;
-          const parsedThread = parseAgentSessionRecords(
-            {
-              source: candidate.source,
-              providerInstanceId: candidate.providerInstanceId,
-              fallbackSessionId: path.basename(
-                transcript.filePath,
-                isCompressedTranscript(transcript.filePath)
-                  ? COMPRESSED_TRANSCRIPT_SUFFIX
-                  : ".jsonl",
-              ),
-              lastActiveAtMs: transcript.mtimeMs,
-            },
-            inheritedRecords === null
-              ? snapshot.records
-              : [...inheritedRecords, ...snapshot.records],
-            snapshot.claudeFields,
-            snapshot.droppedMessageCount,
+      const completedByFile = Map.groupBy(
+        completedSources,
+        (source) => `${source.providerInstanceId}\0${source.filePath}`,
+      );
+      const importedSessions = new Set<string>();
+      const codexThreadNamesByHome = new Map<string, ReadonlyMap<string, string>>();
+      let bytesRemaining = MAX_IMPORT_BYTES;
+      let transcriptsRemaining = MAX_IMPORT_TRANSCRIPTS;
+      const codexRolloutPaths = new Map<ProviderInstanceId, ReadonlyMap<string, string>>();
+      const codexRolloutPath = (providerInstanceId: ProviderInstanceId, rolloutId: string) => {
+        let paths = codexRolloutPaths.get(providerInstanceId);
+        if (paths === undefined) {
+          paths = new Map(
+            candidates.flatMap((candidate) =>
+              candidate.source === "codex" && candidate.providerInstanceId === providerInstanceId
+                ? candidate.transcripts.flatMap((transcript) => {
+                    const match = CODEX_ROLLOUT_ID_PATTERN.exec(transcript.filePath);
+                    const id = match?.[2] ?? match?.[1];
+                    return id === undefined ? [] : [[id, transcript.filePath] as const];
+                  })
+                : [],
+            ),
           );
-          if (parsedThread === "empty") {
-            // null means an unreadable history base, which may hold the conversation.
-            if (candidate.source === "codex" && inheritedRecords === null) {
+          codexRolloutPaths.set(providerInstanceId, paths);
+        }
+        return paths.get(rolloutId);
+      };
+      // Reads the prefixes a rewound rollout inherits, oldest first. Without all of
+      // them the rollout is imported on its own, as before.
+      const readCodexHistoryBase = Effect.fn("AgentSessionScanner.readCodexHistoryBase")(function* (
+        providerInstanceId: ProviderInstanceId,
+        records: ReadonlyArray<DecodedTranscriptRecord>,
+        historyBytes: number,
+      ) {
+        const prefixes: Array<ReadonlyArray<DecodedTranscriptRecord>> = [];
+        const visited = new Set<string>();
+        for (let base = codexHistoryBase(records); base !== undefined;) {
+          const filePath = visited.has(base.thread_id)
+            ? undefined
+            : codexRolloutPath(providerInstanceId, base.thread_id);
+          if (filePath === undefined || base.end_byte_offset > bytesRemaining) return null;
+          visited.add(base.thread_id);
+          const stats = yield* statOption(filePath);
+          if (Option.isNone(stats) || stats.value.type !== "File") return null;
+          bytesRemaining -= base.end_byte_offset;
+          const inherited = yield* readTranscript(
+            filePath,
+            transcriptIdentity(filePath, stats.value),
+            "codex",
+            { endByteOffset: base.end_byte_offset, historyBytes },
+          );
+          if (inherited === null) return null;
+          historyBytes = inherited.historyBytes;
+          // The rollout's own session_meta names the thread; inherited ones may name a fork parent.
+          prefixes.unshift(inherited.records.filter((record) => record.type !== "session_meta"));
+          base = codexHistoryBase(inherited.records);
+        }
+        return prefixes.flat();
+      });
+      return Stream.fromIteratorSucceed(eligibleTranscripts.values(), 1).pipe(
+        Stream.mapEffect(({ candidate, transcript }) =>
+          Effect.gen(function* () {
+            const completed = completedByFile.get(
+              `${candidate.providerInstanceId}\0${transcript.filePath}`,
+            );
+            if (completed === undefined && (transcriptsRemaining === 0 || bytesRemaining === 0)) {
               return Option.some<AgentSessionRecentThread>({ _tag: "Skipped" });
             }
-            // Never recorded as imported, so charging them would starve real sessions every run.
-            transcriptsRemaining += 1;
-            return Option.none<AgentSessionRecentThread>();
-          }
-          if (parsedThread === null) {
-            return Option.some<AgentSessionRecentThread>({ _tag: "Skipped" });
-          }
-          let savedTitle: string | undefined;
-          if (candidate.source === "codex") {
-            const names =
-              codexThreadNamesByHome.get(candidate.homePath) ??
-              (yield* readCodexThreadNames(candidate.homePath));
-            codexThreadNamesByHome.set(candidate.homePath, names);
-            savedTitle = names.get(parsedThread.providerSessionId);
-          }
+            const stats = yield* statOption(transcript.filePath);
+            if (Option.isNone(stats) || stats.value.type !== "File") {
+              return Option.some<AgentSessionRecentThread>({ _tag: "Skipped" });
+            }
+            const identity = transcriptIdentity(transcript.filePath, stats.value);
+            const completedSource = completed?.find(
+              (source) =>
+                source.provider === candidate.source && sameTranscriptIdentity(source, identity),
+            );
+            if (completedSource !== undefined) {
+              const sessionKey = `${completedSource.providerInstanceId}\0${completedSource.providerSessionId}`;
+              if (importedSessions.has(sessionKey)) return Option.none<AgentSessionRecentThread>();
+              importedSessions.add(sessionKey);
+              return Option.some<AgentSessionRecentThread>({
+                _tag: "AlreadyImported",
+                source: completedSource,
+              });
+            }
+            if (
+              transcriptsRemaining === 0 ||
+              identity.size > MAX_IMPORTED_TRANSCRIPT_BYTES ||
+              identity.size > bytesRemaining
+            ) {
+              return Option.some<AgentSessionRecentThread>({ _tag: "Skipped" });
+            }
+            transcriptsRemaining -= 1;
+            bytesRemaining -= identity.size;
+            const snapshot = yield* readTranscript(transcript.filePath, identity, candidate.source);
+            if (snapshot === null) {
+              return Option.some<AgentSessionRecentThread>({ _tag: "Skipped" });
+            }
 
-          const source: AgentSessionImportSource = {
-            ...identity,
-            provider: parsedThread.source,
-            providerInstanceId: parsedThread.providerInstanceId,
-            providerSessionId: parsedThread.providerSessionId,
-          };
-          const sessionKey = `${parsedThread.providerInstanceId}\0${parsedThread.providerSessionId}`;
-          if (importedSessions.has(sessionKey)) {
-            return Option.some<AgentSessionRecentThread>({ _tag: "Duplicate", source });
-          }
-          importedSessions.add(sessionKey);
-          return Option.some<AgentSessionRecentThread>({
-            _tag: "Importable",
-            thread:
-              savedTitle === undefined ? parsedThread : { ...parsedThread, title: savedTitle },
-            source,
-            worktree,
-          });
-        }).pipe(importReadLock.withPermits(1)),
-      ),
-      Stream.map(Option.toArray),
-      Stream.flattenIterable,
-    );
-  });
+            if (Option.isNone(snapshot.cwd)) {
+              return Option.some<AgentSessionRecentThread>({ _tag: "Skipped" });
+            }
+            const expandedCwd = expandHomePath(
+              (yield* projectCwd(snapshot.cwd.value, transcript.projectRoots)).trim(),
+              homeDir,
+            );
+            if (
+              !path.isAbsolute(expandedCwd) ||
+              !(yield* belongsToRoot(path.resolve(expandedCwd)))
+            ) {
+              return Option.some<AgentSessionRecentThread>({ _tag: "Skipped" });
+            }
+            const worktree = yield* rootWorktree(path.resolve(expandedCwd));
 
-  const recentThreads: AgentSessionScanner["Service"]["recentThreads"] = (
-    workspaceRoot,
-    completedSources = [],
-  ) => Stream.unwrap(prepareRecentThreads(workspaceRoot, completedSources));
+            const inheritedRecords =
+              candidate.source === "codex"
+                ? yield* readCodexHistoryBase(
+                    candidate.providerInstanceId,
+                    snapshot.records,
+                    snapshot.historyBytes,
+                  )
+                : null;
+            const parsedThread = parseAgentSessionRecords(
+              {
+                source: candidate.source,
+                providerInstanceId: candidate.providerInstanceId,
+                fallbackSessionId: path.basename(
+                  transcript.filePath,
+                  isCompressedTranscript(transcript.filePath)
+                    ? COMPRESSED_TRANSCRIPT_SUFFIX
+                    : ".jsonl",
+                ),
+                lastActiveAtMs: transcript.mtimeMs,
+              },
+              inheritedRecords === null
+                ? snapshot.records
+                : [...inheritedRecords, ...snapshot.records],
+              snapshot.claudeFields,
+              snapshot.droppedMessageCount,
+            );
+            if (parsedThread === "empty") {
+              // null means an unreadable history base, which may hold the conversation.
+              if (candidate.source === "codex" && inheritedRecords === null) {
+                return Option.some<AgentSessionRecentThread>({ _tag: "Skipped" });
+              }
+              // Never recorded as imported, so charging them would starve real sessions every run.
+              transcriptsRemaining += 1;
+              return Option.none<AgentSessionRecentThread>();
+            }
+            if (parsedThread === null) {
+              return Option.some<AgentSessionRecentThread>({ _tag: "Skipped" });
+            }
+            let savedTitle: string | undefined;
+            if (candidate.source === "codex") {
+              const names =
+                codexThreadNamesByHome.get(candidate.homePath) ??
+                (yield* readCodexThreadNames(candidate.homePath));
+              codexThreadNamesByHome.set(candidate.homePath, names);
+              savedTitle = names.get(parsedThread.providerSessionId);
+            }
 
-  return AgentSessionScanner.of({ scan, recentThreads });
-});
+            const source: AgentSessionImportSource = {
+              ...identity,
+              provider: parsedThread.source,
+              providerInstanceId: parsedThread.providerInstanceId,
+              providerSessionId: parsedThread.providerSessionId,
+            };
+            const sessionKey = `${parsedThread.providerInstanceId}\0${parsedThread.providerSessionId}`;
+            if (importedSessions.has(sessionKey)) {
+              return Option.some<AgentSessionRecentThread>({ _tag: "Duplicate", source });
+            }
+            importedSessions.add(sessionKey);
+            return Option.some<AgentSessionRecentThread>({
+              _tag: "Importable",
+              thread:
+                savedTitle === undefined ? parsedThread : { ...parsedThread, title: savedTitle },
+              source,
+              worktree,
+            });
+          }).pipe(importReadLock.withPermits(1)),
+        ),
+        Stream.map(Option.toArray),
+        Stream.flattenIterable,
+      );
+    });
+
+    const recentThreads: AgentSessionScanner["Service"]["recentThreads"] = (
+      workspaceRoot,
+      completedSources = [],
+    ) => Stream.unwrap(prepareRecentThreads(workspaceRoot, completedSources));
+
+    return AgentSessionScanner.of({ scan, recentThreads });
+  },
+);
+
+/** @public */
+export const make = makeWithSupportedSources(defaultSupportedSources());
 
 export const layer = Layer.effect(AgentSessionScanner, make).pipe(
   Layer.provide(ProcessRunner.layer),

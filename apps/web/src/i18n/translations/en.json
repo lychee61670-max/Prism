@@ -9088,6 +9088,74 @@
   "876cc1fabaff7283": "Prism will restart and start running a server on this computer again.",
   "5741e027bc5d5e4c": "Restart and turn off",
   "e09686bd65886c10": "Restart and turn on",
+  "3e3cc25bcb9f4317": "Enter a server name.",
+  "a9d1ec4359d034ba": "Server names cannot contain periods.",
+  "393fba3ae38f5382": "That name is reserved by Prism.",
+  "b5d3f47594714429": "An MCP server with this name already exists.",
+  "a2439667e0a15e78": "Enter a command to run.",
+  "9649fae1139b36bc": "Use KEY=VALUE format, one variable per line.",
+  "c5acd6d8d1d884ae": "Re-enter redacted values when renaming a server.",
+  "49373fc911ba4dcd": "Enter an HTTP or HTTPS URL.",
+  "af079df3afce0c48": "Enter a valid http:// or https:// URL.",
+  "fb76c3fdd3aef71f": "Use Header-Name: value format, one header per line.",
+  "4c8673b974aff74c": "Add MCP server",
+  "efb3ddc140d05770": "filesystem",
+  "139adadd145991cd": "API_KEY=your-token",
+  "263faef467d7861f": "Authorization: Bearer your-token",
+  "4bffb2a23d713e26": [
+    "Enabled MCP servers are passed to new agent sessions on ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    "."
+  ],
+  "e4c938ffecbcc0f9": "Transport",
+  "c6759076342f86ab": "Command (stdio)",
+  "784e10b1a4d748b9": "HTTP",
+  "5772a96c29d1b1e0": "Arguments",
+  "dd482e161b4271a9": "One argument per line.",
+  "9cdd790f59a62a8e": "Environment variables",
+  "2004e72b36700499": "Optional KEY=VALUE pairs, one per line.",
+  "dc634d8a4725cea7": "URL",
+  "6447d18e36447191": "Headers",
+  "43414f7e7e3a43a2": "Optional Header-Name: value pairs, one per line.",
+  "27b44316eab62b46": "Add server",
+  "afcb5ac7c7a0054d": "No MCP servers configured.",
+  "18b8d74712251b09": "Add a stdio command or HTTP MCP server to expose its tools to Codex and Antigravity sessions.",
+  "ebffe4dabf52835f": "Enable {name}",
+  "e7be812c63baaaa3": "Use Prism in another app",
+  "762d2bedd4f63fcd": "Connect external MCP clients such as Claude Desktop or Cursor to this environment.",
+  "41d2a410452a6f63": [
+    "Update Prism on ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " to manage its MCP servers."
+  ],
+  "48058edfb2259f0f": "Connect an environment to manage its MCP servers.",
+  "88466f5a03be2419": "Environment-wide setting. Select an environment to change it.",
+  "111a44209dc6e701": "Remove",
+  "8833365669a331c8": "Remove MCP server?",
+  "db357540562801db": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " will no longer be attached to new agent sessions on",
+    " ",
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    },
+    "."
+  ],
+  "a4fe3e5881e3a751": "Connect app",
   "b8c82ba62b34f0e4": "Microphones, preferred first",
   "9fe08946d6dbd618": "Saved microphone",
   "8101bb8e3c7427bf": "Move {name} up",
@@ -9254,7 +9322,6 @@
   "e749b8ba2ff18f8f": "Add {name} to the project",
   "6d08f0285e2bbf34": "Add folder",
   "b7820a37d8ff1918": "Repositories inside this folder are part of the project as soon as they are there. Add a folder to bring in one from somewhere else.",
-  "111a44209dc6e701": "Remove",
   "daafb41c2b3c066f": "In workspace file",
   "2c5c798252f91fdc": "Add",
   "7e4d1ce9725c2327": "Track a repository or folder anywhere on this project's machine.",
@@ -10034,7 +10101,6 @@
     " to manage its secret providers."
   ],
   "13d4f258e93f1dc1": "Connect an environment to manage the secret providers its provider variables read from.",
-  "88466f5a03be2419": "Environment-wide setting. Select an environment to change it.",
   "a3538ba5ca802bd7": [
     "Remove ",
     {
@@ -11261,7 +11327,6 @@
   "85eb2d15da7d016f": "Add a model API to write thread titles, commit messages, and other short text without starting a coding agent.",
   "1d32dad13ca765db": "Off · ",
   "1ece6e9c15a13601": "More actions for {name}",
-  "ebffe4dabf52835f": "Enable {name}",
   "b663e2e129c61493": "Add a text generator",
   "149ffa363168a419": "Writes thread titles, commit messages, and other short text without starting a coding agent. Your API key is stored on this environment.",
   "1e0a645ef3661af3": "Service",
@@ -11851,6 +11916,7 @@
   "afda415d2d75a5d3": "Chat",
   "4beeab8d1814b251": "Diffs & pull requests",
   "3b958faa12d54484": "Keybindings",
+  "36a410dfbf4dda56": "MCP",
   "2ab325baee3ec9a3": "Scheduled tasks",
   "0a59e086514a62a9": "Source control & issues",
   "1de0df2b8a4fb96e": "Sharing & access",
@@ -12051,6 +12117,11 @@
   "cbf49f84e7f456e5": "Load balancing",
   "6f1a769805a28197": "automatic machine environment resources cpu memory capacity preference weight shared projects",
   "563b1163723f019b": "Pull request sharing",
+  "724baefb1716842b": "MCP servers",
+  "d2c774ca00bdf48f": "model context protocol tools stdio http server",
+  "0b86606c0eb49d72": "new model context protocol stdio http command url",
+  "2676f039bd183446": "Prism MCP server",
+  "7affa122383d2133": "use in another app claude desktop cursor chatgpt endpoint",
   "40c9f6f66a0139ff": "Secret providers",
   "fd4ec272764a2405": "1password vault credentials api key",
   "ff679e74f97044e6": "Add secret provider",
