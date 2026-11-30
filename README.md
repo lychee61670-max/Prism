@@ -19,8 +19,8 @@
     <a href="https://github.com/lychee61670-max/Prism/stargazers">
       <img src="https://img.shields.io/github/stars/lychee61670-max/Prism?style=flat-square&color=111827" alt="GitHub Stars" />
     </a>
-    <a href="https://github.com/lychee61670-max/Prism/actions/workflows/build-windows.yml">
-      <img src="https://img.shields.io/github/actions/workflow/status/lychee61670-max/Prism/build-windows.yml?style=flat-square&label=Windows%20Build" alt="Windows Build" />
+    <a href="https://github.com/lychee61670-max/Prism/actions/workflows/build-desktop.yml">
+      <img src="https://img.shields.io/github/actions/workflow/status/lychee61670-max/Prism/build-desktop.yml?style=flat-square&label=Desktop%20Build" alt="Desktop Build" />
     </a>
   </p>
 
@@ -56,15 +56,14 @@
 
 前往 [**GitHub Releases**](https://github.com/lychee61670-max/Prism/releases) 下载对应平台的最新安装包：
 
-| 平台         | 适用架构                                | 安装包                                            | 说明                               |
-| :----------- | :-------------------------------------- | :------------------------------------------------ | :--------------------------------- |
-| **macOS**    | Apple Silicon (`arm64`) / Intel (`x64`) | `Prism-arm64.dmg` / `Prism-x64.dmg`               | 下载后双击 `.dmg` 拖入「应用程序」 |
-| **Windows**  | 常见 PC (`x64`) / ARM PC (`arm64`)      | `Prism-<版本>-x64.exe` / `Prism-<版本>-arm64.exe` | 下载后双击 `.exe` 安装向导         |
-| **Linux**    | `x64`                                   | `AppImage`                                        | 可通过下方源码命令自行打包         |
-| **本地 Web** | 任意桌面浏览器                          | 源码启动                                          | 执行 `vp i && vp run dev`          |
+| 平台         | 适用架构                                | 安装包                                            | 说明                                      |
+| :----------- | :-------------------------------------- | :------------------------------------------------ | :---------------------------------------- |
+| **macOS**    | Apple Silicon (`arm64`) / Intel (`x64`) | `Prism-arm64.dmg` / `Prism-x64.dmg`（及 `.zip`）  | 下载后双击 `.dmg` 拖入「应用程序」        |
+| **Windows**  | 常见 PC (`x64`) / ARM PC (`arm64`)      | `Prism-<版本>-x64.exe` / `Prism-<版本>-arm64.exe` | NSIS 安装包，下载后双击 `.exe` 安装向导   |
+| **本地 Web** | 任意桌面浏览器                          | 源码启动                                          | 执行 `vp i && vp run dev`（Linux 见下方） |
 
 > [!NOTE]
-> **GitHub Actions 自动打包**：在仓库的 **Actions → Build Windows Desktop** 中点击 **Run workflow**，可按需选择 `x64` / `arm64` / `both` 自动构建 Windows 安装包；推送 `v*` 版本标签时会自动构建并发布到 GitHub Release。
+> **GitHub Actions 自动打包**：在仓库的 **Actions → Build & Release Desktop**（`build-desktop.yml`）中点击 **Run workflow**，可按需构建 macOS 与 Windows 安装包；推送 `v*` 版本标签时会自动打包并发布到 GitHub Release。如需 Linux `AppImage`，请使用下方本地构建命令。
 
 ## 支持的 AI 引擎
 
