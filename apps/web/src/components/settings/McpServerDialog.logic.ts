@@ -75,12 +75,18 @@ function parseKeyValueLines(
   for (const rawLine of text.split(/\r?\n/)) {
     const line = rawLine.trim();
     if (line.length === 0) continue;
-    const index =
-      separator === ":"
-        ? line.includes(":")
-          ? line.indexOf(":")
-          : line.indexOf("=")
-        : line.indexOf("=");
+    let index: number;
+    if (separator === ":") {
+      const colonIndex = line.indexOf(":");
+      const equalsIndex = line.indexOf("=");
+      if (colonIndex > 0 && equalsIndex > 0) {
+        index = Math.min(colonIndex, equalsIndex);
+      } else {
+        index = colonIndex > 0 ? colonIndex : equalsIndex;
+      }
+    } else {
+      index = line.indexOf("=");
+    }
     if (index <= 0) {
       return Result.fail(line);
     }

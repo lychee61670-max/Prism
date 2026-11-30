@@ -61,7 +61,8 @@ describe("McpServerDialog.logic", () => {
         transport: "http",
         enabled: false,
         url: "https://mcp.example.com/v1",
-        headersText: "Authorization: Bearer abc\nX-Custom=123",
+        headersText:
+          "Authorization: Bearer abc=def\nX-Custom=123\nX-Endpoint=https://example.com/mcp",
       },
       new Set(),
       { mode: "add" },
@@ -75,7 +76,11 @@ describe("McpServerDialog.logic", () => {
         transport: "http",
         enabled: false,
         url: "https://mcp.example.com/v1",
-        headers: { Authorization: "Bearer abc", "X-Custom": "123" },
+        headers: {
+          Authorization: "Bearer abc=def",
+          "X-Custom": "123",
+          "X-Endpoint": "https://example.com/mcp",
+        },
       },
     });
     expect(formatMcpServerSummary(result.success.config)).toBe("https://mcp.example.com/v1");
