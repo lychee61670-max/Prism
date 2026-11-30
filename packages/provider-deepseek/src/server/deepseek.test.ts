@@ -112,6 +112,17 @@ describe("DeepSeek settings and client", () => {
       resolveDeepSeekBaseUrl(settings, { DEEPSEEK_BASE_URL: "https://proxy.example.com/v1/" }),
     ).toBe("https://proxy.example.com/v1");
     expect(resolveDeepSeekApiKey(settings, { DEEPSEEK_API_KEY: "sk-env-key" })).toBe("sk-env-key");
+    const customEndpointSettings = decodeSettings({ baseUrl: "https://custom.example.com/v1" });
+    expect(resolveDeepSeekApiKey(customEndpointSettings, { DEEPSEEK_API_KEY: "sk-env-key" })).toBe(
+      "",
+    );
+    const customWithKey = decodeSettings({
+      baseUrl: "https://custom.example.com/v1",
+      apiKey: "sk-custom-key",
+    });
+    expect(resolveDeepSeekApiKey(customWithKey, { DEEPSEEK_API_KEY: "sk-env-key" })).toBe(
+      "sk-custom-key",
+    );
   });
 });
 

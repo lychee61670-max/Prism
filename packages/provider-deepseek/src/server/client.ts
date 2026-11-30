@@ -149,7 +149,20 @@ export function resolveDeepSeekApiKey(
   environment: NodeJS.ProcessEnv = process.env,
 ): string {
   const configured = typeof settings.apiKey === "string" ? settings.apiKey.trim() : "";
-  return configured || environment.DEEPSEEK_API_KEY?.trim() || "";
+  if (configured) return configured;
+  const configuredBaseUrl = settings.baseUrl.trim().replace(/\/+$/, "");
+  const envBaseUrl = (environment.DEEPSEEK_BASE_URL?.trim() || DEFAULT_DEEPSEEK_BASE_URL).replace(
+    /\/+$/,
+    "",
+  );
+  if (
+    configuredBaseUrl.length > 0 &&
+    configuredBaseUrl !== DEFAULT_DEEPSEEK_BASE_URL &&
+    configuredBaseUrl !== envBaseUrl
+  ) {
+    return "";
+  }
+  return environment.DEEPSEEK_API_KEY?.trim() || "";
 }
 
 export function resolveDeepSeekConnection(
