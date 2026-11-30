@@ -770,6 +770,8 @@ const sidebarMenuButtonVariants = cva(
       variant: {
         default: "font-medium text-sidebar-muted-foreground/80",
         outline: "bg-sidebar-control-surface ring-1 ring-sidebar-border",
+        accent:
+          "font-medium text-sidebar-muted-foreground data-[active=true]:bg-primary/12 data-[active=true]:text-primary data-[active=true]:ring-1 data-[active=true]:ring-inset data-[active=true]:ring-primary/20 data-[active=true]:[&>svg]:text-primary",
       },
     },
   },

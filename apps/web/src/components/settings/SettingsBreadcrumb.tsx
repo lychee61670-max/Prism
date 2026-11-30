@@ -39,3 +39,12 @@ export function SettingsBreadcrumb({ pathname }: { pathname: string }) {
     </WorkspaceBreadcrumb>
   );
 }
+
+export function SettingsPageTitle({ pathname }: { pathname: string }) {
+  const m = useMessages();
+  return (
+    <h1 className="truncate text-2xl font-semibold tracking-tight text-foreground">
+      {m(settingsBreadcrumbLabel(pathname) ?? SETTINGS_LABEL)}
+    </h1>
+  );
+}

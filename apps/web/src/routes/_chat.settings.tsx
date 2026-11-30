@@ -2,12 +2,12 @@ import { workspaceAreaProps } from "../lib/workspaceFocus";
 import { Outlet, createFileRoute, redirect, useLocation } from "@tanstack/react-router";
 import { useState, type ReactNode } from "react";
 import { T, useGT, useMessages, Var } from "gt-react";
-import { RotateCcwIcon } from "lucide-react";
+import { RotateCcwIcon, Settings2Icon } from "lucide-react";
 import { Button } from "../components/ui/button";
 import { useSettingsRestore } from "../components/settings/SettingsPanels";
 
 import { AppRouteModal, AppRouteModalClose } from "../components/AppRouteModal";
-import { SettingsBreadcrumb } from "../components/settings/SettingsBreadcrumb";
+import { SettingsBreadcrumb, SettingsPageTitle } from "../components/settings/SettingsBreadcrumb";
 import { SettingsSidebarNav } from "../components/settings/SettingsSidebarNav";
 import {
   SettingsScopeProvider,
@@ -156,8 +156,14 @@ function SettingsContentLayout() {
       <div className="relative flex min-h-0 flex-1">
         <SettingsSidebarNav pathname={location.pathname} />
         <div {...contentArea} className="flex min-h-0 min-w-0 flex-1 flex-col">
-          <header className="flex h-12 shrink-0 items-center gap-3 border-b ps-5 pe-2">
-            <SettingsBreadcrumb pathname={location.pathname} />
+          <header className="flex min-h-28 shrink-0 items-center gap-4 border-b border-primary/10 bg-primary/5 px-5 py-5 sm:px-8">
+            <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl border border-primary/15 bg-background text-primary shadow-xs max-sm:hidden">
+              <Settings2Icon className="size-6" aria-hidden />
+            </span>
+            <div className="flex min-w-0 flex-col gap-2">
+              <SettingsBreadcrumb pathname={location.pathname} />
+              <SettingsPageTitle pathname={location.pathname} />
+            </div>
             <div className="ms-auto flex shrink-0 items-center gap-1">
               {location.pathname === "/settings/general" ? (
                 <RestoreDeviceDefaultsButton
