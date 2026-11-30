@@ -157,7 +157,7 @@ jobs:
     name: Build macOS (${{ needs.prepare.outputs.mac_arches }})
     needs: [prepare]
     if: needs.prepare.outputs.has_mac == 'true'
-    runs-on: macos-latest
+    runs-on: macos-26-intel
     timeout-minutes: 75
     steps:
       - name: Checkout
@@ -468,8 +468,6 @@ jobs:
       always() &&
       needs.prepare.result == 'success' &&
       needs.prepare.outputs.should_publish == 'true' &&
-      (needs.build_mac.result == 'success' || needs.build_mac.result == 'skipped') &&
-      (needs.build_win.result == 'success' || needs.build_win.result == 'skipped') &&
       (needs.build_mac.result == 'success' || needs.build_win.result == 'success')
     runs-on: ubuntu-latest
     permissions:
