@@ -29,6 +29,7 @@ import { DeepSeekAdapterV2Driver } from "./adapter.ts";
 import {
   resolveDeepSeekApiKey,
   resolveDeepSeekBaseUrl,
+  streamDeepSeekChat,
   validateDeepSeekBaseUrl,
 } from "./client.ts";
 import { checkDeepSeekProviderStatus } from "./status.ts";
@@ -140,6 +141,65 @@ describe("DeepSeek settings and client", () => {
       expect(yield* validateDeepSeekBaseUrl("http://localhost:8080")).toBe("http://localhost:8080");
       const exit = yield* Effect.exit(validateDeepSeekBaseUrl("http://remote.example.com/v1"));
       expect(exit._tag).toBe("Failure");
+    }),
+  );
+
+  it.effect("fails when SSE stream closes before [DONE] or finish_reason", () =>
+    Effect.gen(function* () {
+      const httpClient = HttpClient.make((request) =>
+        Effect.succeed(
+          makeSseResponse(request, [
+            'data: {"model":"deepseek-chat","choices":[{"delta":{"content":"partial"}}]}\n\n',
+          ]),
+        ),
+      );
+      const exit = yield* Effect.exit(
+        streamDeepSeekChat({
+          connection: { baseUrl: "https://api.deepseek.com", apiKey: "sk-test" },
+          model: "deepseek-chat",
+          messages: [{ role: "user", content: "hi" }],
+          onDelta: () => Effect.void,
+        }).pipe(Effect.provide(Layer.succeed(HttpClient.HttpClient, httpClient))),
+      );
+      expect(exit._tag).toBe("Failure");
+    }),
+  );
+
+  it.effect("completes immediately on [DONE] even if the response stream stays open", () =>
+    Effect.gen(function* () {
+      const encoder = new TextEncoder();
+      const httpClient = HttpClient.make((request) => {
+        const stream = new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(
+              encoder.encode(
+                'data: {"model":"deepseek-chat","choices":[{"delta":{"content":"ok"},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n',
+              ),
+            );
+            // Intentionally do not close the controller to verify we stop on [DONE].
+          },
+        });
+        return Effect.succeed(
+          HttpClientResponse.fromWeb(
+            request,
+            new Response(stream, {
+              status: 200,
+              headers: { "content-type": "text/event-stream" },
+            }),
+          ),
+        );
+      });
+      const chunks: string[] = [];
+      yield* streamDeepSeekChat({
+        connection: { baseUrl: "https://api.deepseek.com", apiKey: "sk-test" },
+        model: "deepseek-chat",
+        messages: [{ role: "user", content: "hi" }],
+        onDelta: (delta) =>
+          Effect.sync(() => {
+            if (delta.content) chunks.push(delta.content);
+          }),
+      }).pipe(Effect.provide(Layer.succeed(HttpClient.HttpClient, httpClient)));
+      expect(chunks).toEqual(["ok"]);
     }),
   );
 });

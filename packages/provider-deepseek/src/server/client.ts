@@ -375,6 +375,7 @@ export const streamDeepSeekChat = Effect.fn("DeepSeekClient.streamChat")(functio
   const decoder = new TextDecoder();
   let buffer = "";
   let done = false;
+  let sawFinishReason = false;
 
   const processLine = Effect.fnUntraced(function* (rawLine: string) {
     if (done) return;
@@ -399,6 +400,9 @@ export const streamDeepSeekChat = Effect.fn("DeepSeekClient.streamChat")(functio
     const content = delta?.content ?? undefined;
     const reasoningContent = delta?.reasoning_content ?? undefined;
     const finishReason = choice?.finish_reason;
+    if (typeof finishReason === "string" && finishReason.length > 0) {
+      sawFinishReason = true;
+    }
     if (
       content !== undefined ||
       reasoningContent !== undefined ||
@@ -416,15 +420,17 @@ export const streamDeepSeekChat = Effect.fn("DeepSeekClient.streamChat")(functio
     }
   });
 
-  yield* Stream.runForEach(response.stream, (bytes) =>
+  yield* Stream.runForEachWhile(response.stream, (bytes) =>
     Effect.gen(function* () {
-      if (done) return;
+      if (done) return false;
       buffer += decoder.decode(bytes, { stream: true });
       const lines = buffer.split(/\r?\n/);
       buffer = lines.pop() ?? "";
       for (const line of lines) {
         yield* processLine(line);
+        if (done) return false;
       }
+      return !done;
     }),
   ).pipe(
     Effect.mapError(
@@ -441,5 +447,11 @@ export const streamDeepSeekChat = Effect.fn("DeepSeekClient.streamChat")(functio
     for (const line of trailing.split(/\r?\n/)) {
       yield* processLine(line);
     }
+  }
+
+  if (!done && !sawFinishReason) {
+    return yield* new DeepSeekApiError({
+      detail: "DeepSeek stream closed before completion.",
+    });
   }
 });
