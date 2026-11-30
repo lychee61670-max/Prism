@@ -1,4 +1,9 @@
-import { type ChatAttachment, type EnvironmentId, type ModelSelection } from "@t3tools/contracts";
+import {
+  type ChatAttachment,
+  type EnvironmentId,
+  type ModelSelection,
+  type ThreadId,
+} from "@t3tools/contracts";
 import {
   parseScopedProjectKey,
   scopeProjectRef,
@@ -108,12 +113,16 @@ function TaskSplitSectionObserver({
   environmentId,
   sectionId,
   threadId,
-  onProgress,
+  onProgressSync,
 }: {
   readonly environmentId: EnvironmentId | null;
   readonly sectionId: string;
   readonly threadId: ThreadId;
-  readonly onProgress: (sectionId: string, status: TaskSplitSectionStatus, output: string) => void;
+  readonly onProgressSync: (input: {
+    readonly sectionId: string;
+    readonly status: TaskSplitSectionStatus;
+    readonly outputText: string;
+  }) => void;
 }) {
   const threadState = useEnvironmentThread(environmentId, threadId);
   const projection = Option.getOrUndefined(threadState.data);
@@ -121,8 +130,12 @@ function TaskSplitSectionObserver({
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keeps running section outputs synced into the merged answer while Step 2 cards are unmounted
   useEffect(() => {
-    onProgress(sectionId, progress.status, progress.outputText);
-  }, [onProgress, progress.outputText, progress.status, sectionId]);
+    onProgressSync({
+      sectionId,
+      status: progress.status,
+      outputText: progress.outputText,
+    });
+  }, [onProgressSync, progress.outputText, progress.status, sectionId]);
 
   return null;
 }
@@ -860,13 +873,7 @@ export function TaskSplitPage() {
   };
 
   const activeStep: TaskSplitStep =
-    step === "result" && completedCount === 0
-      ? sections.length > 0
-        ? "sections"
-        : "input"
-      : step === "sections" && sections.length === 0
-        ? "input"
-        : step;
+    step === "result" && completedCount === 0 ? (sections.length > 0 ? "sections" : "input") : step;
 
   const projectSelectValue = selectedProject
     ? `${selectedProject.environmentId}:${selectedProject.id}`
@@ -886,7 +893,7 @@ export function TaskSplitPage() {
                 environmentId={activeEnvironmentId}
                 sectionId={section.id}
                 threadId={section.threadId}
-                onProgress={handleSectionProgress}
+                onProgressSync={handleSectionProgressSync}
               />
             ) : null,
           )
@@ -979,10 +986,9 @@ export function TaskSplitPage() {
               </button>
               <button
                 type="button"
-                disabled={sections.length === 0}
                 onClick={() => setStep("sections")}
                 className={cn(
-                  "rounded-full px-3.5 py-1 text-xs font-medium transition-colors disabled:opacity-40",
+                  "rounded-full px-3.5 py-1 text-xs font-medium transition-colors",
                   activeStep === "sections"
                     ? "bg-primary text-primary-foreground"
                     : "text-muted-foreground hover:text-foreground",
@@ -1162,7 +1168,6 @@ export function TaskSplitPage() {
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="min-w-48 flex-1">
                     <Input
-                      size="sm"
                       value={assignmentTitle}
                       onChange={(event) => setAssignmentTitle(event.target.value)}
                       placeholder={gt("Sections")}

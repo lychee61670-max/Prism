@@ -161,32 +161,26 @@ export function TaskSplitSectionCard({
 
   return (
     <article
-      className="flex flex-col gap-2.5 rounded-xl border border-border/70 bg-card/45 px-4 py-3 transition-colors"
+      className="flex flex-col gap-3.5 rounded-xl border border-border/70 bg-card/45 px-5 py-4 transition-colors"
       data-testid={`task-split-section-${index}`}
     >
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex items-center gap-3">
         <span className="w-5 shrink-0 font-mono text-xs text-muted-foreground tabular-nums">
           {index + 1}.
         </span>
 
-        <div className="min-w-44 flex-1">
+        <div className="min-w-0 flex-1">
           <Input
-            size="sm"
             value={section.title}
             onChange={(event) => onUpdateTitle(section.id, event.target.value)}
             aria-label={gt("Section title")}
             placeholder={gt("Section title")}
           />
         </div>
+      </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
-          {effectiveStatus !== "idle" ? (
-            <Badge variant={statusBadgeVariant(effectiveStatus)} size="sm">
-              {isRunning ? <Spinner className="size-3" /> : null}
-              {statusLabel(effectiveStatus, gt)}
-            </Badge>
-          ) : null}
-
+      <div className="flex flex-wrap items-center justify-between gap-2 pl-8">
+        <div className="flex flex-wrap items-center gap-2">
           {activeSelection ? (
             <ProviderModelPicker
               environmentId={environmentId}
@@ -210,9 +204,18 @@ export function TaskSplitSectionCard({
             />
           ) : null}
 
+          {effectiveStatus !== "idle" ? (
+            <Badge variant={statusBadgeVariant(effectiveStatus)} size="sm">
+              {isRunning ? <Spinner className="size-3" /> : null}
+              {statusLabel(effectiveStatus, gt)}
+            </Badge>
+          ) : null}
+        </div>
+
+        <div className="flex items-center gap-1.5">
           <Button
             variant="outline"
-            size="xs"
+            size="sm"
             disabled={disabled || isRunning || !activeSelection}
             onClick={() => onRunSection(section.id)}
           >
@@ -234,7 +237,7 @@ export function TaskSplitSectionCard({
               render={
                 <Button
                   variant="ghost-muted"
-                  size="icon-xs"
+                  size="icon-sm"
                   disabled={disabled || isRunning}
                   aria-label={gt("More")}
                 />
