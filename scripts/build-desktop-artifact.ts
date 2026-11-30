@@ -2823,7 +2823,7 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
     afterPack: (yield* Path.Path).join(yield* RepoRoot, "scripts/prepare-server-compile-cache.cjs"),
     appId: DESKTOP_APP_ID,
     productName: resolveDesktopProductName(version),
-    artifactName: "T3-Code-${version}-${arch}.${ext}",
+    artifactName: "Prism-${version}-${arch}.${ext}",
     electronLanguages: [...DESKTOP_ELECTRON_LANGUAGES],
     files: [
       ...DESKTOP_FILE_EXCLUSIONS,
@@ -2974,7 +2974,7 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
     if (buildConfig.publish) {
       buildConfig.appImage = {
         artifactName:
-          updateChannel === "nightly" ? "T3-Code-Nightly-${arch}.${ext}" : "T3-Code-${arch}.${ext}",
+          updateChannel === "nightly" ? "Prism-Nightly-${arch}.${ext}" : "Prism-${arch}.${ext}",
       };
     }
     buildConfig.deb = {
@@ -3968,7 +3968,7 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
     description:
       "Prism by Hylexfonder is an open-source, beginner-friendly desktop app for AI assistants. Work with your existing AI subscriptions, review changes with clear guidance, and build projects even without programming experience.",
     license: "MIT",
-    homepage: "https://t3.codes",
+    homepage: "https://github.com/lychee61670-max/Prism",
     author: "Hylexfonder",
     main: "apps/desktop/dist-electron/boot.cjs",
     build: yield* createBuildConfig(
