@@ -1160,7 +1160,6 @@ function acpMcpContext(
                   : []),
               ],
             },
-            ...userStdioServers,
             ...userHttpServers,
           ]
         : [],
