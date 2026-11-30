@@ -3317,7 +3317,7 @@ it.effect("publishes edits made before the restored settings watch is registered
 
 const decodeMcpTestServerSettings = Schema.decodeUnknownSync(ServerSettings);
 
-it("redacts sensitive MCP server env and header values while keeping ordinary values plain", () => {
+it("redacts all non-empty MCP server env and header values for clients", () => {
   const settings = decodeMcpTestServerSettings({
     mcpServers: {
       filesystem: {
@@ -3325,7 +3325,12 @@ it("redacts sensitive MCP server env and header values while keeping ordinary va
         enabled: true,
         command: "npx",
         args: ["-y", "@modelcontextprotocol/server-filesystem"],
-        env: { API_KEY: "super-secret-env", LOG_LEVEL: "info", EMPTY_TOKEN: "" },
+        env: {
+          API_KEY: "super-secret-env",
+          DATABASE_URL: "postgres://user:pass@localhost/db",
+          LOG_LEVEL: "info",
+          EMPTY_TOKEN: "",
+        },
       },
       remote: {
         transport: "http",
@@ -3333,7 +3338,7 @@ it("redacts sensitive MCP server env and header values while keeping ordinary va
         url: "https://mcp.example.com/mcp",
         headers: {
           Authorization: "Bearer super-secret-token",
-          Accept: "application/json",
+          "X-Endpoint": "https://example.com/mcp",
         },
       },
     },
@@ -3346,12 +3351,20 @@ it("redacts sensitive MCP server env and header values while keeping ordinary va
     enabled: true,
     command: "npx",
     args: ["-y", "@modelcontextprotocol/server-filesystem"],
-    env: { API_KEY: SECRET_REDACTED, LOG_LEVEL: "info", EMPTY_TOKEN: "" },
+    env: {
+      API_KEY: SECRET_REDACTED,
+      DATABASE_URL: SECRET_REDACTED,
+      LOG_LEVEL: SECRET_REDACTED,
+      EMPTY_TOKEN: "",
+    },
   });
   assert.deepEqual(redacted.mcpServers.remote, {
     transport: "http",
     enabled: true,
     url: "https://mcp.example.com/mcp",
-    headers: { Authorization: SECRET_REDACTED, Accept: "application/json" },
+    headers: {
+      Authorization: SECRET_REDACTED,
+      "X-Endpoint": SECRET_REDACTED,
+    },
   });
 });
