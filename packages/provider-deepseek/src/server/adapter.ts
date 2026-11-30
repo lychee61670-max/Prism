@@ -398,7 +398,7 @@ const makeDeepSeekAdapterV2 = Effect.fn("DeepSeekAdapterV2.create")(function* (
         providerSessionId: ensureInput.providerSessionId ?? openInput.providerSessionId,
         appThreadId: ensureInput.threadId,
         ownerNodeId: null,
-        nativeThreadRef: null,
+        nativeThreadRef: providerRef(syntheticThreadId),
         nativeConversationHeadRef: null,
         status: "idle",
         firstRunOrdinal: null,
@@ -424,20 +424,21 @@ const makeDeepSeekAdapterV2 = Effect.fn("DeepSeekAdapterV2.create")(function* (
 
     const resumeThread: ProviderAdapter.ProviderAdapterV2SessionRuntime["resumeThread"] = (
       resumeInput,
-    ) =>
-      Effect.sync(() => {
-        const existing = threads.get(resumeInput.providerThread.id);
-        if (existing) {
-          return existing.providerThread;
-        }
-        const state: DeepSeekThreadState = {
-          providerThread: resumeInput.providerThread,
-          history: [],
-          activeTurn: null,
-        };
-        threads.set(resumeInput.providerThread.id, state);
-        return state.providerThread;
-      });
+    ) => {
+      const existing = threads.get(resumeInput.providerThread.id);
+      if (existing) {
+        return Effect.succeed(existing.providerThread);
+      }
+      return Effect.fail(
+        new ProviderAdapter.ProviderAdapterResumeThreadError({
+          driver: DEEPSEEK_PROVIDER,
+          providerSessionId: openInput.providerSessionId,
+          providerThreadId: resumeInput.providerThread.id,
+          cause:
+            "DeepSeek in-memory conversation state is no longer active; recover history in a fresh thread.",
+        }),
+      );
+    };
 
     const injectHistory: NonNullable<
       ProviderAdapter.ProviderAdapterV2SessionRuntime["injectHistory"]

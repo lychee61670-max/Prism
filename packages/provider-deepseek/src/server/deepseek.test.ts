@@ -4,6 +4,7 @@ import {
   ProjectId,
   ProviderInstanceId,
   ProviderSessionId,
+  ProviderThreadId,
   RunAttemptId,
   RunId,
   secretSettingsFields,
@@ -159,7 +160,7 @@ describe("DeepSeek settings and client", () => {
           model: "deepseek-chat",
           messages: [{ role: "user", content: "hi" }],
           onDelta: () => Effect.void,
-        }).pipe(Effect.provide(Layer.succeed(HttpClient.HttpClient, httpClient))),
+        }).pipe(Effect.provideService(HttpClient.HttpClient, httpClient)),
       );
       expect(exit._tag).toBe("Failure");
     }),
@@ -198,7 +199,7 @@ describe("DeepSeek settings and client", () => {
           Effect.sync(() => {
             if (delta.content) chunks.push(delta.content);
           }),
-      }).pipe(Effect.provide(Layer.succeed(HttpClient.HttpClient, httpClient)));
+      }).pipe(Effect.provideService(HttpClient.HttpClient, httpClient));
       expect(chunks).toEqual(["ok"]);
     }),
   );
@@ -376,6 +377,20 @@ describe("DeepSeekAdapterV2Driver", () => {
           cwd: "/tmp",
         },
       });
+      expect(providerThread.nativeThreadRef).not.toBeNull();
+      expect((yield* session.resumeThread({ providerThread, threadId: appThread.id })).id).toBe(
+        providerThread.id,
+      );
+      const staleResume = yield* Effect.exit(
+        session.resumeThread({
+          providerThread: {
+            ...providerThread,
+            id: ProviderThreadId.make("deepseek-stale-thread"),
+          },
+          threadId: appThread.id,
+        }),
+      );
+      expect(staleResume._tag).toBe("Failure");
 
       yield* session.injectHistory!({
         providerThread,
