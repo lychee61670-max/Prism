@@ -161,7 +161,7 @@ function putFileBytes(
 ): Promise<void> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
-    xhr.open("PUT", url, true);
+    xhr.open("POST", url, true);
     xhr.setRequestHeader("Content-Type", mimeType || "application/octet-stream");
     const onAbort = () => {
       xhr.abort();

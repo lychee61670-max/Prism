@@ -92,6 +92,15 @@ describe("taskSplit.logic", () => {
     expect(parsed.sections[1]?.recommendedRole).toBe("coding");
   });
 
+  it("parses an unfenced top-level JSON array without falling back", () => {
+    const raw = `Here are the sections:\n[{"title": "Part A", "prompt": "Solve part A", "recommendedRole": "reasoning"}, {"title": "Part B", "prompt": "Implement part B in Python", "recommendedRole": "coding"}]`;
+    const parsed = parseSplitResponse(raw, "fallback text");
+    expect(parsed.usedFallback).toBe(false);
+    expect(parsed.sections).toHaveLength(2);
+    expect(parsed.sections[0]?.title).toBe("Part A");
+    expect(parsed.sections[1]?.recommendedRole).toBe("coding");
+  });
+
   it("falls back to heading extraction for Chinese and numbered assignment prompts", () => {
     const assignment = [
       "一、文献综述与背景分析",

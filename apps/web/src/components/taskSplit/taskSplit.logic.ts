@@ -389,11 +389,23 @@ export function parseSplitResponse(
     if (extracted) return extracted;
   }
 
-  // 2. Try raw JSON object/array slice.
+  // 2. Try raw JSON array or object slice (checking whichever outermost delimiter comes first).
+  const firstBracket = trimmed.indexOf("[");
+  const lastBracket = trimmed.lastIndexOf("]");
   const firstBrace = trimmed.indexOf("{");
   const lastBrace = trimmed.lastIndexOf("}");
-  if (firstBrace !== -1 && lastBrace > firstBrace) {
-    const parsed = tryParseJsonCandidate(trimmed.slice(firstBrace, lastBrace + 1));
+  const candidates: string[] = [];
+  const hasValidBracket = firstBracket !== -1 && lastBracket > firstBracket;
+  const hasValidBrace = firstBrace !== -1 && lastBrace > firstBrace;
+  if (hasValidBracket && (!hasValidBrace || firstBracket < firstBrace)) {
+    candidates.push(trimmed.slice(firstBracket, lastBracket + 1));
+    if (hasValidBrace) candidates.push(trimmed.slice(firstBrace, lastBrace + 1));
+  } else {
+    if (hasValidBrace) candidates.push(trimmed.slice(firstBrace, lastBrace + 1));
+    if (hasValidBracket) candidates.push(trimmed.slice(firstBracket, lastBracket + 1));
+  }
+  for (const candidate of candidates) {
+    const parsed = tryParseJsonCandidate(candidate);
     const extracted = extractSectionsFromParsedJson(parsed);
     if (extracted) return extracted;
   }
