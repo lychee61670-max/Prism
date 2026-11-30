@@ -13,8 +13,10 @@ import {
 } from "./taskSplit.logic";
 
 export type TaskSplitMergeMode = "structured" | "ai";
+export type TaskSplitStep = "input" | "sections" | "result";
 
 interface TaskSplitStoreState {
+  readonly step: TaskSplitStep;
   readonly assignmentTitle: string;
   readonly assignmentText: string;
   readonly attachments: ReadonlyArray<TaskSplitAttachmentItem>;
@@ -29,6 +31,7 @@ interface TaskSplitStoreState {
   readonly cachedAiMergedAnswer: string;
   readonly mergeStale: boolean;
 
+  readonly setStep: (step: TaskSplitStep) => void;
   readonly setAssignmentTitle: (title: string) => void;
   readonly setAssignmentText: (text: string) => void;
   readonly addAttachments: (items: ReadonlyArray<TaskSplitAttachmentItem>) => void;
@@ -73,6 +76,7 @@ interface TaskSplitStoreState {
 }
 
 const INITIAL_DATA = {
+  step: "input" as TaskSplitStep,
   assignmentTitle: "",
   assignmentText: "",
   attachments: [] as ReadonlyArray<TaskSplitAttachmentItem>,
@@ -92,6 +96,7 @@ export const useTaskSplitStore = create<TaskSplitStoreState>()(
   persist(
     (set) => ({
       ...INITIAL_DATA,
+      setStep: (step) => set({ step }),
       setAssignmentTitle: (assignmentTitle) => set({ assignmentTitle }),
       setAssignmentText: (assignmentText) => set({ assignmentText }),
       addAttachments: (items) =>
@@ -118,6 +123,7 @@ export const useTaskSplitStore = create<TaskSplitStoreState>()(
               ? state.assignmentTitle
               : (assignmentTitle ?? ""),
           splitThreadId: null,
+          step: "sections",
           splitUsedFallback: usedFallback,
           mergeThreadId: null,
           cachedAiMergedAnswer: "",

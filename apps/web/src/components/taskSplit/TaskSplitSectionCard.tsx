@@ -15,6 +15,8 @@ import {
   ChevronRightIcon,
   CombineIcon,
   ExternalLinkIcon,
+  MoreHorizontalIcon,
+  PencilIcon,
   PlayIcon,
   RotateCcwIcon,
   Trash2Icon,
@@ -30,29 +32,14 @@ import type { ModelEsque } from "../chat/providerIconUtils";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
+import { Menu, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } from "../ui/menu";
 import { Spinner } from "../ui/spinner";
 import { Textarea } from "../ui/textarea";
 import {
   extractThreadProgress,
-  type TaskSplitRole,
   type TaskSplitSection,
   type TaskSplitSectionStatus,
 } from "./taskSplit.logic";
-
-function roleLabel(role: TaskSplitRole, gt: ReturnType<typeof useGT>): string {
-  switch (role) {
-    case "coding":
-      return gt("Coding", { $context: "homework section category" });
-    case "reasoning":
-      return gt("Reasoning & Math", { $context: "homework section category" });
-    case "writing":
-      return gt("Writing", { $context: "homework section category" });
-    case "research":
-      return gt("Research", { $context: "homework section category" });
-    default:
-      return gt("General", { $context: "homework section category" });
-  }
-}
 
 function statusBadgeVariant(
   status: TaskSplitSectionStatus,
@@ -128,8 +115,8 @@ export function TaskSplitSectionCard({
 }: TaskSplitSectionCardProps) {
   const gt = useGT();
   const navigate = useNavigate();
-  const [promptExpanded, setPromptExpanded] = useState(section.threadId === null);
-  const [outputExpanded, setOutputExpanded] = useState(true);
+  const [promptExpanded, setPromptExpanded] = useState(false);
+  const [outputExpanded, setOutputExpanded] = useState(false);
 
   const threadState = useEnvironmentThread(environmentId, section.threadId);
   const projection = Option.getOrUndefined(threadState.data);
@@ -174,14 +161,15 @@ export function TaskSplitSectionCard({
 
   return (
     <article
-      className="flex flex-col gap-3 rounded-xl border border-border/70 bg-card/50 p-4 transition-colors"
+      className="flex flex-col gap-2.5 rounded-xl border border-border/70 bg-card/45 px-4 py-3 transition-colors"
       data-testid={`task-split-section-${index}`}
     >
       <div className="flex flex-wrap items-center gap-2">
-        <Badge variant="outline" size="sm">
-          {index + 1}
-        </Badge>
-        <div className="min-w-48 flex-1">
+        <span className="w-5 shrink-0 font-mono text-xs text-muted-foreground tabular-nums">
+          {index + 1}.
+        </span>
+
+        <div className="min-w-44 flex-1">
           <Input
             size="sm"
             value={section.title}
@@ -190,17 +178,15 @@ export function TaskSplitSectionCard({
             placeholder={gt("Section title")}
           />
         </div>
-        <Badge variant="secondary" size="sm">
-          {roleLabel(section.recommendedRole, gt)}
-        </Badge>
-        <Badge variant={statusBadgeVariant(effectiveStatus)} size="sm">
-          {isRunning ? <Spinner className="size-3" /> : null}
-          {statusLabel(effectiveStatus, gt)}
-        </Badge>
-      </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {effectiveStatus !== "idle" ? (
+            <Badge variant={statusBadgeVariant(effectiveStatus)} size="sm">
+              {isRunning ? <Spinner className="size-3" /> : null}
+              {statusLabel(effectiveStatus, gt)}
+            </Badge>
+          ) : null}
+
           {activeSelection ? (
             <ProviderModelPicker
               environmentId={environmentId}
@@ -223,28 +209,7 @@ export function TaskSplitSectionCard({
               }
             />
           ) : null}
-          {isSuggestedActive ? (
-            <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-              <CheckCircle2Icon className="size-3" />
-              <T>Suggested default</T>
-            </span>
-          ) : section.suggestedSelection ? (
-            <Button
-              variant="ghost-muted"
-              size="xs"
-              disabled={disabled || isRunning}
-              onClick={() => {
-                if (section.suggestedSelection) {
-                  onUpdateModel(section.id, section.suggestedSelection);
-                }
-              }}
-            >
-              <T>Use suggested</T>
-            </Button>
-          ) : null}
-        </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
           <Button
             variant="outline"
             size="xs"
@@ -263,55 +228,65 @@ export function TaskSplitSectionCard({
               </>
             )}
           </Button>
-          {section.threadId && environmentId ? (
-            <Button
-              variant="ghost-muted"
-              size="xs"
-              onClick={() => {
-                if (section.threadId) handleOpenThread(section.threadId);
-              }}
+
+          <Menu>
+            <MenuTrigger
+              render={
+                <Button
+                  variant="ghost-muted"
+                  size="icon-xs"
+                  disabled={disabled || isRunning}
+                  aria-label={gt("More")}
+                />
+              }
             >
-              <ExternalLinkIcon />
-              <T>Open thread</T>
-            </Button>
-          ) : null}
-          {index < totalSections - 1 ? (
-            <Button
-              variant="ghost-muted"
-              size="xs"
-              disabled={disabled || isRunning}
-              onClick={() => onMergeWithNext(index)}
-            >
-              <CombineIcon />
-              <T>Merge below</T>
-            </Button>
-          ) : null}
-          <Button
-            variant="ghost-destructive"
-            size="icon-xs"
-            disabled={disabled || isRunning}
-            aria-label={gt("Delete section")}
-            onClick={() => onDelete(section.id)}
-          >
-            <Trash2Icon />
-          </Button>
+              <MoreHorizontalIcon />
+            </MenuTrigger>
+            <MenuPopup align="end">
+              <MenuItem onClick={() => setPromptExpanded((open) => !open)}>
+                <PencilIcon />
+                {promptExpanded ? <T>Hide instructions</T> : <T>Edit instructions</T>}
+              </MenuItem>
+              {section.suggestedSelection && !isSuggestedActive ? (
+                <MenuItem
+                  onClick={() => {
+                    if (section.suggestedSelection) {
+                      onUpdateModel(section.id, section.suggestedSelection);
+                    }
+                  }}
+                >
+                  <CheckCircle2Icon />
+                  <T>Use suggested</T>
+                </MenuItem>
+              ) : null}
+              {section.threadId && environmentId ? (
+                <MenuItem
+                  onClick={() => {
+                    if (section.threadId) handleOpenThread(section.threadId);
+                  }}
+                >
+                  <ExternalLinkIcon />
+                  <T>Open thread</T>
+                </MenuItem>
+              ) : null}
+              {index < totalSections - 1 ? (
+                <MenuItem onClick={() => onMergeWithNext(index)}>
+                  <CombineIcon />
+                  <T>Merge below</T>
+                </MenuItem>
+              ) : null}
+              <MenuSeparator />
+              <MenuItem variant="destructive" onClick={() => onDelete(section.id)}>
+                <Trash2Icon />
+                <T>Delete section</T>
+              </MenuItem>
+            </MenuPopup>
+          </Menu>
         </div>
       </div>
 
-      <div className="flex flex-col gap-1.5">
-        <button
-          type="button"
-          className="inline-flex w-fit items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground"
-          onClick={() => setPromptExpanded((open) => !open)}
-        >
-          {promptExpanded ? (
-            <ChevronDownIcon className="size-3.5" />
-          ) : (
-            <ChevronRightIcon className="size-3.5" />
-          )}
-          <T>Section instructions</T>
-        </button>
-        {promptExpanded ? (
+      {promptExpanded ? (
+        <div className="pl-7">
           <Textarea
             size="sm"
             rows={3}
@@ -319,22 +294,20 @@ export function TaskSplitSectionCard({
             onChange={(event) => onUpdatePrompt(section.id, event.target.value)}
             placeholder={gt("Describe what this section should solve or write...")}
           />
-        ) : section.description ? (
-          <p className="line-clamp-2 text-xs text-muted-foreground">{section.description}</p>
-        ) : null}
-      </div>
+        </div>
+      ) : null}
 
       {liveProgress.errorMessage ? (
-        <div className="rounded-lg border border-destructive/30 bg-destructive/8 px-3 py-2 text-xs text-destructive-foreground">
+        <div className="ml-7 rounded-lg border border-destructive/30 bg-destructive/8 px-3 py-2 text-xs text-destructive-foreground">
           {liveProgress.errorMessage}
         </div>
       ) : null}
 
       {effectiveOutput.length > 0 ? (
-        <div className="flex flex-col gap-2 border-t border-border/50 pt-3">
+        <div className="ml-7 flex flex-col gap-1.5 border-t border-border/40 pt-2">
           <button
             type="button"
-            className="inline-flex w-fit items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground"
+            className="inline-flex w-fit items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
             onClick={() => setOutputExpanded((open) => !open)}
           >
             {outputExpanded ? (
@@ -345,7 +318,7 @@ export function TaskSplitSectionCard({
             <T>Section result</T>
           </button>
           {outputExpanded ? (
-            <div className="max-h-72 overflow-y-auto rounded-lg border border-border/50 bg-background/70 px-3.5 py-2.5 text-sm">
+            <div className="max-h-64 overflow-y-auto rounded-lg border border-border/50 bg-background/70 px-3.5 py-2.5 text-sm">
               <ChatMarkdown
                 text={effectiveOutput}
                 cwd={workspaceCwd}
