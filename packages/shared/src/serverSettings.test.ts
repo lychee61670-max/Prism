@@ -1094,4 +1094,34 @@ describe("resolveSpeechPostProcessingModelSelection", () => {
         .speechPostProcessingModelSelection,
     ).toBeNull();
   });
+
+  it("merges and removes mcpServers entries per key", () => {
+    const first = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
+      mcpServers: {
+        filesystem: {
+          transport: "stdio",
+          enabled: true,
+          command: "npx",
+          args: ["-y", "@modelcontextprotocol/server-filesystem"],
+          env: { NODE_ENV: "production" },
+        },
+      },
+    });
+    const second = applyServerSettingsPatch(first, {
+      mcpServers: {
+        docs: {
+          transport: "http",
+          enabled: false,
+          url: "https://docs.example.com/mcp",
+          headers: {},
+        },
+      },
+    });
+    expect(Object.keys(second.mcpServers)).toEqual(["filesystem", "docs"]);
+
+    const removed = applyServerSettingsPatch(second, {
+      mcpServers: { filesystem: null },
+    });
+    expect(Object.keys(removed.mcpServers)).toEqual(["docs"]);
+  });
 });

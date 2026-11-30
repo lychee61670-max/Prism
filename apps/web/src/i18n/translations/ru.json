@@ -9079,6 +9079,74 @@
   "876cc1fabaff7283": "Prism перезапустится и снова запустит сервер на этом компьютере.",
   "5741e027bc5d5e4c": "Перезапустить и выключить",
   "e09686bd65886c10": "Перезапустить и включить",
+  "3e3cc25bcb9f4317": "Enter a server name.",
+  "a9d1ec4359d034ba": "Server names cannot contain periods.",
+  "393fba3ae38f5382": "That name is reserved by Prism.",
+  "b5d3f47594714429": "An MCP server with this name already exists.",
+  "a2439667e0a15e78": "Enter a command to run.",
+  "9649fae1139b36bc": "Use KEY=VALUE format, one variable per line.",
+  "c5acd6d8d1d884ae": "Re-enter redacted values when renaming a server.",
+  "49373fc911ba4dcd": "Enter an HTTP or HTTPS URL.",
+  "af079df3afce0c48": "Enter a valid http:// or https:// URL.",
+  "fb76c3fdd3aef71f": "Use Header-Name: value format, one header per line.",
+  "4c8673b974aff74c": "Add MCP server",
+  "efb3ddc140d05770": "filesystem",
+  "139adadd145991cd": "API_KEY=your-token",
+  "263faef467d7861f": "Authorization: Bearer your-token",
+  "4bffb2a23d713e26": [
+    "Enabled MCP servers are passed to new agent sessions on ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    "."
+  ],
+  "e4c938ffecbcc0f9": "Transport",
+  "c6759076342f86ab": "Command (stdio)",
+  "784e10b1a4d748b9": "HTTP",
+  "5772a96c29d1b1e0": "Arguments",
+  "dd482e161b4271a9": "One argument per line.",
+  "9cdd790f59a62a8e": "Environment variables",
+  "2004e72b36700499": "Optional KEY=VALUE pairs, one per line.",
+  "dc634d8a4725cea7": "URL",
+  "6447d18e36447191": "Headers",
+  "43414f7e7e3a43a2": "Optional Header-Name: value pairs, one per line.",
+  "27b44316eab62b46": "Add server",
+  "afcb5ac7c7a0054d": "No MCP servers configured.",
+  "18b8d74712251b09": "Add a stdio command or HTTP MCP server to expose its tools to Codex and Antigravity sessions.",
+  "ebffe4dabf52835f": "Включить {name}",
+  "e7be812c63baaaa3": "Use Prism in another app",
+  "762d2bedd4f63fcd": "Connect external MCP clients such as Claude Desktop or Cursor to this environment.",
+  "41d2a410452a6f63": [
+    "Update Prism on ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " to manage its MCP servers."
+  ],
+  "48058edfb2259f0f": "Connect an environment to manage its MCP servers.",
+  "88466f5a03be2419": "Настройка для всего окружения. Выберите окружение, чтобы изменить её.",
+  "111a44209dc6e701": "Удалить",
+  "8833365669a331c8": "Remove MCP server?",
+  "db357540562801db": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " will no longer be attached to new agent sessions on",
+    " ",
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    },
+    "."
+  ],
+  "a4fe3e5881e3a751": "Connect app",
   "b8c82ba62b34f0e4": "Микрофоны, предпочтительные первыми",
   "9fe08946d6dbd618": "Сохранённый микрофон",
   "8101bb8e3c7427bf": "Переместить {name} вверх",
@@ -9245,7 +9313,6 @@
   "e749b8ba2ff18f8f": "Добавить {name} в проект",
   "6d08f0285e2bbf34": "Добавить папку",
   "b7820a37d8ff1918": "Репозитории внутри этой папки становятся частью проекта, как только появляются в ней. Добавьте папку, чтобы подключить репозиторий из другого места.",
-  "111a44209dc6e701": "Удалить",
   "daafb41c2b3c066f": "В файле рабочей области",
   "2c5c798252f91fdc": "Добавить",
   "7e4d1ce9725c2327": "Отслеживайте репозиторий или папку в любом месте на машине этого проекта.",
@@ -10026,7 +10093,6 @@
     ", чтобы управлять его провайдерами секретов."
   ],
   "13d4f258e93f1dc1": "Подключите окружение, чтобы управлять провайдерами секретов, из которых читают его переменные провайдеров.",
-  "88466f5a03be2419": "Настройка для всего окружения. Выберите окружение, чтобы изменить её.",
   "a3538ba5ca802bd7": [
     "Удалить ",
     {
@@ -11251,7 +11317,6 @@
   "85eb2d15da7d016f": "Добавьте API модели, чтобы писать заголовки тредов, сообщения коммитов и другие короткие тексты без запуска агента для программирования.",
   "1d32dad13ca765db": "Выкл. · ",
   "1ece6e9c15a13601": "Другие действия для {name}",
-  "ebffe4dabf52835f": "Включить {name}",
   "b663e2e129c61493": "Добавить генератор текста",
   "149ffa363168a419": "Пишет заголовки тредов, сообщения коммитов и другие короткие тексты без запуска агента для программирования. Ваш API-ключ хранится в этом окружении.",
   "1e0a645ef3661af3": "Сервис",
@@ -11841,6 +11906,7 @@
   "afda415d2d75a5d3": "Чат",
   "4beeab8d1814b251": "Диффы и пул-реквесты",
   "3b958faa12d54484": "Сочетания клавиш",
+  "36a410dfbf4dda56": "MCP",
   "2ab325baee3ec9a3": "Запланированные задачи",
   "0a59e086514a62a9": "Контроль версий и issue",
   "1de0df2b8a4fb96e": "Общий доступ",
@@ -12041,6 +12107,11 @@
   "cbf49f84e7f456e5": "Балансировка нагрузки",
   "6f1a769805a28197": "автоматически компьютер окружение ресурсы cpu память мощность предпочтение вес общие проекты",
   "563b1163723f019b": "Общий доступ к пул-реквестам",
+  "724baefb1716842b": "MCP servers",
+  "d2c774ca00bdf48f": "model context protocol tools stdio http server",
+  "0b86606c0eb49d72": "new model context protocol stdio http command url",
+  "2676f039bd183446": "Prism MCP server",
+  "7affa122383d2133": "use in another app claude desktop cursor chatgpt endpoint",
   "40c9f6f66a0139ff": "Провайдеры секретов",
   "fd4ec272764a2405": "1password хранилище учётные данные api-ключ",
   "ff679e74f97044e6": "Добавить провайдер секретов",

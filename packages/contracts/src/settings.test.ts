@@ -17,6 +17,7 @@ import {
   idleCompactionPatch,
   PROJECT_SCOPED_SERVER_SETTING_KEYS,
   requiredScopesForProjectMutation,
+  requiredScopesForServerSettingsPatch,
   resolveIdleCompaction,
   resolveProjectProviderInstanceEnabled,
   resolveProviderInstanceEnabled,
@@ -553,5 +554,57 @@ describe("server model preferences", () => {
     const input = { favorites: [], providerModelPreferences: {} };
     expect(encodeServerSettings(decodeServerSettings(input))).toMatchObject(input);
     expect(decodeServerSettingsPatch(input)).toEqual(input);
+  });
+});
+
+describe("mcpServers settings", () => {
+  it("defaults to empty and decodes stdio and http MCP servers with defaults", () => {
+    expect(decodeServerSettings({}).mcpServers).toEqual({});
+    const decoded = decodeServerSettings({
+      mcpServers: {
+        filesystem: {
+          transport: "stdio",
+          command: "npx",
+          args: ["-y", "@modelcontextprotocol/server-filesystem", "/tmp"],
+        },
+        remote: {
+          transport: "http",
+          enabled: false,
+          url: "https://mcp.example.com/mcp",
+          headers: { Authorization: "Bearer token" },
+        },
+      },
+    });
+    expect(decoded.mcpServers).toEqual({
+      filesystem: {
+        transport: "stdio",
+        enabled: true,
+        command: "npx",
+        args: ["-y", "@modelcontextprotocol/server-filesystem", "/tmp"],
+        env: {},
+      },
+      remote: {
+        transport: "http",
+        enabled: false,
+        url: "https://mcp.example.com/mcp",
+        headers: { Authorization: "Bearer token" },
+      },
+    });
+  });
+
+  it("requires provider management scope for mcpServers patches", () => {
+    expect(
+      requiredScopesForServerSettingsPatch({
+        mcpServers: {
+          filesystem: {
+            transport: "stdio",
+            enabled: true,
+            command: "npx",
+            args: [],
+            env: {},
+          },
+        },
+      }),
+    ).toEqual(["providers:manage"]);
   });
 });
