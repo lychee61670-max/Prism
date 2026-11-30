@@ -104,6 +104,29 @@ import { useTaskSplitStore, type TaskSplitStep } from "./taskSplitStore";
 
 const SCRATCH_PROJECT_VALUE = "__scratch__";
 
+function TaskSplitSectionObserver({
+  environmentId,
+  sectionId,
+  threadId,
+  onProgress,
+}: {
+  readonly environmentId: EnvironmentId | null;
+  readonly sectionId: string;
+  readonly threadId: ThreadId;
+  readonly onProgress: (sectionId: string, status: TaskSplitSectionStatus, output: string) => void;
+}) {
+  const threadState = useEnvironmentThread(environmentId, threadId);
+  const projection = Option.getOrUndefined(threadState.data);
+  const progress = extractThreadProgress(projection);
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keeps running section outputs synced into the merged answer while Step 2 cards are unmounted
+  useEffect(() => {
+    onProgress(sectionId, progress.status, progress.outputText);
+  }, [onProgress, progress.outputText, progress.status, sectionId]);
+
+  return null;
+}
+
 export function TaskSplitPage() {
   const gt = useGT();
   const resolveMessage = useMessages();
@@ -855,6 +878,19 @@ export function TaskSplitPage() {
       role="main"
       className="h-dvh min-h-0 overflow-hidden overscroll-y-none"
     >
+      {activeStep !== "sections"
+        ? sections.map((section) =>
+            section.threadId ? (
+              <TaskSplitSectionObserver
+                key={section.id}
+                environmentId={activeEnvironmentId}
+                sectionId={section.id}
+                threadId={section.threadId}
+                onProgress={handleSectionProgress}
+              />
+            ) : null,
+          )
+        : null}
       <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background">
         <WorkspacePageHeader
           electron={isElectron}
