@@ -26,6 +26,7 @@ export interface McpServerDraftIssues {
 }
 
 const RESERVED_MCP_SERVER_NAMES = new Set(["t3-code", "t3-code-direct"]);
+const REDACTED_SECRET_MARKER = "\u2022\u2022\u2022\u2022\u2022\u2022";
 
 export const EMPTY_MCP_SERVER_DRAFT: McpServerDraft = {
   name: "",
@@ -143,6 +144,8 @@ export function mcpServerFromDraft(
     issues.name = m(msg("An MCP server with this name already exists."));
   }
 
+  const isRenaming = mode.mode === "edit" && name !== mode.originalName;
+
   if (draft.transport === "stdio") {
     const command = draft.command.trim();
     if (command.length === 0) {
@@ -151,6 +154,11 @@ export function mcpServerFromDraft(
     const envResult = parseKeyValueLines(draft.envText, "=");
     if (Result.isFailure(envResult)) {
       issues.envText = m(msg("Use KEY=VALUE format, one variable per line."));
+    } else if (
+      isRenaming &&
+      Object.values(envResult.success).some((value) => value === REDACTED_SECRET_MARKER)
+    ) {
+      issues.envText = m(msg("Re-enter redacted values when renaming a server."));
     }
     if (Object.keys(issues).length > 0 || Result.isFailure(envResult)) {
       return Result.fail(issues);
@@ -186,6 +194,11 @@ export function mcpServerFromDraft(
   const headersResult = parseKeyValueLines(draft.headersText, ":");
   if (Result.isFailure(headersResult)) {
     issues.headersText = m(msg("Use Header-Name: value format, one header per line."));
+  } else if (
+    isRenaming &&
+    Object.values(headersResult.success).some((value) => value === REDACTED_SECRET_MARKER)
+  ) {
+    issues.headersText = m(msg("Re-enter redacted values when renaming a server."));
   }
   if (Object.keys(issues).length > 0 || Result.isFailure(headersResult)) {
     return Result.fail(issues);

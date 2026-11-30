@@ -157,4 +157,50 @@ describe("McpServerDialog.logic", () => {
       config: originalConfig,
     });
   });
+
+  it("blocks renaming when redacted credentials have not been re-entered", () => {
+    const stdioRename = mcpServerFromDraft(
+      {
+        ...EMPTY_MCP_SERVER_DRAFT,
+        name: "renamed",
+        transport: "stdio",
+        command: "npx",
+        envText: "API_KEY=••••••",
+      },
+      new Set(["original"]),
+      { mode: "edit", originalName: "original" },
+      identityMessages,
+    );
+    expect(Result.isFailure(stdioRename)).toBe(true);
+    if (Result.isFailure(stdioRename)) expect(stdioRename.failure.envText).toBeDefined();
+
+    const httpRename = mcpServerFromDraft(
+      {
+        ...EMPTY_MCP_SERVER_DRAFT,
+        name: "renamed",
+        transport: "http",
+        url: "https://mcp.example.com",
+        headersText: "Authorization: ••••••",
+      },
+      new Set(["original"]),
+      { mode: "edit", originalName: "original" },
+      identityMessages,
+    );
+    expect(Result.isFailure(httpRename)).toBe(true);
+    if (Result.isFailure(httpRename)) expect(httpRename.failure.headersText).toBeDefined();
+
+    const sameNameRedacted = mcpServerFromDraft(
+      {
+        ...EMPTY_MCP_SERVER_DRAFT,
+        name: "original",
+        transport: "stdio",
+        command: "npx",
+        envText: "API_KEY=••••••",
+      },
+      new Set(["original"]),
+      { mode: "edit", originalName: "original" },
+      identityMessages,
+    );
+    expect(Result.isSuccess(sameNameRedacted)).toBe(true);
+  });
 });

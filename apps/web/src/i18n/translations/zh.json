@@ -9100,6 +9100,7 @@
   "b5d3f47594714429": "已存在同名的 MCP 服务器。",
   "a2439667e0a15e78": "请输入要运行的命令。",
   "9649fae1139b36bc": "请使用 KEY=VALUE 格式，每行一个变量。",
+  "c5acd6d8d1d884ae": "重命名服务器时请重新输入已隐藏的值。",
   "49373fc911ba4dcd": "请输入 HTTP 或 HTTPS URL。",
   "af079df3afce0c48": "请输入有效的 http:// 或 https:// URL。",
   "fb76c3fdd3aef71f": "请使用 Header-Name: value 格式，每行一个请求头。",

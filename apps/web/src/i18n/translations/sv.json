@@ -9091,6 +9091,7 @@
   "b5d3f47594714429": "An MCP server with this name already exists.",
   "a2439667e0a15e78": "Enter a command to run.",
   "9649fae1139b36bc": "Use KEY=VALUE format, one variable per line.",
+  "c5acd6d8d1d884ae": "Re-enter redacted values when renaming a server.",
   "49373fc911ba4dcd": "Enter an HTTP or HTTPS URL.",
   "af079df3afce0c48": "Enter a valid http:// or https:// URL.",
   "fb76c3fdd3aef71f": "Use Header-Name: value format, one header per line.",
