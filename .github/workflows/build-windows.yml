@@ -334,13 +334,18 @@ jobs:
         run: |
           set -euo pipefail
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-            tag_type="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${RELEASE_TAG}" --jq '.object.type')"
-            tag_sha="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${RELEASE_TAG}" --jq '.object.sha')"
-            if [[ "$tag_type" == "tag" ]]; then
-              tag_sha="$(gh api "repos/${GITHUB_REPOSITORY}/git/tags/${tag_sha}" --jq '.object.sha')"
+            if ref_json="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${RELEASE_TAG}" 2>/dev/null)"; then
+              tag_type="$(jq -r '.object.type' <<< "$ref_json")"
+              tag_sha="$(jq -r '.object.sha' <<< "$ref_json")"
+              if [[ "$tag_type" == "tag" ]]; then
+                tag_sha="$(gh api "repos/${GITHUB_REPOSITORY}/git/tags/${tag_sha}" --jq '.object.sha')"
+              fi
+            else
+              target_commitish="$(gh release view "$RELEASE_TAG" --json targetCommitish --jq '.targetCommitish')"
+              tag_sha="$(gh api "repos/${GITHUB_REPOSITORY}/commits/${target_commitish}" --jq '.sha')"
             fi
             if [[ "$tag_sha" != "$TARGET_SHA" ]]; then
-              echo "::error::Release tag ${RELEASE_TAG} points to ${tag_sha}, which does not match built commit ${TARGET_SHA}."
+              echo "::error::Release ${RELEASE_TAG} targets ${tag_sha}, which does not match built commit ${TARGET_SHA}."
               exit 1
             fi
             gh release upload "$RELEASE_TAG" release-assets/* --clobber
