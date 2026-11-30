@@ -75,6 +75,11 @@ jobs:
             should_publish="${INPUT_PUBLISH:-false}"
           fi
 
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Invalid release version: $version"
+            exit 1
+          fi
+
           case "$arch" in
             x64)
               matrix='[{"arch":"x64","runner":"windows-2025","rust_target":"x86_64-pc-windows-msvc"}]'
@@ -146,7 +151,9 @@ jobs:
 
       - name: Align release package versions
         shell: bash
-        run: node scripts/update-release-package-versions.ts "${{ needs.prepare.outputs.version }}"
+        env:
+          BUILD_VERSION: ${{ needs.prepare.outputs.version }}
+        run: node scripts/update-release-package-versions.ts "$BUILD_VERSION"
 
       - name: Build desktop JS bundle
         shell: bash
@@ -169,11 +176,15 @@ jobs:
       - name: Build resource monitor
         if: steps.resource_monitor_cache.outputs.cache-hit != 'true'
         shell: bash
-        run: cargo build --locked --release --manifest-path native/resource-monitor/Cargo.toml --target "${{ matrix.rust_target }}"
+        env:
+          RUST_TARGET: ${{ matrix.rust_target }}
+        run: cargo build --locked --release --manifest-path native/resource-monitor/Cargo.toml --target "$RUST_TARGET"
 
       - name: Build Windows NSIS installer
         shell: bash
         env:
+          BUILD_VERSION: ${{ needs.prepare.outputs.version }}
+          TARGET_ARCH: ${{ matrix.arch }}
           T3CODE_DESKTOP_REUSE_RESOURCE_MONITOR: "true"
           AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
           AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
@@ -187,8 +198,8 @@ jobs:
           args=(
             --platform win
             --target nsis
-            --arch "${{ matrix.arch }}"
-            --build-version "${{ needs.prepare.outputs.version }}"
+            --arch "$TARGET_ARCH"
+            --build-version "$BUILD_VERSION"
             --skip-build
             --verbose
           )
@@ -203,6 +214,8 @@ jobs:
 
       - name: Prepare release files and checksums
         shell: bash
+        env:
+          TARGET_ARCH: ${{ matrix.arch }}
         run: |
           set -euo pipefail
           mkdir -p release-upload
@@ -211,9 +224,9 @@ jobs:
             cp release/*.exe.blockmap release-upload/
           fi
           if [[ -f release/latest.yml ]]; then
-            cp release/latest.yml "release-upload/latest-win-${{ matrix.arch }}.yml"
+            cp release/latest.yml "release-upload/latest-win-${TARGET_ARCH}.yml"
           fi
-          (cd release-upload && sha256sum *.exe > "SHA256SUMS-win-${{ matrix.arch }}.txt")
+          (cd release-upload && sha256sum *.exe > "SHA256SUMS-win-${TARGET_ARCH}.txt")
           ls -la release-upload
 
       - name: Upload Windows installer artifact
