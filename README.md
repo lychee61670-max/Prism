@@ -27,6 +27,21 @@
 
 ## 快速开始
 
+### 安装 Windows 桌面版
+
+- **直接下载安装包**：前往 [GitHub Releases](https://github.com/lychee61670-max/Prism/releases) 下载 `Prism-<版本>-x64.exe`（常见 Intel / AMD 电脑）或 `Prism-<版本>-arm64.exe`（ARM Windows 电脑），双击即可安装。
+- **通过 GitHub Actions 自动打包**：在仓库的 **Actions → Build Windows Desktop** 中点击 **Run workflow**，选择架构（`x64` / `arm64` / `both`）即可自动构建并下载 `.exe` 安装包；推送 `v*` 标签会自动构建并发布到 GitHub Release。
+- **在 Windows 本地自行打包**（需要 Rust、Python 3 和 Visual Studio C++ Build Tools）：
+
+```powershell
+git clone -c core.longpaths=true https://github.com/lychee61670-max/Prism.git
+cd Prism
+vp i
+vp run dist:desktop:win:x64
+```
+
+打包完成后，安装包会输出到 `release/Prism-<版本>-x64.exe`。
+
 ### 本地开发运行
 
 ```bash
