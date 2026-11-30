@@ -1718,6 +1718,33 @@ function codexThreadRuntimeParams(input: {
           tool_timeout_sec: CODEX_T3_MCP_TOOL_TIMEOUT_SEC,
           http_headers: { Authorization: mcpSession.authorizationHeader },
         };
+  const userMcpServerConfig: Record<string, Schema.Json> = {};
+  for (const [name, server] of Object.entries(mcpSession?.userMcpServers ?? {})) {
+    if (
+      !server.enabled ||
+      name === "t3-code" ||
+      name === CODEX_T3_DIRECT_MCP_SERVER ||
+      name.includes(".")
+    ) {
+      continue;
+    }
+    if (server.transport === "stdio") {
+      const env: Record<string, string> = {
+        ...server.env,
+        ...(input.threadId === null ? {} : { [PortScanner.AGENT_THREAD_ENV]: input.threadId }),
+      };
+      userMcpServerConfig[`mcp_servers.${name}`] = {
+        command: server.command,
+        ...(server.args.length > 0 ? { args: [...server.args] } : {}),
+        ...(Object.keys(env).length > 0 ? { env } : {}),
+      };
+    } else {
+      userMcpServerConfig[`mcp_servers.${name}`] = {
+        url: server.url,
+        ...(Object.keys(server.headers).length > 0 ? { http_headers: { ...server.headers } } : {}),
+      };
+    }
+  }
   return {
     ...(input.runtimePolicy?.cwd == null ? {} : { cwd: input.runtimePolicy.cwd }),
     ...(input.modelSelection === undefined ? {} : { model: input.modelSelection.model }),
@@ -1736,6 +1763,7 @@ function codexThreadRuntimeParams(input: {
               ]),
             ),
           }),
+      ...userMcpServerConfig,
       ...(t3Server === undefined
         ? {}
         : {

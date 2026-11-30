@@ -28,6 +28,7 @@ export type SettingsPath =
   | "/settings/keybindings"
   | "/settings/snap-shot"
   | "/settings/providers"
+  | "/settings/mcp"
   | "/settings/threads"
   | "/settings/browser"
   | "/settings/devices"
@@ -106,6 +107,7 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
   "/settings/keybindings": msg("Keybindings"),
   "/settings/snap-shot": msg("SnapShots"),
   "/settings/providers": msg("Providers"),
+  "/settings/mcp": msg("MCP"),
   "/settings/threads": msg("Threads"),
   "/settings/browser": msg("Browser"),
   "/settings/devices": msg("Devices"),
@@ -156,6 +158,7 @@ const ALL_SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
     heading: msg("Agents"),
     paths: [
       "/settings/providers",
+      "/settings/mcp",
       "/settings/threads",
       "/settings/browser",
       "/settings/devices",
@@ -1482,6 +1485,25 @@ export const SETTINGS_SEARCH_ITEMS = [
     ],
   },
   {
+    id: "mcp-servers",
+    title: msg("MCP servers"),
+    to: "/settings/mcp",
+    searchTerms: [msg("model context protocol tools stdio http server")],
+  },
+  {
+    id: "mcp-servers-add",
+    title: msg("Add MCP server"),
+    to: "/settings/mcp",
+    targetId: "mcp-servers",
+    searchTerms: [msg("new model context protocol stdio http command url")],
+  },
+  {
+    id: "mcp-prism-server",
+    title: msg("Prism MCP server"),
+    to: "/settings/mcp",
+    searchTerms: [msg("use in another app claude desktop cursor chatgpt endpoint")],
+  },
+  {
     id: "secret-providers",
     title: msg("Secret providers"),
     to: "/settings/secrets",
@@ -1519,6 +1541,7 @@ const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScop
   "/settings/snap-shot": null,
   "/settings/keybindings": null,
   "/settings/providers": null,
+  "/settings/mcp": null,
   "/settings/threads": null,
   "/settings/browser": null,
   "/settings/devices": null,
