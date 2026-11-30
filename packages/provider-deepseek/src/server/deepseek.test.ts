@@ -26,7 +26,11 @@ import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import { deepSeekClient } from "../client.ts";
 import { DeepSeekSettings } from "../settings.ts";
 import { DeepSeekAdapterV2Driver } from "./adapter.ts";
-import { resolveDeepSeekApiKey, resolveDeepSeekBaseUrl } from "./client.ts";
+import {
+  resolveDeepSeekApiKey,
+  resolveDeepSeekBaseUrl,
+  validateDeepSeekBaseUrl,
+} from "./client.ts";
 import { checkDeepSeekProviderStatus } from "./status.ts";
 import { makeDeepSeekTextGeneration } from "./textGeneration.ts";
 
@@ -124,6 +128,20 @@ describe("DeepSeek settings and client", () => {
       "sk-custom-key",
     );
   });
+
+  it.effect("rejects plaintext remote http:// base URLs while allowing https:// and loopback", () =>
+    Effect.gen(function* () {
+      expect(yield* validateDeepSeekBaseUrl("https://api.deepseek.com/")).toBe(
+        "https://api.deepseek.com",
+      );
+      expect(yield* validateDeepSeekBaseUrl("http://127.0.0.1:8080/v1/")).toBe(
+        "http://127.0.0.1:8080/v1",
+      );
+      expect(yield* validateDeepSeekBaseUrl("http://localhost:8080")).toBe("http://localhost:8080");
+      const exit = yield* Effect.exit(validateDeepSeekBaseUrl("http://remote.example.com/v1"));
+      expect(exit._tag).toBe("Failure");
+    }),
+  );
 });
 
 describe("checkDeepSeekProviderStatus", () => {

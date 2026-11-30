@@ -175,6 +175,33 @@ export function resolveDeepSeekConnection(
   };
 }
 
+const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "::1", "[::1]"]);
+
+export function validateDeepSeekBaseUrl(baseUrl: string): Effect.Effect<string, DeepSeekApiError> {
+  return Effect.try({
+    try: () => new URL(baseUrl),
+    catch: () =>
+      new DeepSeekApiError({
+        detail: `Invalid DeepSeek base URL: ${baseUrl}`,
+      }),
+  }).pipe(
+    Effect.flatMap((parsed) => {
+      if (parsed.protocol === "https:") {
+        return Effect.succeed(baseUrl.replace(/\/+$/, ""));
+      }
+      if (parsed.protocol === "http:" && LOOPBACK_HOSTS.has(parsed.hostname.toLowerCase())) {
+        return Effect.succeed(baseUrl.replace(/\/+$/, ""));
+      }
+      return Effect.fail(
+        new DeepSeekApiError({
+          detail:
+            "DeepSeek base URL must use https:// (http:// is only allowed for localhost/loopback).",
+        }),
+      );
+    }),
+  );
+}
+
 export function deepSeekEndpoint(baseUrl: string, suffix: string): string {
   return `${baseUrl.replace(/\/+$/, "")}${suffix}`;
 }
@@ -246,8 +273,9 @@ function executeRequest(
 export const listDeepSeekModels = Effect.fn("DeepSeekClient.listModels")(function* (
   connection: DeepSeekConnection,
 ) {
+  const baseUrl = yield* validateDeepSeekBaseUrl(connection.baseUrl);
   const httpClient = yield* HttpClient.HttpClient;
-  let request = HttpClientRequest.get(deepSeekEndpoint(connection.baseUrl, "/models"));
+  let request = HttpClientRequest.get(deepSeekEndpoint(baseUrl, "/models"));
   if (connection.apiKey) {
     request = HttpClientRequest.bearerToken(request, connection.apiKey);
   }
@@ -281,10 +309,9 @@ export const completeDeepSeekChat = Effect.fn("DeepSeekClient.completeChat")(fun
   readonly model: string;
   readonly messages: ReadonlyArray<DeepSeekChatMessage>;
 }) {
+  const baseUrl = yield* validateDeepSeekBaseUrl(input.connection.baseUrl);
   const httpClient = yield* HttpClient.HttpClient;
-  let request = HttpClientRequest.post(
-    deepSeekEndpoint(input.connection.baseUrl, "/chat/completions"),
-  ).pipe(
+  let request = HttpClientRequest.post(deepSeekEndpoint(baseUrl, "/chat/completions")).pipe(
     HttpClientRequest.bodyJsonUnsafe({
       model: input.model,
       messages: input.messages,
@@ -330,10 +357,9 @@ export const streamDeepSeekChat = Effect.fn("DeepSeekClient.streamChat")(functio
   readonly messages: ReadonlyArray<DeepSeekChatMessage>;
   readonly onDelta: (delta: DeepSeekStreamDelta) => Effect.Effect<void>;
 }) {
+  const baseUrl = yield* validateDeepSeekBaseUrl(input.connection.baseUrl);
   const httpClient = yield* HttpClient.HttpClient;
-  let request = HttpClientRequest.post(
-    deepSeekEndpoint(input.connection.baseUrl, "/chat/completions"),
-  ).pipe(
+  let request = HttpClientRequest.post(deepSeekEndpoint(baseUrl, "/chat/completions")).pipe(
     HttpClientRequest.setHeader("accept", "text/event-stream"),
     HttpClientRequest.bodyJsonUnsafe({
       model: input.model,
