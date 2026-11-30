@@ -1103,6 +1103,29 @@ function acpMcpContext(
   if (session === undefined) {
     return { servers: [], acpServers: [], httpServers: [] };
   }
+  const userStdioServers: Array<EffectAcpSchema.McpServer> = [];
+  const userHttpServers: Array<EffectAcpSchema.McpServer> = [];
+  for (const [name, server] of Object.entries(session.userMcpServers ?? {})) {
+    if (!server.enabled || name === "t3-code") continue;
+    if (server.transport === "stdio") {
+      userStdioServers.push({
+        name,
+        command: server.command,
+        args: [...server.args],
+        env: Object.entries(server.env).map(([envName, value]) => ({ name: envName, value })),
+      });
+    } else {
+      userHttpServers.push({
+        type: "http",
+        name,
+        url: server.url,
+        headers: Object.entries(server.headers).map(([headerName, value]) => ({
+          name: headerName,
+          value,
+        })),
+      });
+    }
+  }
   // codex-acp 1.2.0 and pi-acp drop injected HTTP servers, so HTTP is opt-in per flavor.
   return {
     servers: [
@@ -1116,8 +1139,13 @@ function acpMcpContext(
           { name: "T3_ACP_MCP_AUTHORIZATION", value: session.authorizationHeader },
         ],
       },
+      ...userStdioServers,
     ],
-    acpServers: [{ type: "acp", name: "t3-code", serverId: "t3-code" }],
+    acpServers: [
+      { type: "acp", name: "t3-code", serverId: "t3-code" },
+      ...userStdioServers,
+      ...userHttpServers,
+    ],
     httpServers:
       mcpOverHttp === true
         ? [
@@ -1132,6 +1160,8 @@ function acpMcpContext(
                   : []),
               ],
             },
+            ...userStdioServers,
+            ...userHttpServers,
           ]
         : [],
     endpoint: session.endpoint,
