@@ -776,6 +776,7 @@ export function EnvironmentProviderSettings({
       (driver === "codex" ||
         driver === "antigravity" ||
         driver === "deepseek" ||
+        driver === "local" ||
         isDirty ||
         resolveProviderInstanceEnabled(explicitInstance ?? { driver }) ||
         defaultInstanceId === targetInstanceId)

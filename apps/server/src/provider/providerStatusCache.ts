@@ -27,7 +27,7 @@ const mergeProviderModels = (
   ];
 };
 
-const BUILT_IN_DRIVER_ORDER: ReadonlyArray<string> = ["codex", "antigravity", "deepseek"];
+const BUILT_IN_DRIVER_ORDER: ReadonlyArray<string> = ["codex", "antigravity", "deepseek", "local"];
 
 const driverRank = (driver: string): number => {
   const index = BUILT_IN_DRIVER_ORDER.indexOf(driver);

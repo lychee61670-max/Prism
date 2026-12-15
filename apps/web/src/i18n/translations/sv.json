@@ -12560,5 +12560,18 @@
   "27d76249d09eb69f": "Granskningsguiden är klar",
   "faa3bb26abb39c93": "Granskningsguiden misslyckades",
   "b7df38b7d8792d78": "Öppna guiden",
-  "9e91e9a77b664e4e": "Kunde inte starta en granskningsguide"
+  "9e91e9a77b664e4e": "Kunde inte starta en granskningsguide",
+  "0097072661338235": "API-format som används med den lokala modelladressen. De flesta lokala servrar använder Chat Completions.",
+  "20c9e1eab5e6c080": "API-format för lokal modell",
+  "39c867df2123e76b": "Aktivera Mac Computer Use",
+  "4f113bb0bc732b3d": "Rensa",
+  "6e3df7cbbed0de1b": "Valfri Bearer-token för den lokala modelladressen. Lämna tom för Ollama, LM Studio eller MLX-LM.",
+  "81fc2a0e95293bd1": "OpenAI-kompatibel bas-URL för lokala Mac-modeller (Ollama, LM Studio, MLX-LM). Lämna tom för OpenAI.",
+  "8d355f1dc4c85468": "Mac Computer Use",
+  "9380737ebe452538": "Lokal modelladress",
+  "9bd56873441a6457": "API-nyckel för lokal modell",
+  "ce373af210d0a0fc": "computer use macos skrivbord skärmdump mus tangentbord styrning automatisering lokal modell",
+  "d8782f1f22735c02": "Responses (/v1/responses)",
+  "ec1f484bb7771550": "Chat Completions (/v1/chat/completions)",
+  "f9eb523d285775ce": "Exponerar inbyggda macOS MCP-verktyg för skärmdumpar, mus, tangentbord och appstyrning till agentsessioner (fungerar med Codex och lokala vision-modeller). Kräver behörighet för Skärminspelning och Hjälpmedel i Systeminställningar."
 }

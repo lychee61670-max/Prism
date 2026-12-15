@@ -12570,5 +12570,18 @@
   "27d76249d09eb69f": "审查导览已就绪",
   "faa3bb26abb39c93": "审查导览生成失败",
   "b7df38b7d8792d78": "打开导览",
-  "9e91e9a77b664e4e": "无法开始生成审查导览"
+  "9e91e9a77b664e4e": "无法开始生成审查导览",
+  "0097072661338235": "本地模型接口使用的协议格式。大多数本地服务使用 Chat Completions。",
+  "20c9e1eab5e6c080": "本地模型 API 格式",
+  "39c867df2123e76b": "启用 Mac 电脑操控",
+  "4f113bb0bc732b3d": "清除",
+  "6e3df7cbbed0de1b": "本地模型接口的可选 Bearer 令牌。Ollama、LM Studio 和 MLX-LM 请留空。",
+  "81fc2a0e95293bd1": "Mac 本地模型的 OpenAI 兼容地址（Ollama、LM Studio、MLX-LM）。留空则使用默认 OpenAI。",
+  "8d355f1dc4c85468": "Mac 电脑操控（Computer Use）",
+  "9380737ebe452538": "本地模型地址",
+  "9bd56873441a6457": "本地模型 API 密钥",
+  "ce373af210d0a0fc": "computer use 电脑操控 macos 桌面 截屏 鼠标 键盘 控制 自动化 本地模型",
+  "d8782f1f22735c02": "Responses (/v1/responses)",
+  "ec1f484bb7771550": "Chat Completions (/v1/chat/completions)",
+  "f9eb523d285775ce": "向代理会话暴露内置的 macOS 截屏、鼠标、键盘和应用控制 MCP 工具（支持 Codex 与本地视觉模型）。需要在系统设置中授予屏幕录制与辅助功能权限。"
 }

@@ -12562,5 +12562,18 @@
   "27d76249d09eb69f": "Review guide ready",
   "faa3bb26abb39c93": "Review guide failed",
   "b7df38b7d8792d78": "Open guide",
-  "9e91e9a77b664e4e": "Could not start a review guide"
+  "9e91e9a77b664e4e": "Could not start a review guide",
+  "0097072661338235": "Wire API used with the local model endpoint. Most local servers use Chat Completions.",
+  "20c9e1eab5e6c080": "Local model API format",
+  "39c867df2123e76b": "Enable Mac Computer Use",
+  "4f113bb0bc732b3d": "Clear",
+  "6e3df7cbbed0de1b": "Optional bearer token for the local model endpoint. Leave blank for Ollama, LM Studio, or MLX-LM.",
+  "81fc2a0e95293bd1": "OpenAI-compatible base URL for Mac local models (Ollama, LM Studio, MLX-LM). Leave blank for OpenAI.",
+  "8d355f1dc4c85468": "Mac Computer Use",
+  "9380737ebe452538": "Local model endpoint",
+  "9bd56873441a6457": "Local model API key",
+  "ce373af210d0a0fc": "computer use macos desktop screenshot mouse keyboard control automation local model",
+  "d8782f1f22735c02": "Responses (/v1/responses)",
+  "ec1f484bb7771550": "Chat Completions (/v1/chat/completions)",
+  "f9eb523d285775ce": "Expose built-in macOS screenshot, mouse, keyboard, and app-control MCP tools to agent sessions (works with Codex and local vision models). Requires Screen Recording and Accessibility permissions in System Settings."
 }

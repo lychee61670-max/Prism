@@ -12548,5 +12548,18 @@
   "27d76249d09eb69f": "Guía de revisión lista",
   "faa3bb26abb39c93": "Falló la guía de revisión",
   "b7df38b7d8792d78": "Abrir guía",
-  "9e91e9a77b664e4e": "No se pudo iniciar una guía de revisión"
+  "9e91e9a77b664e4e": "No se pudo iniciar una guía de revisión",
+  "0097072661338235": "Formato de API usado con el endpoint del modelo local. La mayoría de los servidores locales usan Chat Completions.",
+  "20c9e1eab5e6c080": "Formato de API del modelo local",
+  "39c867df2123e76b": "Activar Mac Computer Use",
+  "4f113bb0bc732b3d": "Limpiar",
+  "6e3df7cbbed0de1b": "Token Bearer opcional para el endpoint del modelo local. Déjalo vacío para Ollama, LM Studio o MLX-LM.",
+  "81fc2a0e95293bd1": "URL base compatible con OpenAI para modelos locales en Mac (Ollama, LM Studio, MLX-LM). Déjalo vacío para OpenAI.",
+  "8d355f1dc4c85468": "Mac Computer Use",
+  "9380737ebe452538": "Endpoint de modelo local",
+  "9bd56873441a6457": "Clave API del modelo local",
+  "ce373af210d0a0fc": "computer use macos escritorio captura ratón teclado control automatización modelo local",
+  "d8782f1f22735c02": "Responses (/v1/responses)",
+  "ec1f484bb7771550": "Chat Completions (/v1/chat/completions)",
+  "f9eb523d285775ce": "Expone herramientas MCP integradas de macOS para capturas de pantalla, ratón, teclado y control de apps en sesiones de agentes (compatible con Codex y modelos locales de visión). Requiere permisos de Grabación de pantalla y Accesibilidad en Ajustes del Sistema."
 }

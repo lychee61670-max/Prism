@@ -12498,5 +12498,18 @@
   "27d76249d09eb69f": "검토 가이드 준비됨",
   "faa3bb26abb39c93": "검토 가이드 실패",
   "b7df38b7d8792d78": "가이드 열기",
-  "9e91e9a77b664e4e": "검토 가이드를 시작할 수 없습니다"
+  "9e91e9a77b664e4e": "검토 가이드를 시작할 수 없습니다",
+  "0097072661338235": "로컬 모델 엔드포인트에서 사용하는 API 형식입니다. 대부분의 로컬 서버는 Chat Completions를 사용합니다.",
+  "20c9e1eab5e6c080": "로컬 모델 API 형식",
+  "39c867df2123e76b": "Mac Computer Use 활성화",
+  "4f113bb0bc732b3d": "지우기",
+  "6e3df7cbbed0de1b": "로컬 모델 엔드포인트용 선택적 Bearer 토큰입니다. Ollama, LM Studio, MLX-LM에서는 비워 두세요.",
+  "81fc2a0e95293bd1": "Mac 로컬 모델용 OpenAI 호환 기본 URL(Ollama, LM Studio, MLX-LM). OpenAI를 사용하려면 비워 두세요.",
+  "8d355f1dc4c85468": "Mac Computer Use",
+  "9380737ebe452538": "로컬 모델 엔드포인트",
+  "9bd56873441a6457": "로컬 모델 API 키",
+  "ce373af210d0a0fc": "computer use macos 데스크톱 스크린샷 마우스 키보드 제어 자동화 로컬 모델",
+  "d8782f1f22735c02": "Responses (/v1/responses)",
+  "ec1f484bb7771550": "Chat Completions (/v1/chat/completions)",
+  "f9eb523d285775ce": "내장 macOS 스크린샷, 마우스, 키보드 및 앱 제어 MCP 도구를 에이전트 세션에 제공합니다(Codex 및 로컬 비전 모델 지원). 시스템 설정에서 화면 기록 및 손쉬운 사용 권한이 필요합니다."
 }

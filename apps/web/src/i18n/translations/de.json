@@ -12556,5 +12556,18 @@
   "27d76249d09eb69f": "Review-Leitfaden bereit",
   "faa3bb26abb39c93": "Review-Leitfaden fehlgeschlagen",
   "b7df38b7d8792d78": "Leitfaden öffnen",
-  "9e91e9a77b664e4e": "Review-Leitfaden konnte nicht gestartet werden"
+  "9e91e9a77b664e4e": "Review-Leitfaden konnte nicht gestartet werden",
+  "0097072661338235": "API-Format für den lokalen Modell-Endpunkt. Die meisten lokalen Server verwenden Chat Completions.",
+  "20c9e1eab5e6c080": "Lokales Modell-API-Format",
+  "39c867df2123e76b": "Mac Computer Use aktivieren",
+  "4f113bb0bc732b3d": "Leeren",
+  "6e3df7cbbed0de1b": "Optionales Bearer-Token für den lokalen Modell-Endpunkt. Für Ollama, LM Studio oder MLX-LM leer lassen.",
+  "81fc2a0e95293bd1": "OpenAI-kompatible Basis-URL für lokale Mac-Modelle (Ollama, LM Studio, MLX-LM). Für OpenAI leer lassen.",
+  "8d355f1dc4c85468": "Mac Computer Use",
+  "9380737ebe452538": "Lokaler Modell-Endpunkt",
+  "9bd56873441a6457": "Lokaler Modell-API-Schlüssel",
+  "ce373af210d0a0fc": "computer use macos desktop screenshot maus tastatur steuerung automatisierung lokales modell",
+  "d8782f1f22735c02": "Responses (/v1/responses)",
+  "ec1f484bb7771550": "Chat Completions (/v1/chat/completions)",
+  "f9eb523d285775ce": "Stellt integrierte macOS-MCP-Tools für Screenshots, Maus, Tastatur und App-Steuerung in Agent-Sitzungen bereit (für Codex und lokale Vision-Modelle). Erfordert Berechtigungen für Bildschirmaufnahme und Bedienungshilfen in den Systemeinstellungen."
 }

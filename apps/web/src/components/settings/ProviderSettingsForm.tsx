@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import {
+  CODEX_LOCAL_MODEL_PRESETS,
   acceptsSecretReference,
   isSecretReference,
   isSecretSetting,
@@ -104,6 +105,27 @@ function fieldAcceptsString(
 // also imports. Keyed by that English; text not listed here shows as authored.
 const PACKAGE_FIELD_TEXT: ReadonlyMap<string, string> = new Map([
   ["Binary path", msg("Binary path")],
+  ["Local model endpoint", msg("Local model endpoint")],
+  ["Local model API format", msg("Local model API format")],
+  ["Local model API key", msg("Local model API key")],
+  [
+    "OpenAI-compatible base URL for Mac local models (Ollama, LM Studio, MLX-LM). Leave blank for OpenAI.",
+    msg(
+      "OpenAI-compatible base URL for Mac local models (Ollama, LM Studio, MLX-LM). Leave blank for OpenAI.",
+    ),
+  ],
+  [
+    "Wire API used with the local model endpoint. Most local servers use Chat Completions.",
+    msg("Wire API used with the local model endpoint. Most local servers use Chat Completions."),
+  ],
+  [
+    "Optional bearer token for the local model endpoint. Leave blank for Ollama, LM Studio, or MLX-LM.",
+    msg(
+      "Optional bearer token for the local model endpoint. Leave blank for Ollama, LM Studio, or MLX-LM.",
+    ),
+  ],
+  ["Chat Completions (/v1/chat/completions)", msg("Chat Completions (/v1/chat/completions)")],
+  ["Responses (/v1/responses)", msg("Responses (/v1/responses)")],
   ["CODEX_HOME path", msg("CODEX_HOME path")],
   ["Shadow home path", msg("Shadow home path")],
   ["Launch arguments", msg("Launch arguments")],
@@ -768,6 +790,54 @@ function ProviderSettingsFieldRow({
               <XIcon className="size-3.5" />
             </Button>
           ) : null}
+        </div>
+      ) : field.key === "localBaseUrl" ? (
+        <div className="flex w-full min-w-0 flex-col gap-1.5 @min-[32rem]/settings-row:w-[min(24rem,50cqw)]">
+          <ProviderSettingsTextInput
+            field={field}
+            value={value}
+            inputId={inputId}
+            descriptionId={descriptionId}
+            onChange={onChange}
+          />
+          <div className="flex flex-wrap items-center gap-1">
+            {CODEX_LOCAL_MODEL_PRESETS.map((preset) => {
+              const active =
+                readProviderConfigString(value, "localBaseUrl").trim() === preset.baseUrl;
+              return (
+                <Button
+                  key={preset.id}
+                  type="button"
+                  size="xs"
+                  variant={active ? "secondary" : "outline"}
+                  onClick={() =>
+                    onChange({
+                      ...(typeof value === "object" && value !== null ? value : {}),
+                      localBaseUrl: preset.baseUrl,
+                      localWireApi: preset.wireApi,
+                    })
+                  }
+                >
+                  {preset.label}
+                </Button>
+              );
+            })}
+            {readProviderConfigString(value, "localBaseUrl").trim().length > 0 ? (
+              <Button
+                type="button"
+                size="xs"
+                variant="ghost"
+                onClick={() =>
+                  onChange({
+                    ...(typeof value === "object" && value !== null ? value : {}),
+                    localBaseUrl: "",
+                  })
+                }
+              >
+                <T>Clear</T>
+              </Button>
+            ) : null}
+          </div>
         </div>
       ) : (
         <ProviderSettingsTextInput
