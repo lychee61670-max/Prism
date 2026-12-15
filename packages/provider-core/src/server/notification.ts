@@ -220,7 +220,11 @@ function delegatedCompletionNotification(
       ? `${taskIds.length} of ${delegatedByRun}`
       : `${taskIds.length}`;
   return {
-    source: { kind: "delegated_task", taskIds },
+    source: {
+      kind: "delegated_task",
+      taskIds,
+      cohort: { total: Math.max(delegatedByRun, taskIds.length), labels },
+    },
     outcome,
     summary: `${count} delegated tasks ${verb}${labels.length === 0 ? "" : `: ${labels.join(", ")}`}`,
   };

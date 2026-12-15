@@ -40,6 +40,13 @@ export function DefaultLocalExecutorSettings() {
       ? "off"
       : JSON.stringify([executor.environmentId, executor.providerInstanceId, executor.model]);
   const selectedAvailable = options.some((item) => item.value === selected);
+  const items = [
+    { value: "off", label: gt("Off") },
+    ...(executor !== null && !selectedAvailable
+      ? [{ value: selected, label: gt("Configured model unavailable"), disabled: true }]
+      : []),
+    ...options,
+  ];
   return (
     <SettingsSection title={gt("Automatic local execution")}>
       <SettingsRow
@@ -51,6 +58,7 @@ export function DefaultLocalExecutorSettings() {
         )}
         control={
           <Select
+            items={items}
             value={mixed ? null : selected}
             onValueChange={(value) => {
               if (value === "off") updateSettings({ defaultLocalExecutor: null });
@@ -65,14 +73,8 @@ export function DefaultLocalExecutorSettings() {
               <SelectValue placeholder={gt("Select a local model")} />
             </SelectTrigger>
             <SelectPopup>
-              <SelectItem value="off">{gt("Off")}</SelectItem>
-              {executor !== null && !selectedAvailable && (
-                <SelectItem value={selected} disabled>
-                  {gt("Configured model unavailable")}
-                </SelectItem>
-              )}
-              {options.map(({ value, label }) => (
-                <SelectItem key={value} value={value}>
+              {items.map(({ value, label, ...item }) => (
+                <SelectItem key={value} value={value} disabled={"disabled" in item}>
                   {label}
                 </SelectItem>
               ))}

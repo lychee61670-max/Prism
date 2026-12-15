@@ -307,6 +307,35 @@ describe("deriveMessagesTimelineRows", () => {
     });
   });
 
+  it("builds the delegated completion label from the cohort, not the server fallback", () => {
+    const [source] = makeStreamingTimelineFixture().visibleTurnItems;
+    expect(source).toBeDefined();
+    const entries = deriveTimelineEntriesFromVisibleTurnItems({
+      visibleTurnItems: [
+        {
+          ...source!,
+          item: {
+            ...source!.item,
+            type: "notification",
+            providerThreadId: null,
+            source: {
+              kind: "delegated_task",
+              taskIds: [NodeId.make("first"), NodeId.make("second")],
+              cohort: { total: 3, labels: ["First report", "Second report"] },
+            },
+            outcome: "completed",
+            summary: "Server fallback",
+          },
+        },
+      ],
+      optimisticMessages: [],
+    });
+    const entry = entries.find((row) => row.kind === "work");
+    expect(entry?.kind === "work" && workEntryDisplayLabel(entry.entry, undefined)).toBe(
+      "2 of 3 delegated tasks finished: First report, Second report",
+    );
+  });
+
   it.each(["waiting", "completed"] as const)(
     "groups approval and user-input requests with commands without expanding them when %s",
     (status) => {

@@ -1474,6 +1474,9 @@ export const OrchestrationV2NotificationSource = kindUnionWithFallback(
       kind: Schema.Literal("delegated_task"),
       taskIds: Schema.Array(NodeId),
       childThreadId: Schema.optional(ThreadId),
+      cohort: Schema.optional(
+        Schema.Struct({ total: NonNegativeInt, labels: Schema.Array(Schema.String) }),
+      ),
     }),
     Schema.Struct({
       kind: Schema.Literal("background_task"),
