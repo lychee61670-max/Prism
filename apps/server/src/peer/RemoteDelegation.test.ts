@@ -643,7 +643,9 @@ const boxToolkitLayer = (thread: BoxThread, defaultThreadEnvMode?: "worktree") =
     ),
     Layer.provide(Layer.mock(ProjectCloneTracker.ProjectCloneTracker)({})),
     Layer.provide(Layer.mock(SecretRequests.SecretRequests)({})),
-    Layer.provide(ServerSettings.layerTest({ defaultThreadEnvMode })),
+    Layer.provide(
+      ServerSettings.layerTest(defaultThreadEnvMode === undefined ? {} : { defaultThreadEnvMode }),
+    ),
     Layer.provide(NodeServices.layer),
   );
 };
