@@ -162,14 +162,27 @@ function rebrandSessionRuntime(
 function rebrandCodexAdapter(
   adapter: ProviderAdapter.ProviderAdapterV2["Service"],
   targetDriver: ProviderDriverKind,
+  hasLocalBaseUrl: boolean,
 ): ProviderAdapter.ProviderAdapterV2["Service"] {
   return ProviderAdapter.ProviderAdapterV2.of({
     ...adapter,
     driver: targetDriver,
-    openSession: (input) =>
-      adapter
+    openSession: (input) => {
+      if (!hasLocalBaseUrl) {
+        return Effect.fail(
+          new ProviderAdapter.ProviderAdapterOpenSessionError({
+            driver: targetDriver,
+            providerSessionId: input.providerSessionId,
+            cause: new Error(
+              "Local Models endpoint is not configured. Set a local endpoint in Settings -> Providers -> Local Models.",
+            ),
+          }),
+        );
+      }
+      return adapter
         .openSession(input)
-        .pipe(Effect.map((runtime) => rebrandSessionRuntime(runtime, targetDriver))),
+        .pipe(Effect.map((runtime) => rebrandSessionRuntime(runtime, targetDriver)));
+    },
   });
 }
 
@@ -453,7 +466,11 @@ export const LocalModelsDriver: ProviderDriver<LocalModelsSettings, LocalModelsD
           }),
       ),
     );
-    const orchestrationAdapter = rebrandCodexAdapter(codexAdapter, DRIVER_KIND);
+    const orchestrationAdapter = rebrandCodexAdapter(
+      codexAdapter,
+      DRIVER_KIND,
+      config.localBaseUrl.trim().length > 0,
+    );
 
     const textGeneration = yield* makeCodexTextGeneration(
       effectiveCodexConfig,
