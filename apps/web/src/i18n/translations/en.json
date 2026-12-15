@@ -4695,6 +4695,7 @@
   "b82e7048f8e39cdb": "Run interrupted",
   "761afeb881bd5ac8": "Forked from conversation",
   "a02a5c40dfd8c806": "Conversation fork",
+  "07860e8bf03b4dbb": "Continued from a summary because the context window was nearly full",
   "717498f2abb43bfe": "Open source conversation",
   "81cbd4ade23efc77": "Open fork",
   "c026ded437a942ee": "on {environment}",

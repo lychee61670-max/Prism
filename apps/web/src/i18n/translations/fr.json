@@ -4694,6 +4694,7 @@
   "b82e7048f8e39cdb": "Exécution interrompue",
   "761afeb881bd5ac8": "Fork d’une conversation",
   "a02a5c40dfd8c806": "Fork de conversation",
+  "07860e8bf03b4dbb": "Reprise à partir d’un résumé, car la fenêtre de contexte était presque pleine",
   "717498f2abb43bfe": "Ouvrir la conversation source",
   "81cbd4ade23efc77": "Ouvrir le fork",
   "c026ded437a942ee": "sur {environment}",

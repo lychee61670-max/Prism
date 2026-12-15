@@ -1755,9 +1755,9 @@ it.effect("merge-back rejects a second fork's context until the first is consume
   }).pipe(Effect.provide(forkCases[0]!.layer)),
 );
 
-const runForkWithFailingNativeSource = (forkFailures: number) => {
-  const driver = ProviderDriverKind.make("claudeAgent");
-  const instanceId = ProviderInstanceId.make("claudeAgent");
+const runForkWithFailingNativeSource = (forkFailures: number, contextLimit = false) => {
+  const driver = ProviderDriverKind.make(contextLimit ? "local" : "claudeAgent");
+  const instanceId = ProviderInstanceId.make(driver);
   const modelSelection = { instanceId, model: "test-model" };
   const started = Deferred.makeUnsafe<ProviderAdapter.ProviderAdapterV2TurnInput>();
   let forkCalls = 0;
@@ -1826,10 +1826,33 @@ const runForkWithFailingNativeSource = (forkFailures: number) => {
     const worker = yield* EffectWorker.OrchestrationEffectWorkerV2;
     const now = yield* DateTime.now;
     const sourceThreadId = ThreadId.make("fork-missing-source");
-    const targetThreadId = ThreadId.make("fork-missing-target");
     const providerThreadId = ProviderThreadId.make("fork-missing-native-thread");
     const sourceRunId = RunId.make("fork-missing-source-run");
+    const targetThreadId = ThreadId.make(
+      contextLimit ? `context-limit:${sourceRunId}` : "fork-missing-target",
+    );
     const userMessageId = MessageId.make("fork-missing-source-message");
+    const attemptId = RunAttemptId.make("fork-missing-source-attempt");
+    const rootNodeId = NodeId.make("fork-missing-source-node");
+    const providerTurnId = ProviderTurnId.make("fork-missing-source-turn");
+    const sourceRun = {
+      id: sourceRunId,
+      threadId: sourceThreadId,
+      ordinal: 1,
+      providerInstanceId: instanceId,
+      modelSelection,
+      providerThreadId,
+      userMessageId,
+      rootNodeId: contextLimit ? rootNodeId : null,
+      activeAttemptId: contextLimit ? attemptId : null,
+      status: "completed" as const,
+      queuePosition: null,
+      requestedAt: now,
+      startedAt: now,
+      completedAt: now,
+      checkpointId: null,
+      contextHandoffId: null,
+    };
 
     yield* orchestrator.dispatch({
       type: "thread.create",
@@ -1876,24 +1899,7 @@ const runForkWithFailingNativeSource = (forkFailures: number) => {
           threadId: sourceThreadId,
           runId: sourceRunId,
           occurredAt: now,
-          payload: {
-            id: sourceRunId,
-            threadId: sourceThreadId,
-            ordinal: 1,
-            providerInstanceId: instanceId,
-            modelSelection,
-            providerThreadId,
-            userMessageId,
-            rootNodeId: null,
-            activeAttemptId: null,
-            status: "completed",
-            queuePosition: null,
-            requestedAt: now,
-            startedAt: now,
-            completedAt: now,
-            checkpointId: null,
-            contextHandoffId: null,
-          },
+          payload: sourceRun,
         },
         {
           id: EventId.make("fork-missing-user-item"),
@@ -1927,27 +1933,109 @@ const runForkWithFailingNativeSource = (forkFailures: number) => {
         },
       ],
     });
-    yield* orchestrator.dispatch({
-      type: "thread.fork",
-      commandId: CommandId.make("fork-missing-fork"),
-      sourceThreadId,
-      targetThreadId,
-      sourcePoint: { type: "run", runId: sourceRunId },
-      createdBy: "user",
-      creationSource: "web",
-    });
-    yield* orchestrator.dispatch({
-      type: "message.dispatch",
-      commandId: CommandId.make("fork-missing-continue"),
-      threadId: targetThreadId,
-      messageId: MessageId.make("fork-missing-continue"),
-      text: "Continue the fork",
-      attachments: [],
-      modelSelection,
-      dispatchMode: { type: "start_immediately" },
-      createdBy: "user",
-      creationSource: "web",
-    });
+    if (contextLimit) {
+      yield* eventSink.write({
+        events: [
+          {
+            id: EventId.make("fork-missing-source-message"),
+            type: "message.updated",
+            threadId: sourceThreadId,
+            occurredAt: now,
+            payload: {
+              id: userMessageId,
+              threadId: sourceThreadId,
+              runId: sourceRunId,
+              nodeId: rootNodeId,
+              role: "user",
+              text: "FORKED_SOURCE_MARKER",
+              createdBy: "user",
+              creationSource: "web",
+              attachments: [],
+              streaming: false,
+              createdAt: now,
+              updatedAt: now,
+            },
+          },
+          {
+            id: EventId.make("fork-missing-source-attempt"),
+            type: "run-attempt.created",
+            threadId: sourceThreadId,
+            runId: sourceRunId,
+            occurredAt: now,
+            payload: {
+              id: attemptId,
+              runId: sourceRunId,
+              attemptOrdinal: 1,
+              rootNodeId,
+              providerInstanceId: instanceId,
+              providerThreadId,
+              providerTurnId,
+              reason: "initial",
+              status: "completed",
+              startedAt: now,
+              completedAt: now,
+            },
+          },
+          {
+            id: EventId.make("fork-missing-source-provider-turn"),
+            type: "provider-turn.updated",
+            threadId: sourceThreadId,
+            runId: sourceRunId,
+            occurredAt: now,
+            payload: {
+              id: providerTurnId,
+              providerThreadId,
+              nodeId: rootNodeId,
+              runAttemptId: attemptId,
+              nativeTurnRef: { driver, nativeId: "source-turn", strength: "strong" },
+              ordinal: 1,
+              status: "completed",
+              startedAt: now,
+              completedAt: now,
+              tokenUsage: {
+                usedTokens: 8_500,
+                maxTokens: 10_000,
+                updatedAt: DateTime.formatIso(now),
+              },
+            },
+          },
+          {
+            id: EventId.make("fork-missing-source-run-completed"),
+            type: "run.updated",
+            threadId: sourceThreadId,
+            runId: sourceRunId,
+            occurredAt: now,
+            payload: sourceRun,
+          },
+        ],
+      });
+      yield* eventSink.stream({ threadId: targetThreadId }).pipe(
+        Stream.filter((stored) => stored.event.type === "run.created"),
+        Stream.runHead,
+      );
+    } else {
+      yield* orchestrator.dispatch({
+        type: "thread.fork",
+        commandId: CommandId.make("fork-missing-fork"),
+        sourceThreadId,
+        targetThreadId,
+        sourcePoint: { type: "run", runId: sourceRunId },
+        createdBy: "user",
+        creationSource: "web",
+      });
+      yield* orchestrator.dispatch({
+        type: "message.dispatch",
+        commandId: CommandId.make("fork-missing-continue"),
+        threadId: targetThreadId,
+        messageId: MessageId.make("fork-missing-continue"),
+        text: "Continue the fork",
+        attachments: [],
+        modelSelection,
+        dispatchMode: { type: "start_immediately" },
+        createdBy: "user",
+        creationSource: "web",
+      });
+    }
     // Run every start attempt so the last one runs with willRetry false.
     for (let attempt = 0; attempt < 5; attempt++) {
       yield* worker.drain();
@@ -1971,6 +2059,24 @@ const runForkWithFailingNativeSource = (forkFailures: number) => {
     ),
   );
 };
+
+it.effect("a local model at the context threshold starts a new session with a summary", () =>
+  Effect.gen(function* () {
+    const { projection, turn, forkCalls } = yield* runForkWithFailingNativeSource(0, true);
+    assert.equal(forkCalls, 0);
+    assert.equal(projection.contextTransfers[0]?.status, "resolved_portable");
+    assert.isUndefined(projection.contextTransfers[0]?.sourceTokenUsage);
+    assert.equal(projection.providerThreads[0]?.nativeThreadRef?.nativeId, "native-fresh-fork");
+    assert.equal(projection.contextHandoffs[0]?.strategy, "full_thread_summary");
+    assert.include(JSON.stringify(turn), "FORKED_SOURCE_MARKER");
+    assert.isTrue(
+      projection.visibleTurnItems.some(
+        ({ item }) =>
+          item.type === "fork" && item.source.type === "run" && item.source.contextLimit,
+      ),
+    );
+  }),
+);
 
 it.effect("a native fork whose source session is gone starts fresh with the source history", () =>
   Effect.gen(function* () {

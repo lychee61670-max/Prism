@@ -29,6 +29,7 @@ import {
   type GuestMessageId,
   isCompactionCommandMessage,
   isDeliveredProviderTurn,
+  isListedThreadLineage,
   isOrchestrationV2WorkActive,
   isProviderNativeSubagentThread,
   MessageId,
@@ -100,6 +101,7 @@ import {
   hasPendingBackgroundSubagent,
   pendingBackgroundTurnItems,
 } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
+import * as Config from "effect/Config";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
@@ -135,6 +137,7 @@ import {
   resolveMessageDispatchIntent,
 } from "./CommandPolicy.ts";
 import { CommandReceiptStoreV2, type CommandReceiptV2 } from "./CommandReceiptStore.ts";
+import { isContextLimitReached } from "./ContextLimit.ts";
 import {
   ContextHandoffServiceV2,
   readForkHistoryItems,
@@ -1684,6 +1687,10 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
   const serverSettings = yield* ServerSettings.ServerSettingsService;
   const runtimePolicy = yield* RuntimePolicyV2;
   const threadForkService = yield* ThreadForkServiceV2;
+  const contextLimitPercent = yield* Config.Int("T3CODE_CONTEXT_LIMIT_HANDOFF_PERCENT").pipe(
+    Config.withDefault(85),
+    Effect.orElseSucceed(() => 85),
+  );
   const threadDispatch = yield* ThreadCommandExecutor.ThreadCommandExecutor;
   const messageIntake = yield* KeyedLock.make<ThreadId>();
   // Read once: the policy is fixed for the server's life, and dispatch takes it as an input.
@@ -6104,6 +6111,10 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     command: Extract<OrchestrationV2Command, { readonly type: "thread.fork" }>,
     events: Ref.Ref<Array<OrchestrationV2DomainEvent>>,
   ) {
+    const contextLimit =
+      command.contextLimit === true &&
+      command.createdBy === "agent" &&
+      command.creationSource === "server";
     yield* Effect.annotateCurrentSpan({
       "orchestration_v2.command_id": command.commandId,
       "orchestration_v2.command_type": command.type,
@@ -6150,6 +6161,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       });
     }
     if ((yield* findThread(command.targetThreadId)) !== null) {
+      if (contextLimit) return false;
       return yield* new OrchestratorThreadAlreadyExistsError({
         commandId: command.commandId,
         threadId: command.targetThreadId,
@@ -6178,6 +6190,60 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     }
     const sourceProviderThread =
       sourceRun === null ? undefined : providerThreadForRun(sourceProjection, sourceRun);
+    if (contextLimit) {
+      const { thread, runs } = sourceProjection;
+      if (
+        sourceRun?.status !== "completed" ||
+        sourceProviderThread?.driver !== "local" ||
+        sourceProviderThread.id !== thread.activeProviderThreadId ||
+        sourceRun.providerInstanceId !== thread.providerInstanceId ||
+        sourceRun.modelSelection.model !== thread.modelSelection.model ||
+        !isListedThreadLineage(thread.lineage) ||
+        thread.workflowRun !== undefined ||
+        thread.delegatedFrom !== undefined ||
+        thread.archivedAt !== null ||
+        thread.settledAt !== null ||
+        thread.settledOverride === "settled" ||
+        thread.snoozedUntil != null ||
+        latestExecutedRun(runs)?.id !== sourceRun.id ||
+        runs.some((run) => run.status === "queued" || isActiveRun(run)) ||
+        !isContextLimitReached(
+          providerTurnForRun(sourceProjection, sourceRun)?.tokenUsage,
+          contextLimitPercent,
+        )
+      )
+        return false;
+      const controls = yield* projectionStore
+        .getThreadRecords(
+          thread.id,
+          ["messages", "runtimeRequests", "turnItems", "contextTransfers"],
+          {
+            messageIds: [sourceRun.userMessageId],
+            runtimeRequestStatuses: ["pending"],
+            turnItemStatuses: ["pending", "running", "waiting"],
+            contextTransferStatuses: ["pending"],
+          },
+        )
+        .pipe(mapDispatchError(command));
+      const message = controls.messages.find(
+        (candidate) => candidate.id === sourceRun.userMessageId,
+      );
+      if (
+        message?.createdBy !== "user" ||
+        message.scheduledTaskId !== undefined ||
+        isSlashCommand(message) ||
+        controls.runtimeRequests.length > 0 ||
+        controls.contextTransfers.some((transfer) => transfer.targetThreadId === thread.id) ||
+        derivePendingBackgroundWork({
+          latestRun: sourceRun,
+          runs,
+          providerThreads: sourceProjection.providerThreads,
+          turnItems: controls.turnItems,
+          activeProviderThreadId: thread.activeProviderThreadId,
+        }).length > 0
+      )
+        return false;
+    }
     const now = command.createdAt ?? (yield* DateTime.now);
     const emitEvent = emit(events, command);
     const transferId = yield* mapDispatchError(command)(
@@ -6204,6 +6270,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         targetThreadId: command.targetThreadId,
         ...(command.title === undefined ? {} : { title: command.title }),
         ...(command.sideChat ? { sideChat: true } : {}),
+        ...(contextLimit ? { contextLimit: true } : {}),
         createdBy: command.createdBy,
         creationSource: command.creationSource,
         createdAt: now,
@@ -6224,6 +6291,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       occurredAt: now,
       payload: transfer,
     });
+    return contextLimit;
   });
 
   const dispatchThreadMergeBack = Effect.fn("orchestrationV2.dispatch.threadMergeBack")(function* (
@@ -16407,9 +16475,27 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       case "thread.interrupt.unresponsive":
         yield* dispatchInterruptUnresponsive(command, events);
         break;
-      case "thread.fork":
-        yield* dispatchThreadFork(command, events);
+      case "thread.fork": {
+        const continued = yield* dispatchThreadFork(command, events);
+        if (continued) {
+          yield* dispatchMessage(
+            {
+              type: "message.dispatch",
+              commandId: command.commandId,
+              threadId: command.targetThreadId,
+              messageId: MessageId.make(command.commandId),
+              text: "Continue from the conversation summary. If the previous request is already complete, do not repeat the work; briefly say where we left off and wait for my next message.",
+              attachments: [],
+              createdBy: "agent",
+              creationSource: "server",
+              dispatchMode: { type: "start_immediately" },
+            },
+            events,
+            effects,
+          );
+        }
         break;
+      }
       case "thread.merge_back":
         yield* dispatchThreadMergeBack(command, events);
         break;
@@ -16979,6 +17065,37 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
               Effect.logWarning("Failed to start the next queued V2 run", { threadId, cause }),
             ),
           );
+      }
+      if (run.status === "completed" && contextLimitPercent > 0 && contextLimitPercent < 100) {
+        const providerThread =
+          run.providerThreadId === null
+            ? undefined
+            : providerThreadForRun(
+                yield* projectionStore.getThreadRecords(threadId, ["providerThreads"], {
+                  providerThreadIds: [run.providerThreadId],
+                }),
+                run,
+              );
+        if (providerThread?.driver === "local" && !(yield* awaitsCheckpointCapture(run))) {
+          yield* dispatchWithReceipt({
+            type: "thread.fork",
+            commandId: CommandId.make(`server:context-limit:${threadId}:${run.id}`),
+            sourceThreadId: threadId,
+            targetThreadId: ThreadId.make(`context-limit:${run.id}`),
+            sourcePoint: { type: "run", runId: run.id },
+            createdBy: "agent",
+            creationSource: "server",
+            contextLimit: true,
+          }).pipe(
+            Effect.catch((cause) =>
+              Effect.logWarning("Context-limit handoff skipped", {
+                threadId,
+                runId: run.id,
+                cause,
+              }),
+            ),
+          );
+        }
       }
       yield* updateDelegatedParentTask(threadId, run.id);
     },

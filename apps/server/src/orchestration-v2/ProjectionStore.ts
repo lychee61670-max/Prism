@@ -1646,7 +1646,15 @@ function makeForkMarkerTurnItem(input: {
     completedAt: createdAt,
     updatedAt: createdAt,
     type: "fork",
-    source: { type: "run", threadId: input.sourceThreadId, runId: input.sourceRunId },
+    source: {
+      type: "run",
+      threadId: input.sourceThreadId,
+      runId: input.sourceRunId,
+      ...(input.targetProjection.thread.forkedFrom?.type === "run" &&
+      input.targetProjection.thread.forkedFrom.contextLimit
+        ? { contextLimit: true }
+        : {}),
+    },
     targetThreadId: input.targetProjection.thread.id,
   };
 }

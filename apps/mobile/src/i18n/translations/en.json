@@ -1558,6 +1558,7 @@
   "d407926eb12273d6": "Usage limit reached",
   "81d48ad533f04c08": "Provider error",
   "7bd3925ac9b612f5": "Context handed off",
+  "07860e8bf03b4dbb": "Continued from a summary because the context window was nearly full",
   "49a888ab323521ae": "Thread forked",
   "5d865442753ef6c2": "Thread created",
   "3ccfbf7e86868c35": "Feedback for the T3 team",

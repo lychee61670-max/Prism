@@ -79,6 +79,7 @@ export interface ContextHandoffServiceV2Shape {
     readonly toProviderInstanceId: ProviderInstanceId;
     readonly coveredRunOrdinals: OrchestrationV2ContextHandoff["coveredRunOrdinals"];
     readonly runs?: ReadonlyArray<OrchestrationV2Run>;
+    readonly summaryOnly?: boolean;
     readonly strategy: Extract<
       OrchestrationV2ContextHandoff["strategy"],
       "delta_since_target_last_seen" | "full_thread_summary"
@@ -498,6 +499,7 @@ const makeContextHandoffService = Effect.fn("orchestrationV2.ContextHandoffServi
       readonly toProviderInstanceId: ProviderInstanceId;
       readonly coveredRunOrdinals: OrchestrationV2ContextHandoff["coveredRunOrdinals"];
       readonly runs?: ReadonlyArray<OrchestrationV2Run>;
+      readonly summaryOnly?: boolean;
       readonly strategy: Extract<
         OrchestrationV2ContextHandoff["strategy"],
         "delta_since_target_last_seen" | "full_thread_summary"
@@ -531,17 +533,22 @@ const makeContextHandoffService = Effect.fn("orchestrationV2.ContextHandoffServi
       const selected = selectHistory({
         messages: input.items.flatMap((item) => {
           const message = historicalMessage(item);
-          return message === null
+          return message === null ||
+            (input.summaryOnly &&
+              item.type !== "user_message" &&
+              item.type !== "assistant_message" &&
+              item.type !== "file_change")
             ? []
             : [
                 {
                   ...message,
+                  ...(input.summaryOnly ? { text: compactText(message.text, 600) } : {}),
                   ...(item.runId === null ? {} : { runStatus: runStatuses.get(item.runId) }),
                 },
               ];
         }),
         coverage,
-        budget: tokenCap,
+        budget: input.summaryOnly ? Math.min(2_000, tokenCap) : tokenCap,
       });
       return {
         id: handoffId,

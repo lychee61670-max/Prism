@@ -4693,6 +4693,7 @@
   "b82e7048f8e39cdb": "Ejecución interrumpida",
   "761afeb881bd5ac8": "Bifurcado de la conversación",
   "a02a5c40dfd8c806": "Bifurcación de la conversación",
+  "07860e8bf03b4dbb": "Se continuó a partir de un resumen porque la ventana de contexto estaba casi llena",
   "717498f2abb43bfe": "Abrir la conversación original",
   "81cbd4ade23efc77": "Abrir bifurcación",
   "c026ded437a942ee": "en {environment}",
