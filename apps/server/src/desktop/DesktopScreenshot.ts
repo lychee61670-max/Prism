@@ -84,7 +84,7 @@ export const captureDesktopScreenshot = Effect.fn("DesktopScreenshot.capture")(f
   );
 
   const tempDir = yield* Effect.tryPromise({
-    try: () => NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "prism-desktop-capture-")),
+    try: () => NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "relay-desktop-capture-")),
     catch: (cause) =>
       new ServerCaptureDesktopScreenshotError({
         failure: "capture_failed",

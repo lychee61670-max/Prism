@@ -60,7 +60,7 @@ export function OutdatedServerUpdateSection({
       gt("Update {environment}?", { environment: label }),
       gt(
         "Install {product} {version}. {product} restarts on that machine and reconnects. Running threads may be interrupted.",
-        { product: "Prism", version: targetVersion },
+        { product: "Relay", version: targetVersion },
       ),
       [
         { text: gt("Cancel"), style: "cancel" },
@@ -80,7 +80,7 @@ export function OutdatedServerUpdateSection({
   }
 
   return (
-    <SettingsSection title="Prism">
+    <SettingsSection title="Relay">
       <View className="gap-1 p-4">
         <Text className="text-base text-foreground">
           {release
@@ -99,7 +99,7 @@ export function OutdatedServerUpdateSection({
                 ? gt("Version {version} is available.", { version: release.targetVersion })
                 : gt("No newer version is available yet.")
               : gt("This app needs a newer version of {product} on this machine.", {
-                  product: "Prism",
+                  product: "Relay",
                 })}
         </Text>
         {error || state.status === "failed" ? (

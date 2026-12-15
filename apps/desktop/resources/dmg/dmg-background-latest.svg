@@ -23,7 +23,7 @@
     <path d="M69.625 28.125h6.5V33.5h-6.5ZM81.875 40.25h6.75v6.5h-6.75ZM94.75 53h5.375v6.25H94.75Z" fill-opacity="0.58"/>
     <path d="M95.875 28.375H100V33h-4.125Z" fill-opacity="0.42"/>
   </svg>
-  <text x="320" y="104" fill="#303034" font-family="Helvetica" font-size="23" font-weight="700" text-anchor="middle">Drag Prism into Applications.</text>
+  <text x="320" y="104" fill="#303034" font-family="Helvetica" font-size="23" font-weight="700" text-anchor="middle">Drag Relay into Applications.</text>
   <path d="M270 204Q320 179 370 204M358 190L370 204L351 209" stroke="#505057" stroke-width="2.2" fill="none" opacity="1" stroke-linecap="round" stroke-linejoin="round"/>
   <text x="320" y="367" fill="#626269" font-family="Helvetica" font-size="12" font-weight="400" text-anchor="middle">Once copied, open it from Applications.</text>
 </svg>

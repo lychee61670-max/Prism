@@ -23,9 +23,9 @@ export function StandalonePageHeader({
   return (
     <>
       <div className="flex items-baseline justify-between gap-3 text-muted-foreground">
-        <span className="flex items-center gap-2" role="img" aria-label="Prism">
+        <span className="flex items-center gap-2" role="img" aria-label="Relay">
           <T3Wordmark className="size-4 shrink-0 text-foreground" aria-hidden />
-          <span className="text-lg font-medium tracking-tight text-foreground">Prism</span>
+          <span className="text-lg font-medium tracking-tight text-foreground">Relay</span>
         </span>
         {context ? <span className="text-sm">{context}</span> : null}
       </div>

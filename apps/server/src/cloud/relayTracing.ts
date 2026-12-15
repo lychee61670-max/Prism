@@ -1,7 +1,7 @@
 import { nodeProcessRuntimeAttributes } from "@t3tools/shared/observability";
 import * as RelayTracing from "@t3tools/shared/relayTracing";
 
-// Prism never exports relay traces.
+// Relay never exports relay traces.
 export const relayLayer = (
   resource: Omit<RelayTracing.RelayClientTracingResource, "serviceInstanceId">,
   _tracingConfig?: RelayTracing.RelayClientTracingConfig | null,

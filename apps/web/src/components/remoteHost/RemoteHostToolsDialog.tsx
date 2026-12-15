@@ -571,7 +571,7 @@ export function RemoteHostToolsDialogHost() {
                     <p className="font-medium">{captureError}</p>
                     <p className="text-muted-foreground">
                       <T>
-                        If your Mac blocks screen capture, enable Screen Recording for Prism or the
+                        If your Mac blocks screen capture, enable Screen Recording for Relay or the
                         host terminal in System Settings → Privacy &amp; Security → Screen
                         Recording.
                       </T>

@@ -33,6 +33,6 @@ export function hostFreezeNotice(
               cpuCount,
             }),
           )
-        : resolve(msg("Prism on {host} was too busy to answer.", { host: hostLabel })),
+        : resolve(msg("Relay on {host} was too busy to answer.", { host: hostLabel })),
   };
 }

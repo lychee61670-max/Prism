@@ -200,9 +200,9 @@ describe("DesktopAppIdentity", () => {
 
         const runtimeName = calls.setName[0];
         assert.isDefined(runtimeName);
-        assert.equal(runtimeName, `Prism ${stage}`);
+        assert.equal(runtimeName, `Relay ${stage}`);
         assert.match(runtimeName.replaceAll(" ", ""), /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/);
-        assert.equal(calls.setAboutPanelOptions[0]?.applicationName, `Prism (${stage})`);
+        assert.equal(calls.setAboutPanelOptions[0]?.applicationName, `Relay (${stage})`);
       }),
       { calls, environment },
     );

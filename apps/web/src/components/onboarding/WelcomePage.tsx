@@ -260,7 +260,7 @@ export function WelcomePage({
         <div className="min-h-0 flex-1 overflow-y-auto scrollbar-gutter-both">
           <div className="mx-auto flex min-h-full w-full max-w-3xl flex-col px-6 pt-12 pb-8 sm:pt-20">
             <h1 className="text-2xl font-semibold tracking-tight text-foreground">
-              <T>Welcome to Prism</T>
+              <T>Welcome to Relay</T>
             </h1>
             <p className="mt-1.5 text-sm text-muted-foreground">
               <T>
@@ -268,7 +268,7 @@ export function WelcomePage({
                 <span className="text-foreground">
                   <Var>{label}</Var>
                 </span>
-                . New to coding? Describe what you want in plain language and Prism will guide each
+                . New to coding? Describe what you want in plain language and Relay will guide each
                 step.
               </T>
             </p>
@@ -1333,7 +1333,7 @@ function useProjectImport({
       })),
     ),
   );
-  // Projects already in Prism stay in the list, but reopening the page does not import their
+  // Projects already in Relay stay in the list, but reopening the page does not import their
   // history again unless the user picks them. The scan can be 30 s old, so the live list decides.
   const projects = useProjects();
   const isNewProject = isNewOnboardingProject(projects);

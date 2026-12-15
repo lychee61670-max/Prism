@@ -5,16 +5,16 @@ import { absoluteUrl, SITE_TAGLINE } from "../lib/seo";
 
 // https://llmstxt.org: a plain index that tells AI agents which domain and links are official.
 export const GET: APIRoute = () => {
-  const body = `# Prism
+  const body = `# Relay
 
-> ${SITE_TAGLINE}. Prism is free, MIT-licensed, and built by Hylexfonder. It runs Claude Code, Codex, Cursor, OpenCode, Grok, Antigravity, and other coding agents from its desktop app and desktop web client. Phone and tablet remote clients are not supported.
+> ${SITE_TAGLINE}. Relay is free, MIT-licensed, and built by Hylexfonder. It runs Claude Code, Codex, Cursor, OpenCode, Grok, Antigravity, and other coding agents from its desktop app and desktop web client. Phone and tablet remote clients are not supported.
 
-Prism is an independent fork. The T3 Code website, hosted app, release links and npm package referenced below belong to the upstream project; they are not Prism releases.
+Relay is an independent fork. The T3 Code website, hosted app, release links and npm package referenced below belong to the upstream project; they are not Relay releases.
 
 ## Official links
 
-- [Download Prism](${absoluteUrl("/download")}): macOS, Windows, and Linux installers
-- [Web app](https://app.t3.codes): connect to a Prism server from a browser
+- [Download Relay](${absoluteUrl("/download")}): macOS, Windows, and Linux installers
+- [Web app](https://app.t3.codes): connect to a Relay server from a browser
 - [Source code](${GITHUB_REPOSITORY_URL}): the MIT-licensed repository
 - [Releases](${GITHUB_REPOSITORY_URL}/releases): release builds and changelogs
 - [npm package](https://www.npmjs.com/package/t3): run \`npx t3@latest\`

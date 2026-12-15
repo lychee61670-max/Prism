@@ -74,7 +74,7 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
     <meta name="description" content={description} />
     {noindex ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={canonicalUrl} />}
     <meta property="og:type" content="website" />
-    <meta property="og:site_name" content="Prism" />
+    <meta property="og:site_name" content="Relay" />
     <meta property="og:url" content={canonicalUrl} />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
@@ -118,7 +118,7 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
               <path d="M69.625 28.125h6.5V33.5h-6.5ZM81.875 40.25h6.75v6.5h-6.75ZM94.75 53h5.375v6.25H94.75Z" fill-opacity="0.58" />
               <path d="M95.875 28.375H100V33h-4.125Z" fill-opacity="0.42" />
             </svg>
-            <span class="nav-brand-name">Prism</span>
+            <span class="nav-brand-name">Relay</span>
           </a>
           <div class="nav-right">
             {localizedPath && (

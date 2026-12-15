@@ -3,12 +3,12 @@ import type { Messages } from "./en";
 export const ptBR: Messages = {
   layout: {
     forkNotice:
-      "Prism is an independent fork by Hylexfonder. Download, GitHub and community links currently lead to upstream T3 Code, not Prism releases.",
-    defaultTitle: "Prism",
-    defaultDescription: "Prism. O painel de controle open source para agentes de programação.",
+      "Relay is an independent fork by Hylexfonder. Download, GitHub and community links currently lead to upstream T3 Code, not Relay releases.",
+    defaultTitle: "Relay",
+    defaultDescription: "Relay. O painel de controle open source para agentes de programação.",
     socialImageAlt:
-      "Prism: o painel de controle open source para agentes de programação, com Claude Code, Codex, Cursor, OpenCode, Grok e Antigravity.",
-    homeLabel: "Página inicial do Prism",
+      "Relay: o painel de controle open source para agentes de programação, com Claude Code, Codex, Cursor, OpenCode, Grok e Antigravity.",
+    homeLabel: "Página inicial do Relay",
     download: "Baixar",
     starsLabel: "Dê uma estrela ao T3 Code no GitHub, {stars} estrelas",
     githubStars: "{stars} estrelas no GitHub",
@@ -19,8 +19,8 @@ export const ptBR: Messages = {
     security: "Segurança",
   },
   home: {
-    title: "Prism | O painel de controle open source para agentes de programação",
-    description: "Prism. O painel de controle open source para agentes de programação.",
+    title: "Relay | O painel de controle open source para agentes de programação",
+    description: "Relay. O painel de controle open source para agentes de programação.",
     heroTitle: ["O painel de controle", "open source para", "agentes de código."],
     heroSub:
       "Orquestre Claude Code, Codex, Antigravity, OpenCode, Cursor e Grok em um só lugar. Use a sua própria assinatura. Faça um fork do projeto inteiro.",
@@ -29,14 +29,14 @@ export const ptBR: Messages = {
     downloadForLinux: "Baixar para Linux",
     sourceLink: "Roube nosso código (legalmente)",
     screenshotAlt:
-      "Prism executando subagentes do Claude, Codex, Muse e Gemini em uma mesma thread",
+      "Relay executando subagentes do Claude, Codex, Muse e Gemini em uma mesma thread",
     endorsementsTitle: "T3 Code · Tolerado por mais de {users} devs",
     endorsementsSub: "Alguns até tuitaram sobre isso.",
     endorsementsLabel: "Depoimentos de desenvolvedores",
     readPost: "Ler o post de {handle} no X",
     harnessTitle: "Traga sua própria assinatura",
     harnessBody:
-      "O Prism não revende tokens. Conecte Claude Code, Codex, Antigravity, OpenCode, Cursor ou Grok com as credenciais que você já tem. Nós orquestramos, você mantém seu plano.",
+      "O Relay não revende tokens. Conecte Claude Code, Codex, Antigravity, OpenCode, Cursor ou Grok com as credenciais que você já tem. Nós orquestramos, você mantém seu plano.",
     googleSignIn: "Login com Google",
     harnessPoints: [
       "Sem revenda de chaves. Sem limite de cota.",
@@ -44,7 +44,7 @@ export const ptBR: Messages = {
       "Novos agentes toda semana.",
     ],
     gitVisualLabel:
-      "Ilustração do fluxo de Git no Prism: revisar um diff, fazer commit e push das alterações e abrir um pull request.",
+      "Ilustração do fluxo de Git no Relay: revisar um diff, fazer commit e push das alterações e abrir um pull request.",
     prReady: "Pronto",
     prCommits: "3 commits",
     viewDiff: "Ver diff",
@@ -73,14 +73,14 @@ export const ptBR: Messages = {
     browseSource: "Ver o código",
     ctaTitle: "Seus agentes merecem mais do que um terminal.",
     ctaSub:
-      "O Prism é gratuito, open source e rápido. Instale, conecte o provedor que você já paga para usar e coloque seus agentes para trabalhar.",
+      "O Relay é gratuito, open source e rápido. Instale, conecte o provedor que você já paga para usar e coloque seus agentes para trabalhar.",
     otherPlatforms: "Outras plataformas",
   },
   download: {
-    title: "Baixe o Prism para macOS, Windows e Linux | Prism",
-    description: "Baixe o Prism para macOS, Windows ou Linux.",
+    title: "Baixe o Relay para macOS, Windows e Linux | Relay",
+    description: "Baixe o Relay para macOS, Windows ou Linux.",
     breadcrumb: "Baixar",
-    heading: "Baixar o Prism",
+    heading: "Baixar o Relay",
     channelLabel: "Canal de versões",
     stable: "Estável",
     nightly: "Nightly",
