@@ -21,7 +21,6 @@ import {
   type ConnectionRoute,
   connectionRouteAddress,
   connectionRouteId,
-  connectionRouteLabelText,
   connectionRoutes,
   isLearned,
   pendingRouteOrder,
@@ -38,6 +37,7 @@ import { usePreparedConnection } from "~/state/session";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { Button } from "../ui/button";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
+import { settingsRouteLabel } from "./EnvironmentRow";
 
 export function EnvironmentRoutesList({
   environment,
@@ -74,9 +74,9 @@ export function EnvironmentRoutesList({
     const address = connectionRouteAddress(route);
     const confirmed = await requestConfirmDialog(
       address === null
-        ? gt("Remove {route} route?", { route: connectionRouteLabelText(route, messages) })
+        ? gt("Remove {route} route?", { route: settingsRouteLabel(route, messages) })
         : gt("Remove {route} route?\n{address}", {
-            route: connectionRouteLabelText(route, messages),
+            route: settingsRouteLabel(route, messages),
             address,
           }),
       { variant: "destructive" },
@@ -157,7 +157,7 @@ function SortableRouteRow({
   const gt = useGT();
   const messages = useMessages();
   const id = connectionRouteId(route.target);
-  const label = connectionRouteLabelText(route, messages);
+  const label = settingsRouteLabel(route, messages);
   const address = connectionRouteAddress(route);
   const {
     attributes,

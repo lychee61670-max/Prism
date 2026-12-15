@@ -1,4 +1,5 @@
 import {
+  type ConnectionRoute,
   type ConnectionTarget,
   connectionRouteId,
   connectionRouteLabelText,
@@ -16,7 +17,11 @@ import { isDesktopLocalConnectionTarget } from "~/connection/desktopLocal";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import { m, type MessageResolver } from "../../i18n/messages";
 
-const T3_CONNECT_NAME = "T3 Connect";
+export function settingsRouteLabel(route: ConnectionRoute, resolve: MessageResolver): string {
+  return route.target._tag === "RelayConnectionTarget"
+    ? resolve(msg("Relay tunnel"))
+    : connectionRouteLabelText(route, resolve);
+}
 
 export function formatDesktopSshTarget(target: DesktopSshEnvironmentTarget): string {
   const authority = target.username ? `${target.username}@${target.hostname}` : target.hostname;
@@ -39,10 +44,10 @@ export function environmentTransportLabel(
             (route) => connectionRouteId(route.target) === connectionRouteId(activeTarget),
           );
     return active === undefined
-      ? connectionRouteLabelText(routes[0]!, resolve)
-      : resolve(msg("via {route}", { route: connectionRouteLabelText(active, resolve) }));
+      ? settingsRouteLabel(routes[0]!, resolve)
+      : resolve(msg("via {route}", { route: settingsRouteLabel(active, resolve) }));
   }
-  if (environment.relayManaged) return T3_CONNECT_NAME;
+  if (environment.relayManaged) return resolve(msg("Relay tunnel"));
   if (isDesktopLocalConnectionTarget(entry.target)) return "WSL";
   if (
     entry.target._tag === "SshConnectionTarget" &&

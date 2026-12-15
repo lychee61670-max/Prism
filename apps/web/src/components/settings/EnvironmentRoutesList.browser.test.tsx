@@ -3,6 +3,7 @@ import {
   BearerConnectionTarget,
   type ConnectionCatalogEntry,
   type ConnectionRoute,
+  RelayConnectionTarget,
   mergeLearnedRoutes,
 } from "@t3tools/client-runtime/connection";
 import { EnvironmentId } from "@t3tools/contracts";
@@ -110,4 +111,17 @@ it("does not offer to remove the only route a found-automatically route depends 
   await expect.element(screen.getByText(/found automatically/)).toBeVisible();
 
   expect(screen.getByRole("button", { name: "Remove LAN route" }).elements()).toHaveLength(0);
+});
+
+it("labels managed routes as Relay tunnels", async () => {
+  await using screen = await render(
+    routesList([
+      LAN,
+      {
+        target: new RelayConnectionTarget({ environmentId: ENVIRONMENT_ID, label: "Desk" }),
+        profile: Option.none(),
+      },
+    ]),
+  );
+  await expect.element(screen.getByText("Relay tunnel", { exact: true })).toBeVisible();
 });

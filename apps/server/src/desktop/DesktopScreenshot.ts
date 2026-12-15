@@ -10,6 +10,7 @@ import {
   type ServerCaptureDesktopScreenshotResult,
 } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 
 const DEFAULT_MAX_WIDTH = 1920;
@@ -216,7 +217,7 @@ export const captureDesktopScreenshot = Effect.fn("DesktopScreenshot.capture")(f
       width,
       height,
       byteLength: bytes.byteLength,
-      capturedAt: new Date().toISOString(),
+      capturedAt: DateTime.formatIso(yield* DateTime.now),
     };
   }).pipe(
     Effect.ensuring(

@@ -15,7 +15,8 @@ import { TYPOGRAPHY_ADVANCED_STORAGE_KEY } from "../../appearanceFonts";
 import { writeLocalStorageValue } from "../../hooks/useLocalStorage";
 import type { MessageResolver } from "../../i18n/messages";
 import { commandLabel } from "./KeybindingsSettings.logic";
-import type { ResolvedSettingsScope } from "./settingsScope";
+import type { ResolvedSettingsScope, SettingsScopeSearch } from "./settingsScope";
+import { selectSingleEnvironmentScope } from "./settingsScopeAxis";
 
 export type SettingsPath =
   | "/settings/projects"
@@ -74,6 +75,7 @@ export interface SettingsSearchItem {
   readonly peerLinksOnly?: boolean;
   readonly fastWorktreeCheckoutOnly?: boolean;
   readonly agentFeedbackOnly?: boolean;
+  readonly computerUseOnly?: boolean;
   readonly textGeneratorsOnly?: boolean;
   readonly secondary?: boolean;
   readonly requiresThreadAutoSettlement?: boolean;
@@ -91,6 +93,7 @@ export interface SettingsSearchAvailability {
   readonly hasPeerLinkHost?: boolean;
   readonly hasFastWorktreeCheckoutEnvironment?: boolean;
   readonly hasAgentFeedbackEnvironment?: boolean;
+  readonly hasComputerUseEnvironment?: boolean;
   /** An environment without a provider allow-list, which hides text generators. */
   readonly hasTextGeneratorsEnvironment?: boolean;
   readonly hasPrimaryEnvironment?: boolean;
@@ -559,7 +562,7 @@ export const SETTINGS_SEARCH_ITEMS = [
     title: msg("Guest links"),
     to: "/settings/labs",
     scope: "environment",
-    searchTerms: [msg("beta share guest invite link teammate watch t3 connect tunnel")],
+    searchTerms: [msg("beta share guest invite link teammate watch relay tunnel")],
   },
   {
     id: "linked-environments-beta",
@@ -1396,7 +1399,7 @@ export const SETTINGS_SEARCH_ITEMS = [
   {
     id: "t3-connect",
     localEnvironmentOnly: true,
-    title: msg("T3 Connect"),
+    title: msg("Relay tunnel"),
     to: "/settings/access",
     targetId: "connections-environment",
     searchTerms: [msg("managed tunnel cloud other devices remote tunnels limit t3 chat")],
@@ -1409,7 +1412,7 @@ export const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/access",
     targetId: "connections-environment",
     searchTerms: [
-      msg("t3 connect devices approve deny trust revoke pairing code security account"),
+      msg("relay tunnel devices approve deny trust revoke pairing code security account"),
     ],
     cloudOnly: true,
     managedTunnelOnly: true,
@@ -1420,7 +1423,7 @@ export const SETTINGS_SEARCH_ITEMS = [
     title: msg("Hold webhooks while offline"),
     to: "/settings/access",
     targetId: "connections-environment",
-    searchTerms: [msg("webhook automations offline queue mailbox t3 connect")],
+    searchTerms: [msg("webhook automations offline queue mailbox relay tunnel")],
     cloudOnly: true,
     managedTunnelOnly: true,
   },
@@ -1456,7 +1459,7 @@ export const SETTINGS_SEARCH_ITEMS = [
     id: "remote-environments",
     title: msg("Environments"),
     to: "/settings/connections",
-    searchTerms: [msg("add pair backend host code ssh config agent tunnel saved t3 connect")],
+    searchTerms: [msg("add pair backend host code ssh config agent tunnel saved relay")],
   },
   {
     id: "load-balancing",
@@ -1480,6 +1483,7 @@ export const SETTINGS_SEARCH_ITEMS = [
     id: "mcp-computer-use",
     title: msg("Mac Computer Use"),
     to: "/settings/mcp",
+    computerUseOnly: true,
     searchTerms: [
       msg("computer use macos desktop screenshot mouse keyboard control automation local model"),
     ],
@@ -1609,6 +1613,54 @@ interface AutoSettlementSearchEnvironment {
   readonly serverConfig: object | null;
 }
 
+interface ComputerUseSearchEnvironment extends AutoSettlementSearchEnvironment {
+  readonly serverConfig: {
+    readonly mcpServerSettings?: boolean;
+    readonly environment: { readonly platform: { readonly os: string } };
+  } | null;
+}
+
+function supportsComputerUse({ connection, serverConfig }: ComputerUseSearchEnvironment): boolean {
+  return (
+    connection.phase === "connected" &&
+    serverConfig?.mcpServerSettings === true &&
+    serverConfig.environment.platform.os === "darwin"
+  );
+}
+
+export function getComputerUseSearchEnvironmentId(
+  selection: { readonly search: SettingsScopeSearch; readonly scope: ResolvedSettingsScope } | null,
+  environments: readonly ComputerUseSearchEnvironment[],
+  primaryEnvironmentId: EnvironmentId | null,
+): EnvironmentId | undefined {
+  if (selection === null) {
+    return (
+      environments.find(
+        (environment) =>
+          environment.environmentId === primaryEnvironmentId && supportsComputerUse(environment),
+      ) ?? environments.find(supportsComputerUse)
+    )?.environmentId;
+  }
+  const { search, scope } = selection;
+  if (scope.kind === "unavailable") return undefined;
+  const { machine } = selectSingleEnvironmentScope(
+    search,
+    scope,
+    environments,
+    primaryEnvironmentId,
+  );
+  const selected = environments.find((environment) => environment.environmentId === machine);
+  return selected !== undefined && supportsComputerUse(selected)
+    ? selected.environmentId
+    : undefined;
+}
+
+export function hasComputerUseInSettingsScope(
+  ...args: Parameters<typeof getComputerUseSearchEnvironmentId>
+): boolean {
+  return getComputerUseSearchEnvironmentId(...args) !== undefined;
+}
+
 export function getThreadAutoSettlementSearchAvailability(
   environments: readonly AutoSettlementSearchEnvironment[],
   scope?: Pick<ResolvedSettingsScope, "kind" | "environmentIds">,
@@ -1692,6 +1744,7 @@ export function filterAvailableSettingsSearchItems(
       (!item.fastWorktreeCheckoutOnly ||
         availability.hasFastWorktreeCheckoutEnvironment === true) &&
       (!item.agentFeedbackOnly || availability.hasAgentFeedbackEnvironment === true) &&
+      (!item.computerUseOnly || availability.hasComputerUseEnvironment === true) &&
       (!item.textGeneratorsOnly || availability.hasTextGeneratorsEnvironment === true) &&
       (!item.secretProvidersOnly || availability.hasSecretProvidersEnvironment === true),
   );
