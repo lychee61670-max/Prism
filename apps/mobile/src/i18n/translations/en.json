@@ -1302,6 +1302,8 @@
   "732708950237004e": "This client is older than the server on {environment}; its usage is excluded from totals.",
   "9758c2ede06aa19b": "{hour} today",
   "9102fd47fc686f0f": "{hour} yesterday",
+  "a87d778e4d76d3be": "5-hour quota",
+  "f062d71378149974": "Weekly quota",
   "72777a9fb1f7f637": "Overall",
   "cb42b8946f737f0c": "All usage on your plan this billing cycle.",
   "935292957f8578fb": "Cursor Models",

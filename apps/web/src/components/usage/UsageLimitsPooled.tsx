@@ -45,6 +45,7 @@ import {
   cursorUsageWindowDetails,
   formatResetsIn,
   resetCreditChoices,
+  usageWindowLabel,
 } from "@t3tools/shared/usageLimitsCopy";
 
 function accountInitials(email: string): string {
@@ -685,7 +686,7 @@ function PoolSection({ pool, now }: { readonly pool: LimitPool; readonly now: nu
             pool={window}
             color={color}
             now={now}
-            label={details?.label}
+            label={details ? details.label : usageWindowLabel(pool.driver, window, m)}
             description={details?.description}
           />
         );

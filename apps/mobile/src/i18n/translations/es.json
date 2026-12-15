@@ -1302,6 +1302,8 @@
   "732708950237004e": "Este cliente es más antiguo que el servidor de {environment}; su uso se excluye de los totales.",
   "9758c2ede06aa19b": "Hoy a las {hour}",
   "9102fd47fc686f0f": "Ayer a las {hour}",
+  "a87d778e4d76d3be": "Cuota de 5 horas",
+  "f062d71378149974": "Cuota semanal",
   "72777a9fb1f7f637": "General",
   "cb42b8946f737f0c": "Todo el uso de tu plan en este ciclo de facturación.",
   "935292957f8578fb": "Modelos de Cursor",

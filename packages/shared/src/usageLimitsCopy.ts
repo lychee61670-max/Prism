@@ -22,6 +22,23 @@ const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 
+/** @public */
+export function usageWindowLabel(
+  driver: LimitPool["driver"],
+  window: Pick<ServerProviderUsageWindow, "kind" | "label">,
+  resolve: MFunctionType = mFallback,
+): string {
+  if (driver === "codex") {
+    if (window.kind === "session" && window.label === "5-hour") {
+      return resolve(msg("5-hour quota"));
+    }
+    if (window.kind === "weekly" && window.label === "Weekly") {
+      return resolve(msg("Weekly quota"));
+    }
+  }
+  return window.label;
+}
+
 const CURSOR_USAGE_WINDOW_COPY: Readonly<
   Record<string, { readonly label: string; readonly description: string }>
 > = {
