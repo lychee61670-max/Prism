@@ -110,7 +110,7 @@ describe("remote host capability helpers", () => {
       filesystemListDirectory: true,
     });
     expect(environmentSupportsDesktopScreenshot(winLegacyFallback)).toBe(false);
-    expect(environmentSupportsComputerUse(winLegacyFallback)).toBe(true);
+    expect(environmentSupportsComputerUse(winLegacyFallback)).toBe(false);
 
     const linuxWithComputerUse = makeEnvironment({
       phase: "connected",

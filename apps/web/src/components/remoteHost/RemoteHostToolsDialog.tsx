@@ -159,7 +159,7 @@ export function environmentSupportsComputerUse(environment: EnvironmentPresentat
   if (descriptor.capabilities.computerUse !== undefined) {
     return descriptor.capabilities.computerUse;
   }
-  return descriptor.platform.os === "darwin" || descriptor.platform.os === "windows";
+  return descriptor.platform.os === "darwin";
 }
 
 function pickDefaultEnvironment(
