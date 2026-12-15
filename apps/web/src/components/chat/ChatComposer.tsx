@@ -3310,11 +3310,17 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       focusAt: (cursor: number) => {
         composerEditorRef.current?.focusAt(cursor);
       },
-      addDroppedFiles: (files: File[]) =>
-        addComposerAttachments(files).then((inserted) => {
+      addDroppedFiles: (files: File[]) => {
+        let storedCount = 0;
+        return addComposerAttachments(files, {
+          onStored: (count) => {
+            storedCount = count;
+          },
+        }).then((inserted) => {
           if (!inserted) focusComposer();
-          return inserted;
-        }),
+          return storedCount > 0;
+        });
+      },
       addDroppedFolders: addComposerFoldersStable,
       hasPendingAttachments: () =>
         countPreparingComposerImages(attachmentTargetKey) > 0 ||
