@@ -93,13 +93,11 @@ export function ConversationUsage({
         render={<div tabIndex={0} />}
         className="mx-2 mb-0.5 flex flex-wrap items-center justify-center gap-x-3 gap-y-0.5 rounded px-1 pt-0 pb-1 text-center text-2xs leading-tight text-muted-foreground/75 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
       >
-        <span
-          className="inline-flex items-center gap-1 tabular-nums"
-          aria-label={gt("Context: {value}", { value: contextValue })}
-        >
+        <span className="inline-flex items-center gap-1 tabular-nums">
+          <span className="sr-only">{gt("Context: {value}", { value: contextValue })}</span>
           <ContextUsageRing percent={percent} />
-          <span>{gt("Context", { $context: "context window row label" })}</span>
-          <span>{contextSummary}</span>
+          <span aria-hidden="true">{gt("Context", { $context: "context window row label" })}</span>
+          <span aria-hidden="true">{contextSummary}</span>
         </span>
         <span className="tabular-nums">{gt("Tokens: {value}", { value: tokens })}</span>
         <span className="tabular-nums">{gt("Turns: {count}", { count: turns })}</span>
