@@ -171,8 +171,7 @@ export const ComputerUseAppInput = Schema.Struct({
   }),
   appName: Schema.optional(
     TrimmedNonEmptyString.annotate({
-      description:
-        "App name for 'activate', e.g. 'Safari' or 'Finder' on macOS, 'notepad' or 'Google Chrome' on Windows.",
+      description: "App name for 'activate', e.g. 'Safari' on macOS or 'notepad' on Windows.",
     }),
   ),
   url: Schema.optional(

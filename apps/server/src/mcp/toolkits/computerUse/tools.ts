@@ -83,7 +83,7 @@ const ComputerScreenInfoTool = Tool.make("computer_screen_info", {
 
 const ComputerAppTool = Tool.make("computer_app", {
   description:
-    "Activate (or launch) a desktop app by name (e.g. 'Safari' on macOS, 'notepad' or 'Google Chrome' on Windows) or open a URL/file path.",
+    "Activate (or launch) a desktop app by name (e.g. 'Safari', 'notepad') or open a URL/file path.",
   parameters: ComputerUseAppInput,
   success: ComputerUseActionResult,
   failure: ComputerUseToolFailure,
