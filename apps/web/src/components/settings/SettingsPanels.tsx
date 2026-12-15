@@ -45,6 +45,7 @@ import {
 import { AboutVersionTitle } from "./AboutVersionTitle";
 import { openBeginnerGuide } from "../beginner/beginnerGuideBus";
 import { CliCommandSettingsRow } from "./CliCommandSettingsRow";
+import { DefaultLocalExecutorSettings } from "./DefaultLocalExecutorSettings";
 import {
   canCheckForUpdate,
   getDesktopUpdateActionError,
@@ -1296,6 +1297,7 @@ export function ChatSettingsPanel() {
 
   return (
     <SettingsPageContainer>
+      <DefaultLocalExecutorSettings />
       <SettingsSection id="composer" title={gt("Composer")}>
         <SettingsRow
           {...setting("composer-rich-text")}

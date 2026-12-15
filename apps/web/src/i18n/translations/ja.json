@@ -1747,7 +1747,6 @@
   "86a59f2432768c7f": "入力欄がビジー状態です。準備ができてからもう一度お試しください。",
   "ddbd48554168bc6e": "アプリからのメッセージには開始済みのスレッドが必要です。",
   "881cec6c80bb6477": "アプリのメッセージを送信できませんでした。",
-  "2d3ad1215c5d8a52": "この接続ではスレッドを変更できません。",
   "94d640e2a0d2e849": "サイドチャットからサイドチャットは開始できません。",
   "3208297e5c0ed324": "サブエージェントのスレッドではサイドチャットを開始できません。",
   "cbf94e4eba3e039f": "サイドチャットの準備がまだできていません。しばらくしてからもう一度お試しください。",
@@ -1756,6 +1755,7 @@
   "e9cf5c708ad52a85": "スレッドのワークツリーの準備ができると利用できます。",
   "6b1c0d7732da6648": "コンテキストを圧縮できませんでした。",
   "bbbce20ad5d6790d": "{count, plural, other {{count} 件をキューに追加済み}}",
+  "2d3ad1215c5d8a52": "この接続ではスレッドを変更できません。",
   "86860f420c3af36a": "マシンを準備しています",
   "36232b4aa998700b": "会話を巻き戻しています",
   "0e974f4d7d582b12": "フィードバックを送信しています",
@@ -3177,10 +3177,7 @@
     {
       "t": "span",
       "i": 2,
-      "c": [
-        " ",
-        "(このページを開いたコンピューター上)"
-      ]
+      "c": [" ", "(このページを開いたコンピューター上)"]
     }
   ],
   "b2d53b4d1d48fbef": [
@@ -3192,10 +3189,7 @@
     {
       "t": "span",
       "i": 2,
-      "c": [
-        " ",
-        "· 実行した人にこのアクセス権が付与されます"
-      ]
+      "c": [" ", "· 実行した人にこのアクセス権が付与されます"]
     }
   ],
   "c54cc9c75db9dc58": "自分で開始したばかりのサインインだけを承認してください。",
@@ -7300,7 +7294,7 @@
   "1ee44eb65708a8aa": "バー",
   "7670f789e0d8672a": "アートワークを表示するのは組み込みのテーマだけのため、このテーマではバージョン表示を使用します。",
   "3c60ded47d8f82e5": "アートワークを表示するのは組み込みのテーマだけです。",
-  "a597e7ad861eb155": "Choose the artwork or version label shown in the sidebar header.",
+  "a11f85722f908aa4": "Dev と Nightly の環境の見分け方を選択します。",
   "ddfb7f26acaf4d0f": "サイドバーのヘッダーに Dev または Nightly のアートワークを表示します。",
   "a6ec9f054ea34962": "色とテーマ",
   "009ed3b10618aa5f": "インターフェイス",
@@ -8059,7 +8053,6 @@
   "0c599ce8f1f3544b": "Automatic local execution",
   "6b9d9c3f2cfd5273": "After you confirm a plan, Codex or Antigravity delegates its steps to this machine and model, then reviews the results in your chat.",
   "003cb201159f7d7b": "Default local executor",
-  "90a258fff61fd77e": "オフ",
   "cf700964c1a1864c": "Configured model unavailable",
   "657eb717bb4e3b98": "Attempts per step",
   "fbab057cdf9561ff": "Multiple attempts use separate worktrees. You can request a different count in chat.",
@@ -8276,7 +8269,6 @@
   "9270e2da9105b813": "サインインが拒否されました",
   "191fa21f1cfda1ef": "ホストがこのデバイスのサインインを拒否しました。「ルートを追加」でこのアドレスを再度ペアリングしてください。",
   "219bc3612d646a01": "ルートを削除",
-  "6a50c5ddcef88a5a": "Relay tunnel",
   "b2877341429675aa": "{route} 経由",
   "537e7cf4df7a0af1": "このブラウザ",
   "d18ad97175bd2028": "Shift+クリックまたはShift+ドラッグで複数選択",
@@ -8817,9 +8809,6 @@
   "6447d18e36447191": "Headers",
   "43414f7e7e3a43a2": "Optional Header-Name: value pairs, one per line.",
   "27b44316eab62b46": "Add server",
-  "8d355f1dc4c85468": "Mac Computer Use",
-  "f9eb523d285775ce": "組み込みの macOS スクリーンショット・マウス・キーボード・アプリ操作 MCP ツールをエージェントセッションに公開します（Codex やローカルビジョンモデル対応）。システム設定で画面収録とアクセシビリティの許可が必要です。",
-  "39c867df2123e76b": "Mac Computer Use を有効にする",
   "afcb5ac7c7a0054d": "No MCP servers configured.",
   "18b8d74712251b09": "Add a stdio command or HTTP MCP server to expose its tools to Codex and Antigravity sessions.",
   "ebffe4dabf52835f": "{name} を有効にする",
@@ -9242,14 +9231,6 @@
   "f3208165e06efd92": "下へ移動",
   "b6ad307ba765d6f4": "名前とオプションを編集",
   "082c6baa31baf1c7": "カスタムモデルを削除",
-  "9380737ebe452538": "ローカルモデルエンドポイント",
-  "20c9e1eab5e6c080": "ローカルモデル API 形式",
-  "9bd56873441a6457": "ローカルモデル API キー",
-  "81fc2a0e95293bd1": "Mac ローカルモデル用の OpenAI 互換ベース URL（Ollama、LM Studio、MLX-LM）。OpenAI を使う場合は空欄にしてください。",
-  "0097072661338235": "ローカルモデルエンドポイントで使用する API 形式。多くのローカルサーバーは Chat Completions を使用します。",
-  "6e3df7cbbed0de1b": "ローカルモデルエンドポイント用の任意の Bearer トークン。Ollama、LM Studio、MLX-LM では空欄のままにしてください。",
-  "ec1f484bb7771550": "Chat Completions (/v1/chat/completions)",
-  "d8782f1f22735c02": "Responses (/v1/responses)",
   "d118c06deaf33a65": "起動引数",
   "9ebced15e0d0b234": "CLAUDE_CONFIG_DIR のパス",
   "178f36194b25e76d": "自動圧縮のしきい値",
@@ -9312,11 +9293,8 @@
   "0483abdacd7e8ce4": "1 行に 1 つのリテラル引数を、起動時の順序で入力します。",
   "a66730025dbba187": "引数 {number}",
   "d977f08241387762": "引数 {number} を削除",
-  "1e0a645ef3661af3": "サービス",
-  "b5702d0b64866b08": "カスタム",
   "deb8ed2903a131cd": "引数を追加",
   "3b21cf1c0ea2f677": "有効な値を入力してください。保存されませんでした。",
-  "4f113bb0bc732b3d": "クリア",
   "dfac3cd90f4cbe3e": "カスタムのバイナリパスを含め、保存された設定は削除されます。",
   "c15071c17827273f": "プライマリデバイス",
   "a64eb0b2ecc1fda4": "ローカルデバイス",
@@ -10906,6 +10884,8 @@
   "4a237f41ce592b7f": "このプロジェクトのワークツリーは、手動で削除するまで保持します。",
   "00b8ffd8ea6e6a93": "このプロジェクトでこれらのルールを使用します。",
   "72c279824d15a999": "各マシンのワークツリーのクリーンアップ設定を使用します。",
+  "90a258fff61fd77e": "オフ",
+  "b5702d0b64866b08": "カスタム",
   "c009c901f3eefe78": "削除したスレッドのワークツリーを削除",
   "431c7cd6d50102b7": "アクティブまたはアーカイブ済みのスレッドを削除したときに、使われていないワークツリーを削除します。ローカルの変更があるワークツリーは保持されます。",
   "b70574afdcac8b7e": "マージ済みのワークツリーを削除",
@@ -10954,6 +10934,7 @@
   "1ece6e9c15a13601": "{name} のその他の操作",
   "b663e2e129c61493": "テキスト生成を追加",
   "149ffa363168a419": "コーディングエージェントを起動せずに、スレッドのタイトル、コミットメッセージ、その他の短いテキストを作成します。API キーはこの環境に保存されます。",
+  "1e0a645ef3661af3": "サービス",
   "bdbab71cbcc8642a": "API キー (省略可能)",
   "f733ede3caa103f3": "例: ローカルモデル",
   "798d0083bcd7a233": "{count, plural, other {{name} に接続し、{count} 個のモデルが見つかりました。以下のいずれかをこれに切り替えるか、現在の設定のままにしてください。}}",
@@ -11726,6 +11707,7 @@
   "1a31308f0884a68b": "公開 バックエンド リモート ペアリング ローカルマシン インターフェイス ホスト 再起動 expose",
   "92c2528040ca7442": "serve MagicDNS エンドポイント リモート 安全 ネットワーク tailscale",
   "ab23b9c923cc4e80": "Windows Subsystem for Linux ディストリビューション 2 つ目のサーバー プロジェクト 停止 Windows バックエンド 再起動 WSL のみ wsl",
+  "6a50c5ddcef88a5a": "Relay tunnel",
   "814c6f3ba7c29f7c": "マネージドトンネル クラウド 他のデバイス リモート トンネル 上限 T3 Chat tunnel",
   "7029b12d44165556": "新しいデバイスに承認を要求",
   "22060f483f325129": "relay tunnel devices approve deny trust revoke pairing code security account",
@@ -11739,7 +11721,6 @@
   "cbf49f84e7f456e5": "負荷分散",
   "6f1a769805a28197": "自動 マシン 環境 リソース CPU メモリ 容量 優先 重み 共有 プロジェクト automatic machine",
   "563b1163723f019b": "プルリクエストの共有",
-  "ce373af210d0a0fc": "computer use macos デスクトップ スクリーンショット マウス キーボード 操作 自動化 ローカルモデル",
   "724baefb1716842b": "MCP servers",
   "d2c774ca00bdf48f": "model context protocol tools stdio http server",
   "0b86606c0eb49d72": "new model context protocol stdio http command url",
@@ -12534,5 +12515,18 @@
   "27d76249d09eb69f": "レビューガイドの準備ができました",
   "faa3bb26abb39c93": "レビューガイドの作成に失敗しました",
   "b7df38b7d8792d78": "ガイドを開く",
-  "9e91e9a77b664e4e": "レビューガイドを開始できませんでした"
+  "9e91e9a77b664e4e": "レビューガイドを開始できませんでした",
+  "0097072661338235": "ローカルモデルエンドポイントで使用する API 形式。多くのローカルサーバーは Chat Completions を使用します。",
+  "20c9e1eab5e6c080": "ローカルモデル API 形式",
+  "39c867df2123e76b": "Mac Computer Use を有効にする",
+  "4f113bb0bc732b3d": "クリア",
+  "6e3df7cbbed0de1b": "ローカルモデルエンドポイント用の任意の Bearer トークン。Ollama、LM Studio、MLX-LM では空欄のままにしてください。",
+  "81fc2a0e95293bd1": "Mac ローカルモデル用の OpenAI 互換ベース URL（Ollama、LM Studio、MLX-LM）。OpenAI を使う場合は空欄にしてください。",
+  "8d355f1dc4c85468": "Mac Computer Use",
+  "9380737ebe452538": "ローカルモデルエンドポイント",
+  "9bd56873441a6457": "ローカルモデル API キー",
+  "ce373af210d0a0fc": "computer use macos デスクトップ スクリーンショット マウス キーボード 操作 自動化 ローカルモデル",
+  "d8782f1f22735c02": "Responses (/v1/responses)",
+  "ec1f484bb7771550": "Chat Completions (/v1/chat/completions)",
+  "f9eb523d285775ce": "組み込みの macOS スクリーンショット・マウス・キーボード・アプリ操作 MCP ツールをエージェントセッションに公開します（Codex やローカルビジョンモデル対応）。システム設定で画面収録とアクセシビリティの許可が必要です。"
 }

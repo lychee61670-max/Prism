@@ -136,6 +136,7 @@ import {
   resolveRuntimeMode,
   runtimeModeRank,
   taskPrompt,
+  taskReport,
 } from "./delegatedTaskModes.ts";
 import { assertTargetWithinLimits, isLiveCallerShell, threadNotFound } from "./threadAccess.ts";
 import { WITHHELD, withoutWebhookUrlToken } from "../scheduledTasks/webhookUrlToken.ts";
@@ -2025,6 +2026,7 @@ const make = Effect.gen(function* () {
       executedModel: runExecutedModel(childControls, executionRun),
       options: modelSelection.options ?? [],
       summary: derivedResult,
+      ...taskReport(derivedResult, isTerminalTaskStatus(status) ? status : null),
       resultContextTransferId,
       latestTerminalRunId: terminalRun?.id ?? null,
       latestTerminalStatus:
@@ -2223,6 +2225,7 @@ const make = Effect.gen(function* () {
       model: task.model,
       executedModel: task.executedModel ?? null,
       summary: task.result,
+      ...taskReport(task.result, terminal ? status : null),
       resultContextTransferId: null,
       latestTerminalRunId: null,
       latestTerminalStatus: terminal
@@ -2898,6 +2901,16 @@ const make = Effect.gen(function* () {
       };
     }),
     delegateTask: Effect.fn("OrchestratorMcpService.delegateTask")(function* (callerScope, input) {
+      if (
+        input.planStep !== undefined &&
+        (input.planStep.attempt > input.planStep.attempts ||
+          (input.planStep.attempts > 1 && input.isolation !== "worktree"))
+      ) {
+        return yield* failure(
+          "invalid_request",
+          "The attempt number must be within the attempt count. Multiple attempts require worktree isolation.",
+        );
+      }
       const environmentId =
         input.target === undefined
           ? undefined

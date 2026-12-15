@@ -8051,6 +8051,12 @@
     "분 동안 오프라인 상태가 됩니다. 실행 중인 에이전트는 다시 시작할 때 중지됩니다."
   ],
   "c56b618d212bf018": "다시 시작하고 회수",
+  "0c599ce8f1f3544b": "Automatic local execution",
+  "6b9d9c3f2cfd5273": "After you confirm a plan, Codex or Antigravity delegates its steps to this machine and model, then reviews the results in your chat.",
+  "003cb201159f7d7b": "Default local executor",
+  "cf700964c1a1864c": "Configured model unavailable",
+  "657eb717bb4e3b98": "Attempts per step",
+  "fbab057cdf9561ff": "Multiple attempts use separate worktrees. You can request a different count in chat.",
   "6b6ac43d7def4a04": "환경 확인 중…",
   "ec617524d49f21be": "{total}개 중 {failed}개 실패",
   "c3a1c907ccb50ecf": "연결 확인 통과",

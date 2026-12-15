@@ -829,6 +829,11 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("command menu dollar $ slash /")],
   },
   {
+    id: "default-local-executor",
+    title: msg("Default local executor"),
+    to: "/settings/chat",
+  },
+  {
     id: "composer-rich-text",
     title: msg("Rich text composer"),
     to: "/settings/chat",
