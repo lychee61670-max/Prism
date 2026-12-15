@@ -332,7 +332,10 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
       }
       carryFanoutSelections(currentDraft, target.environmentId);
       const projectRef = scopeProjectRef(target.environmentId, project.id);
-      if (activeProjectIsScratch) {
+      const currentIsScratchFallback = logicalProjectEnvironments.some(
+        (env) => env.environmentId === currentDraft.environmentId && env.isScratchFallback,
+      );
+      if (activeProjectIsScratch && !currentIsScratchFallback) {
         setLogicalProjectDraftThreadId(
           deriveLogicalProjectKeyFromSettings(project, projectGroupingSettings),
           projectRef,

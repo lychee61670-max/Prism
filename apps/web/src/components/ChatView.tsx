@@ -1320,6 +1320,7 @@ export default function ChatView(props: ChatViewProps) {
     activeProject,
     activeProjectIsScratch && draftId !== null,
     draftId !== null,
+    draftThread?.logicalProjectKey ?? null,
   );
   const hasMultipleEnvironments = logicalProjectEnvironments.length > 1;
   const matchingProjectEnvironmentCount = logicalProjectEnvironments.filter(
