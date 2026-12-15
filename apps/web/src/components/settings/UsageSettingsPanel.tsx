@@ -62,7 +62,7 @@ function ProviderUsageRows({ provider }: { readonly provider: ServerProvider }) 
                 : undefined
             }
             control={
-              <div className="flex items-center gap-2.5">
+              <div className="flex items-center gap-2">
                 <div
                   className="shrink-0"
                   role="meter"
@@ -72,27 +72,30 @@ function ProviderUsageRows({ provider }: { readonly provider: ServerProvider }) 
                   aria-valuenow={remaining}
                   aria-valuetext={valueText}
                 >
-                  <svg aria-hidden viewBox="0 0 24 24" className="size-6 -rotate-90" fill="none">
-                    <circle cx="12" cy="12" r="9" strokeWidth="2" className="stroke-border" />
+                  <svg aria-hidden viewBox="0 0 32 32" className="size-8 -rotate-90" fill="none">
+                    <circle
+                      cx="16"
+                      cy="16"
+                      r="13"
+                      strokeWidth="2.5"
+                      className="stroke-foreground/15"
+                    />
                     {remaining > 0 ? (
                       <circle
                         data-testid="quota-arc"
-                        cx="12"
-                        cy="12"
-                        r="9"
+                        cx="16"
+                        cy="16"
+                        r="13"
                         pathLength="100"
-                        strokeWidth="2"
+                        strokeWidth="2.5"
                         strokeLinecap="round"
                         strokeDasharray={`${remaining} 100`}
-                        className="stroke-muted-foreground/65"
+                        className="stroke-foreground/50"
                       />
                     ) : null}
                   </svg>
                 </div>
-                <span
-                  aria-hidden
-                  className="min-w-[5rem] text-end text-sm font-medium tabular-nums"
-                >
+                <span aria-hidden className="text-sm font-medium tabular-nums">
                   {valueText}
                 </span>
               </div>
