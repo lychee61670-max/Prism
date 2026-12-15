@@ -11,7 +11,7 @@ import { useEnvironmentQuery } from "~/state/query";
 import { useEnvironmentScope } from "~/state/session";
 import { isWslSettingsRowVisible } from "./ConnectionsSettings.logic";
 import { isProviderSettingsEnvironmentAvailable } from "./ProviderSettingsPanel.logic";
-import { useSettingsScope } from "./SettingsScopeContext";
+import { useOptionalSettingsScope } from "./SettingsScopeContext";
 import {
   filterAvailableSettingsSearchItems,
   hasComputerUseInSettingsScope,
@@ -28,7 +28,7 @@ export function useHasSecretProvidersEnvironment() {
 
 export function useAvailableSettingsSearchItems() {
   const { environments } = useEnvironments();
-  const { search, scope } = useSettingsScope();
+  const settingsScope = useOptionalSettingsScope();
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   // Explicit booleans keep flags out of the filter cache so environment updates do not rebuild the list.
   const hasEnvironment =
@@ -86,8 +86,7 @@ export function useAvailableSettingsSearchItems() {
     hasFastWorktreeCheckoutEnvironment,
     hasAgentFeedbackEnvironment,
     hasComputerUseEnvironment: hasComputerUseInSettingsScope(
-      search,
-      scope,
+      settingsScope,
       environments,
       primaryEnvironmentId,
     ),

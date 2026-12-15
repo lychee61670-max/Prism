@@ -1621,11 +1621,16 @@ interface ComputerUseSearchEnvironment extends AutoSettlementSearchEnvironment {
 }
 
 export function hasComputerUseInSettingsScope(
-  search: SettingsScopeSearch,
-  scope: ResolvedSettingsScope,
+  selection: { readonly search: SettingsScopeSearch; readonly scope: ResolvedSettingsScope } | null,
   environments: readonly ComputerUseSearchEnvironment[],
   primaryEnvironmentId: EnvironmentId | null,
 ): boolean {
+  const supportsComputerUse = ({ connection, serverConfig }: ComputerUseSearchEnvironment) =>
+    connection.phase === "connected" &&
+    serverConfig?.mcpServerSettings === true &&
+    serverConfig.environment.platform.os === "darwin";
+  if (selection === null) return environments.some(supportsComputerUse);
+  const { search, scope } = selection;
   if (scope.kind === "unavailable") return false;
   const { machine } = selectSingleEnvironmentScope(
     search,
@@ -1634,11 +1639,7 @@ export function hasComputerUseInSettingsScope(
     primaryEnvironmentId,
   );
   const selected = environments.find((environment) => environment.environmentId === machine);
-  return (
-    selected?.connection.phase === "connected" &&
-    selected.serverConfig?.mcpServerSettings === true &&
-    selected.serverConfig.environment.platform.os === "darwin"
-  );
+  return selected !== undefined && supportsComputerUse(selected);
 }
 
 export function getThreadAutoSettlementSearchAvailability(

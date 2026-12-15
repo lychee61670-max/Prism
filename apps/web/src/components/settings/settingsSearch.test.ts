@@ -231,8 +231,11 @@ describe("searchSettings", () => {
       const search = { machine };
       const scope = resolveSettingsScope(search, [], environments);
       expect(
-        hasComputerUseInSettingsScope(search, scope, environments, EnvironmentId.make(primary)),
+        hasComputerUseInSettingsScope({ search, scope }, environments, EnvironmentId.make(primary)),
       ).toBe(supported);
+      expect(hasComputerUseInSettingsScope(null, environments, EnvironmentId.make(primary))).toBe(
+        true,
+      );
     },
   );
 
