@@ -279,45 +279,6 @@ function runJxa<T>(script: string, payload?: unknown): Effect.Effect<T, Computer
   );
 }
 
-function writeClipboard(text: string): Effect.Effect<void, ComputerUseToolError> {
-  return Effect.tryPromise({
-    try: () =>
-      new Promise<void>((resolve, reject) => {
-        const child = NodeChildProcess.spawn("/usr/bin/pbcopy", [], {
-          stdio: ["pipe", "ignore", "pipe"],
-        });
-        let stderr = "";
-        child.stderr.on("data", (chunk: Buffer) => {
-          stderr += chunk.toString("utf8");
-        });
-        child.on("error", reject);
-        child.on("close", (code) => {
-          if (code === 0) resolve();
-          else reject(new Error(stderr.trim() || `pbcopy exited with code ${code}`));
-        });
-        child.stdin.end(text, "utf8");
-      }),
-    catch: (cause) =>
-      new ComputerUseToolError({
-        code: "execution_failed",
-        message: `Failed to write clipboard: ${cause instanceof Error ? cause.message : String(cause)}`,
-      }),
-  });
-}
-
-function readClipboard(): Effect.Effect<string | null> {
-  return Effect.tryPromise({
-    try: async () => {
-      const { stdout } = await execFileAsync("/usr/bin/pbpaste", [], {
-        timeout: 3_000,
-        maxBuffer: 4 * 1024 * 1024,
-      });
-      return stdout;
-    },
-    catch: () => null,
-  }).pipe(Effect.orElseSucceed(() => null));
-}
-
 const JXA_SCREEN_INFO = `
 ObjC.import("CoreGraphics");
 ObjC.import("AppKit");
@@ -434,6 +395,61 @@ if (!$.AXIsProcessTrusted()) {
   const up = $.CGEventCreateKeyboardEvent(null, INPUT.keyCode, false);
   if (mask) $.CGEventSetFlags(up, mask);
   $.CGEventPost($.kCGHIDEventTap, up);
+  JSON.stringify({ ok: true });
+}
+`;
+
+const JXA_TYPE_TEXT = `
+ObjC.import("AppKit");
+ObjC.import("CoreGraphics");
+if (!$.AXIsProcessTrusted()) {
+  JSON.stringify({ ok: false, error: "accessibility_denied" });
+} else {
+  const pb = $.NSPasteboard.generalPasteboard;
+  const savedItems = [];
+  const existing = pb.pasteboardItems;
+  if (existing) {
+    const itemCount = existing.count;
+    for (let i = 0; i < itemCount; i++) {
+      const item = existing.objectAtIndex(i);
+      const types = item.types;
+      const entries = [];
+      const typeCount = types ? types.count : 0;
+      for (let j = 0; j < typeCount; j++) {
+        const typeName = types.objectAtIndex(j);
+        const data = item.dataForType(typeName);
+        if (data) {
+          entries.push({ type: typeName, data: $.NSData.dataWithData(data) });
+        }
+      }
+      if (entries.length > 0) savedItems.push(entries);
+    }
+  }
+  try {
+    pb.clearContents;
+    pb.setStringForType(INPUT.text, $.NSPasteboardTypeString);
+    const down = $.CGEventCreateKeyboardEvent(null, INPUT.keyCode, true);
+    $.CGEventSetFlags(down, $.kCGEventFlagMaskCommand);
+    $.CGEventPost($.kCGHIDEventTap, down);
+    delay(0.02);
+    const up = $.CGEventCreateKeyboardEvent(null, INPUT.keyCode, false);
+    $.CGEventSetFlags(up, $.kCGEventFlagMaskCommand);
+    $.CGEventPost($.kCGHIDEventTap, up);
+    delay(0.06);
+  } finally {
+    pb.clearContents;
+    if (savedItems.length > 0) {
+      const restored = $.NSMutableArray.array;
+      for (const entries of savedItems) {
+        const newItem = $.NSPasteboardItem.alloc.init;
+        for (const entry of entries) {
+          newItem.setDataForType(entry.data, entry.type);
+        }
+        restored.addObject(newItem);
+      }
+      pb.writeObjects(restored);
+    }
+  }
   JSON.stringify({ ok: true });
 }
 `;
@@ -671,22 +687,18 @@ export const makeMacComputerUseService = (): ComputerUseServiceShape => {
       });
     }
 
-    // Paste via macOS clipboard so Unicode / CJK / multi-line text works reliably across all apps.
-    const previousClipboard = yield* readClipboard();
-    yield* writeClipboard(input.text);
-    const pasteResult = yield* pressKey({
+    // Paste via NSPasteboard preserving all original pasteboard items/types (files, images, rich text)
+    // so Unicode / CJK / multi-line text works reliably without losing non-text clipboard contents.
+    const result = yield* runJxa<{ readonly ok: boolean; readonly error?: string }>(JXA_TYPE_TEXT, {
+      text: input.text,
       keyCode: MAC_KEYCODES.v!,
-      keyName: "v",
-      modifiers: ["cmd"],
-    }).pipe(
-      Effect.tap(() => Effect.sleep(Duration.millis(60))),
-      Effect.ensuring(
-        previousClipboard !== null
-          ? writeClipboard(previousClipboard).pipe(Effect.ignore)
-          : Effect.void,
-      ),
-    );
-    void pasteResult;
+    });
+    if (!result.ok) {
+      return yield* new ComputerUseToolError({
+        code: "permission_denied",
+        message: ACCESSIBILITY_DENIED_MESSAGE,
+      });
+    }
 
     return {
       ok: true as const,
