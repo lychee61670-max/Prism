@@ -530,6 +530,8 @@ const makeContextHandoffService = Effect.fn("orchestrationV2.ContextHandoffServi
         ...input,
         threadId: input.sourceThreadId ?? input.threadId,
       });
+      const summaryBudget = Math.min(2_000, tokenCap);
+      const summaryItemLimit = Math.min(600, Math.floor(summaryBudget / 2));
       const selected = selectHistory({
         messages: input.items.flatMap((item) => {
           const message = historicalMessage(item);
@@ -542,13 +544,17 @@ const makeContextHandoffService = Effect.fn("orchestrationV2.ContextHandoffServi
             : [
                 {
                   ...message,
-                  ...(input.summaryOnly ? { text: compactText(message.text, 600) } : {}),
+                  ...(input.summaryOnly
+                    ? { text: compactText(message.text, summaryItemLimit) }
+                    : {}),
                   ...(item.runId === null ? {} : { runStatus: runStatuses.get(item.runId) }),
                 },
               ];
         }),
         coverage,
-        budget: input.summaryOnly ? Math.min(2_000, tokenCap) : tokenCap,
+        ...(input.summaryOnly
+          ? { budget: summaryBudget, budgetUnit: "summary_tokens" }
+          : { budget: tokenCap }),
       });
       return {
         id: handoffId,
