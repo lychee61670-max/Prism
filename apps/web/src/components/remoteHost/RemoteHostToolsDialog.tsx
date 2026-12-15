@@ -385,7 +385,7 @@ export function RemoteHostToolsDialogHost() {
       const file = new File([blob], `${safeLabel}-desktop-${timestamp}.${ext}`, {
         type: screenshot.mimeType,
       });
-      if (dispatchRemoteChatAttachment(file)) {
+      if (await dispatchRemoteChatAttachment(file)) {
         setOpen(false);
         toastManager.add({
           type: "success",

@@ -315,7 +315,7 @@ function consumePasteAsTextShortcut(deadline: { current: number }): boolean {
 export interface ChatComposerHandle {
   focusAtEnd: () => void;
   focusAt: (cursor: number) => void;
-  addDroppedFiles: (files: File[]) => void;
+  addDroppedFiles: (files: File[]) => Promise<boolean>;
   addDroppedFolders: (folders: File[]) => void;
   hasPendingAttachments: () => boolean;
   insertTextAtEnd: (
@@ -3310,11 +3310,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       focusAt: (cursor: number) => {
         composerEditorRef.current?.focusAt(cursor);
       },
-      addDroppedFiles: (files: File[]) => {
-        void addComposerAttachments(files).then((inserted) => {
+      addDroppedFiles: (files: File[]) =>
+        addComposerAttachments(files).then((inserted) => {
           if (!inserted) focusComposer();
-        });
-      },
+          return inserted;
+        }),
       addDroppedFolders: addComposerFoldersStable,
       hasPendingAttachments: () =>
         countPreparingComposerImages(attachmentTargetKey) > 0 ||

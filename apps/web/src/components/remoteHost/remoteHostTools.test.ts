@@ -110,24 +110,29 @@ describe("remote host capability helpers", () => {
 });
 
 describe("remoteHostToolsBus chat composer bridge", () => {
-  it("dispatches screenshots and paths to the active composer and cleans up on unsubscribe", () => {
+  it("dispatches screenshots and paths to the active composer and propagates rejection", async () => {
     expect(hasActiveRemoteChatComposer()).toBe(false);
     const file = new File(["png"], "mac-desktop.png", { type: "image/png" });
-    expect(dispatchRemoteChatAttachment(file)).toBe(false);
+    expect(await dispatchRemoteChatAttachment(file)).toBe(false);
     expect(dispatchRemoteChatPathInsert("/Users/sylvian/Desktop")).toBe(false);
 
-    const onAttach = vi.fn();
-    const onPath = vi.fn();
+    const onAttach = vi.fn(async () => true);
+    const onPath = vi.fn(() => true);
     const unsubAttach = subscribeRemoteChatAttachment(onAttach);
     const unsubPath = subscribeRemoteChatPathInsert(onPath);
 
     try {
       expect(hasActiveRemoteChatComposer()).toBe(true);
-      expect(dispatchRemoteChatAttachment(file)).toBe(true);
+      expect(await dispatchRemoteChatAttachment(file)).toBe(true);
       expect(onAttach).toHaveBeenCalledWith(file);
 
       expect(dispatchRemoteChatPathInsert("C:\\Users\\Sylvian\\Documents")).toBe(true);
       expect(onPath).toHaveBeenCalledWith("C:\\Users\\Sylvian\\Documents");
+
+      onAttach.mockResolvedValueOnce(false);
+      onPath.mockReturnValueOnce(false);
+      expect(await dispatchRemoteChatAttachment(file)).toBe(false);
+      expect(dispatchRemoteChatPathInsert("C:\\Users\\Sylvian\\Documents")).toBe(false);
     } finally {
       unsubAttach();
       unsubPath();

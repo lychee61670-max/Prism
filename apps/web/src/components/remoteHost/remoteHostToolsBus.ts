@@ -10,8 +10,8 @@ export interface OpenRemoteHostToolsRequest {
 }
 
 type RemoteHostToolsListener = (request: OpenRemoteHostToolsRequest) => void;
-type RemoteChatAttachmentListener = (file: File) => void;
-type RemoteChatPathInsertListener = (path: string) => void;
+type RemoteChatAttachmentListener = (file: File) => Promise<boolean> | boolean;
+type RemoteChatPathInsertListener = (path: string) => boolean;
 type ActiveComposerChangeListener = () => void;
 
 const listeners = new Set<RemoteHostToolsListener>();
@@ -66,13 +66,12 @@ export function subscribeRemoteChatAttachment(listener: RemoteChatAttachmentList
   };
 }
 
-export function dispatchRemoteChatAttachment(file: File): boolean {
+export async function dispatchRemoteChatAttachment(file: File): Promise<boolean> {
   if (chatAttachmentListeners.size === 0) return false;
   // Deliver to the most recently mounted active composer.
   const latest = Array.from(chatAttachmentListeners).at(-1);
   if (!latest) return false;
-  latest(file);
-  return true;
+  return Boolean(await latest(file));
 }
 
 export function subscribeRemoteChatPathInsert(listener: RemoteChatPathInsertListener): () => void {
@@ -88,6 +87,5 @@ export function dispatchRemoteChatPathInsert(path: string): boolean {
   if (chatPathInsertListeners.size === 0) return false;
   const latest = Array.from(chatPathInsertListeners).at(-1);
   if (!latest) return false;
-  latest(path);
-  return true;
+  return latest(path);
 }

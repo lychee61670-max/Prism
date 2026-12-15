@@ -2022,15 +2022,24 @@ export default function ChatView(props: ChatViewProps) {
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribe active chat composer to Remote Desktop & Files actions
   useEffect(() => {
     if (embedded) return undefined;
-    const unsubscribeAttachment = subscribeRemoteChatAttachment((file) => {
-      composerRef.current?.addDroppedFiles([file]);
-      scheduleComposerFocusStable();
+    const unsubscribeAttachment = subscribeRemoteChatAttachment(async (file) => {
+      const composer = composerRef.current;
+      if (!composer) return false;
+      const attached = await composer.addDroppedFiles([file]);
+      if (attached) {
+        scheduleComposerFocusStable();
+      }
+      return attached;
     });
     const unsubscribePath = subscribeRemoteChatPathInsert((remotePath) => {
       const formatted = /\s/.test(remotePath) ? `"${remotePath}"` : remotePath;
-      if (composerRef.current?.insertTextAtEnd(formatted, { ensureLeadingBoundary: true })) {
+      const inserted = Boolean(
+        composerRef.current?.insertTextAtEnd(formatted, { ensureLeadingBoundary: true }),
+      );
+      if (inserted) {
         scheduleComposerFocusStable();
       }
+      return inserted;
     });
     return () => {
       unsubscribeAttachment();
