@@ -239,6 +239,21 @@ describe("pools", () => {
   };
   const laptop = { entry: { target: { label: "Laptop" } } };
 
+  it("retains accounts with a balance but no percentage windows", () => {
+    const native = provider({
+      driver: ProviderDriverKind.make("deepseek"),
+      instanceId: ProviderInstanceId.make("deepseek"),
+      usageLimits: { checkedAt, windows: [], balances: [{ currency: "USD", amount: "0.00" }] },
+    });
+    const input = new Map([
+      [EnvironmentId.make("env-a"), { ...laptop, serverConfig: { providers: [native] } }],
+    ]);
+    const accounts = collectLimitAccounts(input);
+    expect(accounts).toHaveLength(1);
+    expect(accounts[0]?.limits.balances).toEqual([{ currency: "USD", amount: "0.00" }]);
+    expect(collectLimitPools(accounts, Date.parse(checkedAt))[0]?.windows).toEqual([]);
+  });
+
   it("merges one account reported natively on two environments and by a hub into one entry", () => {
     const native = provider({
       driver: claude,

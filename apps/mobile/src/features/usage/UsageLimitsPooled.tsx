@@ -7,6 +7,7 @@ import {
   collectLimitAccounts,
   collectLimitPools,
   displayLimitWindows,
+  formatAccountBalances,
   paceRemainingPercent,
   remainingPercent,
   type LimitAccount,
@@ -510,6 +511,24 @@ export function UsageLimitsSection({
                   {providerClients.get(pool.driver)?.label ?? pool.driver}
                 </Text>
               </View>
+              {pool.accounts.map((account) =>
+                account.limits.balances ? (
+                  <View
+                    key={account.key}
+                    className="gap-1 rounded-xl border border-border-subtle p-4"
+                  >
+                    <Text className="text-sm font-t3-medium text-foreground">
+                      {accountName(account, m)}
+                    </Text>
+                    <Text className="text-xs text-foreground-muted">
+                      {account.environments.map(({ label }) => label).join(" · ")}
+                    </Text>
+                    <Text className="text-sm text-foreground">
+                      {gt("Account balance")}: {formatAccountBalances(account.limits.balances)}
+                    </Text>
+                  </View>
+                ) : null,
+              )}
               {windows.map((window) => {
                 const details =
                   pool.driver === "cursor"

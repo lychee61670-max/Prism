@@ -747,7 +747,13 @@ function limitsNotice(limits: ServerProviderUsageLimits): string | null {
   if (limits.unavailable?.reason === "probeFailed") {
     return limits.unavailable.message ?? "Could not read limits.";
   }
-  return limits.windows.length === 0 ? "No limits reported." : null;
+  return limits.windows.length === 0 && !limits.balances?.length ? "No limits reported." : null;
+}
+
+export function formatAccountBalances(
+  balances: NonNullable<ServerProviderUsageLimits["balances"]>,
+): string {
+  return balances.map(({ currency, amount }) => `${currency} ${amount}`).join(" · ");
 }
 
 export function remainingPercent(window: ServerProviderUsageWindow): number {
@@ -1011,7 +1017,7 @@ export function collectProviderUsageLimits(
   const nativeAccountKeys = new Set(
     native.flatMap(({ usage: { provider, limits } }) => {
       const key = resolveKey(nativeReport(provider));
-      return key && limits.windows.length && !limits.unavailable ? [key] : [];
+      return key && limitsNotice(limits) === null ? [key] : [];
     }),
   );
   const accounts: Array<UsageLimitsReport["accounts"][number]> = [];

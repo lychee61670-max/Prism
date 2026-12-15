@@ -48,7 +48,7 @@ const isLoopbackHostname = (hostname: string): boolean => {
   );
 };
 
-export const allowsBearerTokenForEndpoint = (baseUrl: string): boolean => {
+const allowsBearerTokenForEndpoint = (baseUrl: string): boolean => {
   const parsed = URL.parse(baseUrl);
   if (!parsed) return false;
   if (parsed.protocol === "https:") return true;

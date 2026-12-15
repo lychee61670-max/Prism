@@ -10,12 +10,13 @@ import {
   type ServerProviderDraft,
   type ServerProviderPresentation,
 } from "@t3tools/provider-core/server/snapshotProbe";
-import type { DeepSeekSettings } from "../settings.ts";
-import { listDeepSeekModels, resolveDeepSeekConnection } from "./client.ts";
+import { makeUnavailableUsageLimits } from "@t3tools/provider-core/server/usageLimits";
+import { DEFAULT_DEEPSEEK_BASE_URL, type DeepSeekSettings } from "../settings.ts";
+import { listDeepSeekModels, readDeepSeekBalances, resolveDeepSeekConnection } from "./client.ts";
 import { buildDeepSeekModels } from "./models.ts";
 
 const DEEPSEEK_DRIVER = ProviderDriverKind.make("deepseek");
-const MODELS_PROBE_TIMEOUT = Duration.seconds(10);
+const API_PROBE_TIMEOUT = Duration.seconds(10);
 
 export const DEEPSEEK_PRESENTATION: ServerProviderPresentation = {
   displayName: "DeepSeek",
@@ -138,9 +139,20 @@ export const checkDeepSeekProviderStatus = Effect.fn("checkDeepSeekProviderStatu
     });
   }
 
-  const probeOutcome = yield* listDeepSeekModels(connection).pipe(
-    Effect.timeoutOption(MODELS_PROBE_TIMEOUT),
-    Effect.result,
+  const nativeEndpoint =
+    connection.baseUrl === DEFAULT_DEEPSEEK_BASE_URL ||
+    connection.baseUrl === `${DEFAULT_DEEPSEEK_BASE_URL}/v1`;
+  const [probeOutcome, balances] = yield* Effect.all(
+    [
+      listDeepSeekModels(connection).pipe(Effect.timeoutOption(API_PROBE_TIMEOUT), Effect.result),
+      nativeEndpoint
+        ? readDeepSeekBalances(connection.apiKey).pipe(
+            Effect.timeoutOption(API_PROBE_TIMEOUT),
+            Effect.orElseSucceed(Option.none),
+          )
+        : Effect.succeedNone,
+    ],
+    { concurrency: 2 },
   );
 
   if (probeOutcome._tag === "Failure") {
@@ -203,6 +215,13 @@ export const checkDeepSeekProviderStatus = Effect.fn("checkDeepSeekProviderStatu
         type: "apiKey",
         label: "API key",
       },
+      ...(nativeEndpoint
+        ? {
+            usageLimits: Option.isSome(balances)
+              ? { checkedAt, windows: [], balances: balances.value }
+              : makeUnavailableUsageLimits({ checkedAt, reason: "probeFailed" }),
+          }
+        : {}),
     },
   });
 });
