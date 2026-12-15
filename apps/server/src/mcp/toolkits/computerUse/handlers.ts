@@ -22,42 +22,42 @@ const requireComputerUseAccess = Effect.gen(function* () {
 });
 
 const handlers = {
-  computer_screenshot: McpToolAccess.actsAsCaller((input) =>
+  computer_screenshot: McpToolAccess.actsAsFullAccessCaller((input) =>
     Effect.gen(function* () {
       const scope = yield* requireComputerUseAccess;
       const computerUse = yield* MacComputerUseService.ComputerUseService;
       return yield* computerUse.screenshot(input, scope.thread?.threadId);
     }),
   ),
-  computer_mouse: McpToolAccess.actsAsCaller((input) =>
+  computer_mouse: McpToolAccess.actsAsFullAccessCaller((input) =>
     Effect.gen(function* () {
       const scope = yield* requireComputerUseAccess;
       const computerUse = yield* MacComputerUseService.ComputerUseService;
       return yield* computerUse.mouse(input, scope.thread?.threadId);
     }),
   ),
-  computer_keyboard: McpToolAccess.actsAsCaller((input) =>
+  computer_keyboard: McpToolAccess.actsAsFullAccessCaller((input) =>
     Effect.gen(function* () {
       yield* requireComputerUseAccess;
       const computerUse = yield* MacComputerUseService.ComputerUseService;
       return yield* computerUse.keyboard(input);
     }),
   ),
-  computer_screen_info: McpToolAccess.actsAsCaller((input) =>
+  computer_screen_info: McpToolAccess.actsAsFullAccessCaller((input) =>
     Effect.gen(function* () {
       yield* requireComputerUseAccess;
       const computerUse = yield* MacComputerUseService.ComputerUseService;
       return yield* computerUse.screenInfo(input);
     }),
   ),
-  computer_app: McpToolAccess.actsAsCaller((input) =>
+  computer_app: McpToolAccess.actsAsFullAccessCaller((input) =>
     Effect.gen(function* () {
       yield* requireComputerUseAccess;
       const computerUse = yield* MacComputerUseService.ComputerUseService;
       return yield* computerUse.app(input);
     }),
   ),
-  computer_wait: McpToolAccess.actsAsCaller((input) =>
+  computer_wait: McpToolAccess.actsAsFullAccessCaller((input) =>
     Effect.gen(function* () {
       yield* requireComputerUseAccess;
       const computerUse = yield* MacComputerUseService.ComputerUseService;

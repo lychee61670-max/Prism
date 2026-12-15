@@ -166,6 +166,24 @@ export const actsAsCaller = <P, A, E, R>(handle: (params: P) => Effect.Effect<A,
     undefined,
   );
 
+const fullAccessCallerRequired =
+  "Controlling the host desktop needs a live full-access/default calling thread.";
+const controlsHostDesktop = "control the host desktop";
+
+export const actsAsFullAccessCaller = <P, A, E, R>(handle: (params: P) => Effect.Effect<A, E, R>) =>
+  declare(
+    (params: P) =>
+      requireThreadCaller.pipe(
+        Effect.andThen(writingCaller),
+        Effect.tap((caller) => assertNotLinked(caller, controlsHostDesktop)),
+        Effect.tap((caller) =>
+          assertFullAccessNamingLink(caller, fullAccessCallerRequired, controlsHostDesktop),
+        ),
+        Effect.flatMap(() => handle(params)),
+      ),
+    undefined,
+  );
+
 /**
  * Changes something that belongs to no thread, such as a pending upload or a
  * scheduled task. Work a linked environment started may not: none of it
