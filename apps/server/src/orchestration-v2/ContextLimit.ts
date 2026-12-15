@@ -1,7 +1,7 @@
-import type { ThreadTokenUsageSnapshot } from "@t3tools/contracts";
+import type { OrchestrationV2ProviderTurnTokenUsage } from "@t3tools/contracts";
 
 export function isContextLimitReached(
-  usage: Pick<ThreadTokenUsageSnapshot, "usedTokens" | "maxTokens"> | null | undefined,
+  usage: Pick<OrchestrationV2ProviderTurnTokenUsage, "usedTokens" | "maxTokens"> | undefined,
   threshold: number,
 ): boolean {
   return (
