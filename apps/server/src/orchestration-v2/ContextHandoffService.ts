@@ -108,7 +108,10 @@ export class ContextHandoffServiceV2 extends Context.Service<
 >()("t3/orchestration-v2/ContextHandoffService/ContextHandoffServiceV2") {}
 
 function compactText(text: string, maxLength = 240): string {
-  const compacted = text.replace(/\s+/g, " ").trim();
+  return clipText(text.replace(/\s+/g, " ").trim(), maxLength);
+}
+
+function clipText(compacted: string, maxLength: number): string {
   if (compacted.length <= maxLength) {
     return compacted;
   }
@@ -535,21 +538,26 @@ const makeContextHandoffService = Effect.fn("orchestrationV2.ContextHandoffServi
       const selected = selectHistory({
         messages: input.items.flatMap((item) => {
           const message = historicalMessage(item);
-          return message === null ||
+          if (
+            message === null ||
             (input.summaryOnly &&
               item.type !== "user_message" &&
               item.type !== "assistant_message" &&
               item.type !== "file_change")
-            ? []
-            : [
-                {
-                  ...message,
-                  ...(input.summaryOnly
-                    ? { text: compactText(message.text, summaryItemLimit) }
-                    : {}),
-                  ...(item.runId === null ? {} : { runStatus: runStatuses.get(item.runId) }),
-                },
-              ];
+          )
+            return [];
+          const content = input.summaryOnly
+            ? message.text.replace(/\s+/g, " ").trim()
+            : message.text;
+          const text = input.summaryOnly ? clipText(content, summaryItemLimit) : content;
+          return [
+            {
+              ...message,
+              text,
+              ...(text === content ? {} : { truncated: true as const }),
+              ...(item.runId === null ? {} : { runStatus: runStatuses.get(item.runId) }),
+            },
+          ];
         }),
         coverage,
         ...(input.summaryOnly
