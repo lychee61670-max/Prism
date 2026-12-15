@@ -277,7 +277,11 @@ import { canShareWithGuestAtom } from "./chat/guestShareAvailability";
 import { openGuestShareDialog } from "./chat/guestShareDialogState";
 import { openUseInAnotherApp } from "./mcp/UseInAnotherAppDialog";
 import { ProjectContentSearchDialog } from "./search/ProjectContentSearchDialog";
-import { settingsForThisPlatform, SETTINGS_SECTION_LABELS } from "./settings/settingsSearch";
+import {
+  settingsForThisPlatform,
+  SETTINGS_SECTION_LABELS,
+  supportsComputerUse,
+} from "./settings/settingsSearch";
 import { primaryServerKeybindingsAtom } from "../state/server";
 import { resolveShortcutCommand, threadJumpIndexFromCommand } from "../keybindings";
 import { CommandDialog, CommandDialogPopup, CommandFooterAction } from "./ui/command";
@@ -1781,6 +1785,26 @@ function OpenCommandPaletteDialog(props: {
     },
   });
 
+  if (environments.some(supportsComputerUse)) {
+    actionItems.push({
+      kind: "action",
+      value: "action:computer-use",
+      searchTerms: [
+        "computer use",
+        "screenshot",
+        "mouse",
+        "keyboard",
+        "desktop",
+        gt("Computer Use"),
+      ],
+      title: gt("Open Computer Use"),
+      icon: <MonitorIcon className={ITEM_ICON_CLASS} />,
+      run: async () => {
+        await navigate({ to: "/computer-use" });
+      },
+    });
+  }
+
   for (const direction of [1, -1] as const) {
     const title =
       direction === 1 ? gt("Focus Next Workspace Area") : gt("Focus Previous Workspace Area");
@@ -1928,38 +1952,37 @@ function OpenCommandPaletteDialog(props: {
   // word starts and typo tolerance as threads.
   const settingsSearchItems: CommandPaletteActionItem[] = settingsForThisPlatform(
     availableSettingsSearchItems,
-  ).map((item) => ({
-    kind: "action",
-    value: `setting:${item.id}`,
-    // Matches the English and the displayed language, like the settings search.
-    searchTerms: [
-      item.title,
-      SETTINGS_SECTION_LABELS[item.to],
-      ...(item.searchTerms ?? []),
-    ].flatMap((term) => [messages(term), decodeMsg(term)]),
-    title: messages(item.title),
-    ...(item.page
-      ? {}
-      : {
-          description: gt("Settings · {section}", {
-            section: messages(SETTINGS_SECTION_LABELS[item.to]),
+  )
+    // Settings results that open their own page are listed as palette actions instead.
+    .filter((item) => item.page === undefined)
+    .map((item) => ({
+      kind: "action",
+      value: `setting:${item.id}`,
+      // Matches the English and the displayed language, like the settings search.
+      searchTerms: [
+        item.title,
+        SETTINGS_SECTION_LABELS[item.to],
+        ...(item.searchTerms ?? []),
+      ].flatMap((term) => [messages(term), decodeMsg(term)]),
+      title: messages(item.title),
+      ...(item.page
+        ? {}
+        : {
+            description: gt("Settings · {section}", {
+              section: messages(SETTINGS_SECTION_LABELS[item.to]),
+            }),
           }),
-        }),
-    ...(item.secondary ? { secondary: true } : {}),
-    icon: <SettingsIcon className={ITEM_ICON_CLASS} />,
-    run: async () => {
-      if (item.page) {
-        await navigate({ to: item.page });
-        return;
-      }
-      await navigate({
-        to: item.to,
-        hash: item.targetId ?? item.id,
-        replace: pathname === item.to,
-        hashScrollIntoView: false,
-      });
-    },
-  }));
+      ...(item.secondary ? { secondary: true } : {}),
+      icon: <SettingsIcon className={ITEM_ICON_CLASS} />,
+      run: async () => {
+        await navigate({
+          to: item.to,
+          hash: item.targetId ?? item.id,
+          replace: pathname === item.to,
+          hashScrollIntoView: false,
+        });
+      },
+    }));
   const sourceSelectionViewValue =
     addProjectEnvironmentId === null ? null : `sources:${addProjectEnvironmentId}`;
   const activeGroups =

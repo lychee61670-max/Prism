@@ -267,15 +267,15 @@ it("tells screen readers whether a new project will be published", async () => {
   await expect.element(option).toHaveAttribute("aria-checked", "true");
 });
 
-it("opens the Computer Use page from its settings result", async () => {
+it("opens the Computer Use page from its palette action", async () => {
   setup();
   scopes.hasMac = true;
   try {
     await using screen = await render(<CommandPalette>{null}</CommandPalette>, {
       router: "/settings/providers",
     });
-    await act(() => openCommandPalette({ query: "Computer Use" }));
-    await page.getByRole("option", { name: /^Computer Use/ }).click();
+    await act(() => openCommandPalette({ query: "Open Computer Use" }));
+    await page.getByRole("option", { name: /^Open Computer Use/ }).click();
 
     await vi.waitFor(() => {
       expect(screen.router?.state.location.pathname).toBe("/computer-use");
