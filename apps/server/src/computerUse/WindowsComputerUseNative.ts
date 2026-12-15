@@ -206,12 +206,12 @@ namespace RelayComputerUse {
       return Send(MouseInput(up, 0, 0, 0));
     }
 
-    // Reads the user's "lines per notch" from the registry; SystemParametersInformation
+    // Reads the user's lines/chars per wheel notch from the registry; SystemParametersInformation
     // is not exported by user32 on every Windows SKU.
-    static int WheelAmount(int lines) {
+    static int WheelAmount(int lines, string setting) {
       int linesPerNotch = 3;
       try {
-        object value = Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Control Panel\Desktop", "WheelScrollLines", "3");
+        object value = Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Control Panel\Desktop", setting, "3");
         int parsed;
         if (value != null && int.TryParse(value.ToString(), out parsed) && parsed > 0 && parsed <= 100) linesPerNotch = parsed;
       } catch { }
@@ -247,8 +247,8 @@ namespace RelayComputerUse {
             break;
           case "scroll":
             if (moveBeforeScroll) { ok &= MoveTo(x, y); Thread.Sleep(10); }
-            if (deltaY != 0) ok &= Send(MouseInput(MOUSEEVENTF_WHEEL, 0, 0, unchecked((uint)WheelAmount(deltaY))));
-            if (deltaX != 0) ok &= Send(MouseInput(MOUSEEVENTF_HWHEEL, 0, 0, unchecked((uint)WheelAmount(deltaX))));
+            if (deltaY != 0) ok &= Send(MouseInput(MOUSEEVENTF_WHEEL, 0, 0, unchecked((uint)WheelAmount(deltaY, "WheelScrollLines"))));
+            if (deltaX != 0) ok &= Send(MouseInput(MOUSEEVENTF_HWHEEL, 0, 0, unchecked((uint)WheelAmount(deltaX, "WheelScrollChars"))));
             break;
           default:
             return false;
@@ -319,9 +319,9 @@ namespace RelayComputerUse {
 }
 `;
 
-// Runs one Computer Use operation; the payload arrives as base64 JSON so Unicode text survives argv.
+// Runs one Computer Use operation; the payload arrives on stdin as base64 JSON (no command-line length limit).
 export const WINDOWS_SCRIPT_SOURCE = String.raw`
-param([string]$PayloadBase64)
+$PayloadBase64 = [Console]::In.ReadToEnd().Trim()
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false
 

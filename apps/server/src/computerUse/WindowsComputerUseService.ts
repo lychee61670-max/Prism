@@ -168,19 +168,14 @@ const invokeHelper = <A extends object>(payload: Record<string, unknown>) =>
   Effect.tryPromise({
     try: async () => {
       const scriptPath = await ensureScript();
-      const { stdout } = await execFileAsync(
+      const helper = execFileAsync(
         powershellPath(),
-        [
-          "-NoProfile",
-          "-NonInteractive",
-          "-ExecutionPolicy",
-          "Bypass",
-          "-File",
-          scriptPath,
-          encodeHelperPayload(payload),
-        ],
+        ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", scriptPath],
         { timeout: HELPER_TIMEOUT_MS, maxBuffer: 4 * 1024 * 1024, windowsHide: true },
       );
+      // stdin, not argv: long text payloads exceed the Windows command-line limit.
+      helper.child.stdin?.end(encodeHelperPayload(payload));
+      const { stdout } = await helper;
       return decodeHelperOutput(stdout) as A & HelperResponse;
     },
     catch: (cause) => {
