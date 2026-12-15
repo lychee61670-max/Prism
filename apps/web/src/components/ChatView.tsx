@@ -3823,6 +3823,9 @@ export default function ChatView(props: ChatViewProps) {
                     {activeThreadRef && (
                       <ContextLimitContinuation
                         threadRef={activeThreadRef}
+                        autoOpen={
+                          !embedded && routeKind === "server" && activeThreadKey === routeThreadKey
+                        }
                         onOpenThread={onOpenRelatedThreadStable}
                       />
                     )}

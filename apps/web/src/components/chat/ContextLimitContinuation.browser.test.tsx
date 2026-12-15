@@ -62,3 +62,43 @@ it("offers the automatic continuation above the source composer, not a regular f
   );
   await expect.element(screen.getByText("打开对话", { exact: true })).toBeVisible();
 });
+
+it("opens a newly arrived continuation only while its source is active", async () => {
+  const environmentId = EnvironmentId.make("local");
+  const source = ThreadId.make("source");
+  const continuation = {
+    id: ThreadId.make("continuation"),
+    title: "Chat (continued)",
+    archivedAt: null,
+    deletedAt: null,
+    createdAt: DateTime.makeUnsafe("2026-01-01T00:00:00Z"),
+    forkedFrom: { type: "run", threadId: source, contextLimit: true },
+  };
+  const onOpenThread = vi.fn();
+  const banner = (threadId: ThreadId, autoOpen = true) => (
+    <ContextLimitContinuation
+      threadRef={{ environmentId, threadId }}
+      autoOpen={autoOpen}
+      onOpenThread={onOpenThread}
+    />
+  );
+  useThreadRelationshipShells.mockReturnValue([]);
+  await using screen = await render(banner(source));
+  useThreadRelationshipShells.mockReturnValue([continuation]);
+  await screen.rerender(banner(ThreadId.make("other")));
+  expect(onOpenThread).not.toHaveBeenCalled();
+  await screen.rerender(banner(source));
+  await expect.element(screen.getByRole("button")).toBeVisible();
+  expect(onOpenThread).not.toHaveBeenCalled();
+
+  const next = {
+    ...continuation,
+    id: ThreadId.make("new-continuation"),
+    createdAt: DateTime.makeUnsafe("2026-01-01T00:01:00Z"),
+  };
+  useThreadRelationshipShells.mockReturnValue([continuation, next]);
+  await screen.rerender(banner(source));
+  expect(onOpenThread).toHaveBeenCalledExactlyOnceWith(next.id);
+  await screen.rerender(banner(source));
+  expect(onOpenThread).toHaveBeenCalledTimes(1);
+});

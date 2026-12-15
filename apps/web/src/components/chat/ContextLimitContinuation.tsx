@@ -2,6 +2,7 @@ import type { ScopedThreadRef, ThreadId } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import { useGT } from "gt-react";
 import { ArrowRightIcon } from "lucide-react";
+import { useEffect, useEffectEvent, useRef } from "react";
 
 import { useThreadRelationshipShells } from "../../state/entities";
 import { TimelineSystemDivider } from "./TimelineSystemDivider";
@@ -9,6 +10,7 @@ import { TimelineSystemDivider } from "./TimelineSystemDivider";
 export function ContextLimitContinuation(props: {
   readonly threadRef: ScopedThreadRef;
   readonly onOpenThread: (threadId: ThreadId) => void;
+  readonly autoOpen?: boolean;
 }) {
   const gt = useGT();
   const shells = useThreadRelationshipShells(props.threadRef);
@@ -24,6 +26,31 @@ export function ContextLimitContinuation(props: {
     .toSorted(
       (a, b) => DateTime.toEpochMillis(b.createdAt) - DateTime.toEpochMillis(a.createdAt),
     )[0];
+  const { environmentId, threadId } = props.threadRef;
+  const continuationId = continuation?.id;
+  const continuationCreatedAt = continuation && DateTime.toEpochMillis(continuation.createdAt);
+  const latest = useRef<{
+    environmentId: ScopedThreadRef["environmentId"];
+    threadId: ThreadId;
+    createdAt: number | undefined;
+  }>(undefined);
+  const openContinuation = useEffectEvent((id: ThreadId) => props.onOpenThread(id));
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- syncs the active route when its continuation arrives
+  useEffect(() => {
+    const previous = latest.current;
+    if (!props.autoOpen) {
+      latest.current = undefined;
+    } else if (previous?.environmentId !== environmentId || previous.threadId !== threadId) {
+      latest.current = { environmentId, threadId, createdAt: continuationCreatedAt };
+    } else if (
+      continuationId !== undefined &&
+      continuationCreatedAt !== undefined &&
+      (previous.createdAt === undefined || continuationCreatedAt > previous.createdAt)
+    ) {
+      latest.current = { environmentId, threadId, createdAt: continuationCreatedAt };
+      openContinuation(continuationId);
+    }
+  }, [continuationCreatedAt, continuationId, environmentId, props.autoOpen, threadId]);
   if (!continuation) return null;
   return (
     <TimelineSystemDivider
