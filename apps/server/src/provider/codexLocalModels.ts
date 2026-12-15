@@ -1,0 +1,151 @@
+import type { CodexSettings, ServerProviderModel } from "@t3tools/contracts";
+import { createModelCapabilities } from "@t3tools/shared/model";
+import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
+
+export const CODEX_LOCAL_MODEL_PROVIDER_ID = "prism_local";
+export const CODEX_LOCAL_MODEL_API_KEY_ENV = "PRISM_LOCAL_MODEL_API_KEY";
+
+const LOCAL_MODELS_DISCOVERY_TIMEOUT_MS = 3_000;
+
+const OpenAiModelsResponse = Schema.Struct({
+  data: Schema.Array(
+    Schema.Struct({
+      id: Schema.String,
+    }),
+  ),
+});
+const decodeOpenAiModelsResponse = Schema.decodeUnknownOption(OpenAiModelsResponse);
+
+const quoteCliArg = (value: string) => `"${value.replace(/["\\$`]/g, "\\$&")}"`;
+
+export function normalizeCodexLocalBaseUrl(raw: string | undefined): string | null {
+  const trimmed = raw?.trim() ?? "";
+  if (trimmed.length === 0) return null;
+  const withoutTrailingSlash = trimmed.replace(/\/+$/u, "");
+  const parsed = URL.parse(withoutTrailingSlash);
+  if (!parsed || (parsed.protocol !== "http:" && parsed.protocol !== "https:")) {
+    return null;
+  }
+  return withoutTrailingSlash;
+}
+
+export function resolveCodexLocalApiKey(
+  value: CodexSettings["localApiKey"] | undefined,
+): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : undefined;
+}
+
+export function codexLocalModelLaunchArgs(
+  config: Pick<CodexSettings, "localBaseUrl" | "localWireApi" | "localApiKey">,
+  launchArgs: string,
+): string {
+  const baseUrl = normalizeCodexLocalBaseUrl(config.localBaseUrl);
+  if (baseUrl === null) return launchArgs;
+
+  const wireApi = config.localWireApi === "responses" ? "responses" : "chat";
+  const apiKey = resolveCodexLocalApiKey(config.localApiKey);
+  const overrides = [
+    `model_provider=${JSON.stringify(CODEX_LOCAL_MODEL_PROVIDER_ID)}`,
+    `model_providers.${CODEX_LOCAL_MODEL_PROVIDER_ID}.name=${JSON.stringify("Local Model")}`,
+    `model_providers.${CODEX_LOCAL_MODEL_PROVIDER_ID}.base_url=${JSON.stringify(baseUrl)}`,
+    `model_providers.${CODEX_LOCAL_MODEL_PROVIDER_ID}.wire_api=${JSON.stringify(wireApi)}`,
+    `model_providers.${CODEX_LOCAL_MODEL_PROVIDER_ID}.requires_openai_auth=false`,
+    ...(apiKey !== undefined
+      ? [
+          `model_providers.${CODEX_LOCAL_MODEL_PROVIDER_ID}.env_key=${JSON.stringify(CODEX_LOCAL_MODEL_API_KEY_ENV)}`,
+        ]
+      : []),
+  ]
+    .map((setting) => `-c ${quoteCliArg(setting)}`)
+    .join(" ");
+
+  const trimmedLaunchArgs = (launchArgs ?? "").trim();
+  return trimmedLaunchArgs.length > 0 ? `${overrides} ${trimmedLaunchArgs}` : overrides;
+}
+
+export function codexLocalModelEnvironment(
+  config: Pick<CodexSettings, "localBaseUrl" | "localApiKey">,
+  environment: NodeJS.ProcessEnv,
+): NodeJS.ProcessEnv {
+  if (normalizeCodexLocalBaseUrl(config.localBaseUrl) === null) return environment;
+  const apiKey = resolveCodexLocalApiKey(config.localApiKey);
+  if (apiKey === undefined) return environment;
+  return {
+    ...environment,
+    [CODEX_LOCAL_MODEL_API_KEY_ENV]: apiKey,
+  };
+}
+
+export interface CodexLocalModelsDiscoveryResult {
+  readonly models: ReadonlyArray<ServerProviderModel>;
+  readonly error?: string | undefined;
+}
+
+export const discoverCodexLocalModels = Effect.fn("discoverCodexLocalModels")(function* (input: {
+  readonly baseUrl: string;
+  readonly apiKey?: string | undefined;
+  readonly timeoutMs?: number | undefined;
+  readonly fetchImpl?: typeof globalThis.fetch | undefined;
+}): Effect.fn.Return<CodexLocalModelsDiscoveryResult> {
+  const baseUrl = normalizeCodexLocalBaseUrl(input.baseUrl);
+  if (baseUrl === null) {
+    return { models: [], error: `Invalid local model endpoint URL: ${input.baseUrl}` };
+  }
+
+  const fetchFn = input.fetchImpl ?? globalThis.fetch;
+  const endpoint = `${baseUrl}/models`;
+  const headers: Record<string, string> = { Accept: "application/json" };
+  if (input.apiKey) {
+    headers.Authorization = `Bearer ${input.apiKey}`;
+  }
+
+  return yield* Effect.tryPromise({
+    try: async () => {
+      const response = await fetchFn(endpoint, {
+        method: "GET",
+        headers,
+        signal: AbortSignal.timeout(input.timeoutMs ?? LOCAL_MODELS_DISCOVERY_TIMEOUT_MS),
+      });
+      if (!response.ok) {
+        return {
+          models: [],
+          error: `Local model endpoint ${baseUrl} returned HTTP ${response.status}.`,
+        } satisfies CodexLocalModelsDiscoveryResult;
+      }
+      const json: unknown = await response.json();
+      const decoded = decodeOpenAiModelsResponse(json);
+      if (decoded._tag === "None") {
+        return {
+          models: [],
+          error: `Local model endpoint ${baseUrl} did not return an OpenAI-compatible /models list.`,
+        } satisfies CodexLocalModelsDiscoveryResult;
+      }
+
+      const seen = new Set<string>();
+      const models: Array<ServerProviderModel> = [];
+      for (const entry of decoded.value.data) {
+        const id = entry.id.trim();
+        if (id.length === 0 || seen.has(id)) continue;
+        seen.add(id);
+        models.push({
+          slug: id,
+          name: id,
+          isCustom: false,
+          capabilities: createModelCapabilities({ optionDescriptors: [] }),
+        });
+      }
+      return { models } satisfies CodexLocalModelsDiscoveryResult;
+    },
+    catch: (cause) => (cause instanceof Error ? cause.message : String(cause)),
+  }).pipe(
+    Effect.catch((reason) =>
+      Effect.succeed({
+        models: [],
+        error: `Could not reach local model endpoint ${baseUrl} (${reason}). Make sure Ollama, LM Studio, or MLX-LM is running.`,
+      } satisfies CodexLocalModelsDiscoveryResult),
+    ),
+  );
+});

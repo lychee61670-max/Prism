@@ -1,0 +1,127 @@
+import { describe, expect, it } from "@effect/vitest";
+import * as Effect from "effect/Effect";
+
+import { codexAppServerArgs } from "./codexLaunchArgs.ts";
+import {
+  CODEX_LOCAL_MODEL_API_KEY_ENV,
+  CODEX_LOCAL_MODEL_PROVIDER_ID,
+  codexLocalModelEnvironment,
+  codexLocalModelLaunchArgs,
+  discoverCodexLocalModels,
+  normalizeCodexLocalBaseUrl,
+} from "./codexLocalModels.ts";
+
+describe("codexLocalModels", () => {
+  it("normalizes local base URLs and rejects invalid ones", () => {
+    expect(normalizeCodexLocalBaseUrl("http://127.0.0.1:11434/v1/")).toBe(
+      "http://127.0.0.1:11434/v1",
+    );
+    expect(normalizeCodexLocalBaseUrl("  http://localhost:1234/v1///  ")).toBe(
+      "http://localhost:1234/v1",
+    );
+    expect(normalizeCodexLocalBaseUrl("")).toBeNull();
+    expect(normalizeCodexLocalBaseUrl("   ")).toBeNull();
+    expect(normalizeCodexLocalBaseUrl("ftp://127.0.0.1:11434/v1")).toBeNull();
+    expect(normalizeCodexLocalBaseUrl("not-a-url")).toBeNull();
+  });
+
+  it("injects Codex -c overrides for local model endpoints", () => {
+    const args = codexLocalModelLaunchArgs(
+      {
+        localBaseUrl: "http://127.0.0.1:11434/v1/",
+        localWireApi: "chat",
+        localApiKey: "",
+      },
+      "--search",
+    );
+
+    const parsed = codexAppServerArgs(args);
+    expect(parsed).toContain(`model_provider=${JSON.stringify(CODEX_LOCAL_MODEL_PROVIDER_ID)}`);
+    expect(parsed).toContain(
+      `model_providers.${CODEX_LOCAL_MODEL_PROVIDER_ID}.base_url="http://127.0.0.1:11434/v1"`,
+    );
+    expect(parsed).toContain(`model_providers.${CODEX_LOCAL_MODEL_PROVIDER_ID}.wire_api="chat"`);
+    expect(parsed).toContain(
+      `model_providers.${CODEX_LOCAL_MODEL_PROVIDER_ID}.requires_openai_auth=false`,
+    );
+    expect(args).not.toContain("env_key=");
+    expect(parsed[parsed.length - 1]).toBe("--search");
+  });
+
+  it("adds env_key and environment variable when a local API key is configured", () => {
+    const config = {
+      localBaseUrl: "http://127.0.0.1:8080/v1",
+      localWireApi: "responses" as const,
+      localApiKey: "local-secret-token",
+    };
+
+    const parsed = codexAppServerArgs(codexLocalModelLaunchArgs(config, ""));
+    expect(parsed).toContain(
+      `model_providers.${CODEX_LOCAL_MODEL_PROVIDER_ID}.wire_api="responses"`,
+    );
+    expect(parsed).toContain(
+      `model_providers.${CODEX_LOCAL_MODEL_PROVIDER_ID}.env_key=${JSON.stringify(CODEX_LOCAL_MODEL_API_KEY_ENV)}`,
+    );
+
+    const env = codexLocalModelEnvironment(config, { EXISTING: "1" });
+    expect(env).toEqual({
+      EXISTING: "1",
+      [CODEX_LOCAL_MODEL_API_KEY_ENV]: "local-secret-token",
+    });
+  });
+
+  it("passes through unchanged when no localBaseUrl is configured", () => {
+    expect(
+      codexLocalModelLaunchArgs(
+        { localBaseUrl: "", localWireApi: "chat", localApiKey: "" },
+        "--foo",
+      ),
+    ).toBe("--foo");
+    expect(
+      codexLocalModelEnvironment({ localBaseUrl: "", localApiKey: "unused" }, { A: "1" }),
+    ).toEqual({ A: "1" });
+  });
+
+  it.effect("discovers and deduplicates models from OpenAI-compatible /v1/models", () =>
+    Effect.gen(function* () {
+      const fetchImpl: typeof fetch = async (url, init) => {
+        expect(url).toBe("http://127.0.0.1:11434/v1/models");
+        expect(init?.headers).toEqual({
+          Accept: "application/json",
+          Authorization: "Bearer test-key",
+        });
+        return new Response(
+          JSON.stringify({
+            data: [{ id: "qwen2.5-vl:7b" }, { id: "qwen3-coder:30b" }, { id: "qwen2.5-vl:7b" }],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      };
+
+      const result = yield* discoverCodexLocalModels({
+        baseUrl: "http://127.0.0.1:11434/v1",
+        apiKey: "test-key",
+        fetchImpl,
+      });
+
+      expect(result.error).toBeUndefined();
+      expect(result.models.map((m) => m.slug)).toEqual(["qwen2.5-vl:7b", "qwen3-coder:30b"]);
+    }),
+  );
+
+  it.effect("returns a helpful warning when the local server is unreachable", () =>
+    Effect.gen(function* () {
+      const fetchImpl: typeof fetch = async () => {
+        throw new Error("ECONNREFUSED");
+      };
+
+      const result = yield* discoverCodexLocalModels({
+        baseUrl: "http://127.0.0.1:11434/v1",
+        fetchImpl,
+      });
+
+      expect(result.models).toEqual([]);
+      expect(result.error).toContain("Could not reach local model endpoint");
+    }),
+  );
+});

@@ -723,6 +723,19 @@ export function makeProviderSettingsSchema<const Fields extends Schema.Struct.Fi
   );
 }
 
+const CODEX_LOCAL_WIRE_APIS = [
+  { value: "chat", label: "Chat Completions (/v1/chat/completions)" },
+  { value: "responses", label: "Responses (/v1/responses)" },
+] as const;
+export const CodexLocalWireApi = Schema.Literals(CODEX_LOCAL_WIRE_APIS.map((item) => item.value));
+export type CodexLocalWireApi = typeof CodexLocalWireApi.Type;
+
+export const CODEX_LOCAL_MODEL_PRESETS = [
+  { id: "ollama", label: "Ollama", baseUrl: "http://127.0.0.1:11434/v1", wireApi: "chat" },
+  { id: "lmstudio", label: "LM Studio", baseUrl: "http://127.0.0.1:1234/v1", wireApi: "chat" },
+  { id: "mlx", label: "MLX-LM", baseUrl: "http://127.0.0.1:8080/v1", wireApi: "chat" },
+] as const;
+
 export const CodexSettings = makeProviderSettingsSchema(
   {
     setupMode: Schema.optionalKey(Schema.Literals(["managed", "existing"])).pipe(
@@ -737,6 +750,44 @@ export const CodexSettings = makeProviderSettingsSchema(
         title: "Binary path",
         description: "Path to the Codex binary used by this instance.",
         providerSettingsForm: { placeholder: "codex", clearWhenEmpty: "omit" },
+      }),
+    ),
+    localBaseUrl: TrimmedString.pipe(
+      Schema.withDecodingDefault(Effect.succeed("")),
+      Schema.annotateKey({
+        title: "Local model endpoint",
+        description:
+          "OpenAI-compatible base URL for Mac local models (Ollama, LM Studio, MLX-LM). Leave blank for OpenAI.",
+        providerSettingsForm: {
+          placeholder: "http://127.0.0.1:11434/v1",
+          clearWhenEmpty: "omit",
+        },
+      }),
+    ),
+    localWireApi: CodexLocalWireApi.pipe(
+      Schema.withDecodingDefault(Effect.succeed("chat" as const)),
+      Schema.annotateKey({
+        title: "Local model API format",
+        description:
+          "Wire API used with the local model endpoint. Most local servers use Chat Completions.",
+        providerSettingsForm: {
+          control: "select",
+          options: CODEX_LOCAL_WIRE_APIS,
+        },
+      }),
+    ),
+    localApiKey: SettingsSecretValue.pipe(
+      secretSetting,
+      Schema.withDecodingDefault(Effect.succeed("")),
+      Schema.annotateKey({
+        title: "Local model API key",
+        description:
+          "Optional bearer token for the local model endpoint. Leave blank for Ollama, LM Studio, or MLX-LM.",
+        providerSettingsForm: {
+          control: "password",
+          placeholder: "Optional",
+          clearWhenEmpty: "omit",
+        },
       }),
     ),
     homePath: TrimmedString.pipe(
@@ -775,7 +826,15 @@ export const CodexSettings = makeProviderSettingsSchema(
     ),
   },
   {
-    order: ["binaryPath", "homePath", "shadowHomePath", "launchArgs"],
+    order: [
+      "binaryPath",
+      "localBaseUrl",
+      "localWireApi",
+      "localApiKey",
+      "homePath",
+      "shadowHomePath",
+      "launchArgs",
+    ],
   },
 );
 export type CodexSettings = typeof CodexSettings.Type;
@@ -1645,6 +1704,7 @@ export const ServerSettings = Schema.Struct({
   mcpServers: Schema.Record(TrimmedNonEmptyString, McpServerConfig).pipe(
     Schema.withDecodingDefault(Effect.succeed({})),
   ),
+  computerUseEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
 
   usageHistoryRetentionDays: UsageHistoryRetentionDays.pipe(
     Schema.withDecodingDefault(Effect.succeed(92)),
@@ -2043,6 +2103,7 @@ export const ServerSettingsPatch = Schema.Struct({
   mcpServers: Schema.optionalKey(
     Schema.Record(TrimmedNonEmptyString, Schema.NullOr(McpServerConfig)),
   ),
+  computerUseEnabled: Schema.optionalKey(Schema.Boolean),
 
   usageHistoryRetentionDays: Schema.optionalKey(UsageHistoryRetentionDays),
 
@@ -2088,7 +2149,8 @@ export function requiredScopesForServerSettingsPatch(
       key === "usageLimitSources" ||
       key === "textGenerators" ||
       key === "secretProviders" ||
-      key === "mcpServers"
+      key === "mcpServers" ||
+      key === "computerUseEnabled"
     ) {
       changesProviders = true;
     } else {

@@ -1485,6 +1485,14 @@ export const SETTINGS_SEARCH_ITEMS = [
     ],
   },
   {
+    id: "mcp-computer-use",
+    title: msg("Mac Computer Use"),
+    to: "/settings/mcp",
+    searchTerms: [
+      msg("computer use macos desktop screenshot mouse keyboard control automation local model"),
+    ],
+  },
+  {
     id: "mcp-servers",
     title: msg("MCP servers"),
     to: "/settings/mcp",
