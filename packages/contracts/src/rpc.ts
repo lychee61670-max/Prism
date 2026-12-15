@@ -99,6 +99,9 @@ import {
   FilesystemBrowseInput,
   FilesystemBrowseResult,
   FilesystemBrowseError,
+  FilesystemListDirectoryInput,
+  FilesystemListDirectoryResult,
+  FilesystemListDirectoryError,
 } from "./filesystem.ts";
 import {
   WorkspaceFoldersError,
@@ -395,6 +398,9 @@ import {
   ServerSignalProcessResult,
   ServerUpsertKeybindingInput,
   ServerUpsertKeybindingResult,
+  ServerCaptureDesktopScreenshotInput,
+  ServerCaptureDesktopScreenshotResult,
+  ServerCaptureDesktopScreenshotError,
 } from "./server.ts";
 import {
   HostResourcesSnapshot,
@@ -498,6 +504,7 @@ export const WS_METHODS = {
   shellOpenInEditor: "shell.openInEditor",
 
   filesystemBrowse: "filesystem.browse",
+  filesystemListDirectory: "filesystem.listDirectory",
   workspaceListFolders: "workspace.listFolders",
   workspaceScanFolders: "workspace.scanFolders",
   workspaceTaskFolder: "workspace.taskFolder",
@@ -622,6 +629,7 @@ export const WS_METHODS = {
   serverGetTraceDiagnostics: "server.getTraceDiagnostics",
   serverGetProcessDiagnostics: "server.getProcessDiagnostics",
   serverGetHostResources: "server.getHostResources",
+  serverCaptureDesktopScreenshot: "server.captureDesktopScreenshot",
   serverGetProcessResourceHistory: "server.getProcessResourceHistory",
   serverGetResourceTelemetryHistory: "server.getResourceTelemetryHistory",
   serverRetryResourceTelemetry: "server.retryResourceTelemetry",
@@ -1130,6 +1138,12 @@ const WsServerGetHostResourcesRpc = Rpc.make(WS_METHODS.serverGetHostResources, 
   payload: Schema.Struct({}),
   success: HostResourcesSnapshot,
   error: EnvironmentAuthorizationError,
+});
+
+const WsServerCaptureDesktopScreenshotRpc = Rpc.make(WS_METHODS.serverCaptureDesktopScreenshot, {
+  payload: ServerCaptureDesktopScreenshotInput,
+  success: ServerCaptureDesktopScreenshotResult,
+  error: Schema.Union([ServerCaptureDesktopScreenshotError, EnvironmentAuthorizationError]),
 });
 
 const WsServerGetProcessResourceHistoryRpc = Rpc.make(WS_METHODS.serverGetProcessResourceHistory, {
@@ -1698,6 +1712,12 @@ const WsFilesystemBrowseRpc = Rpc.make(WS_METHODS.filesystemBrowse, {
   payload: FilesystemBrowseInput,
   success: FilesystemBrowseResult,
   error: Schema.Union([FilesystemBrowseError, EnvironmentAuthorizationError]),
+});
+
+const WsFilesystemListDirectoryRpc = Rpc.make(WS_METHODS.filesystemListDirectory, {
+  payload: FilesystemListDirectoryInput,
+  success: FilesystemListDirectoryResult,
+  error: Schema.Union([FilesystemListDirectoryError, EnvironmentAuthorizationError]),
 });
 
 const WsWorkspaceListFoldersRpc = Rpc.make(WS_METHODS.workspaceListFolders, {
@@ -2531,6 +2551,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerGetTraceDiagnosticsRpc,
   WsServerGetProcessDiagnosticsRpc,
   WsServerGetHostResourcesRpc,
+  WsServerCaptureDesktopScreenshotRpc,
   WsServerGetProcessResourceHistoryRpc,
   WsServerGetResourceTelemetryHistoryRpc,
   WsServerRetryResourceTelemetryRpc,
@@ -2622,6 +2643,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsProjectsMutateRpc,
   WsShellOpenInEditorRpc,
   WsFilesystemBrowseRpc,
+  WsFilesystemListDirectoryRpc,
   WsWorkspaceListFoldersRpc,
   WsWorkspaceScanFoldersRpc,
   WsWorkspaceTaskFolderRpc,

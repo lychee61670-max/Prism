@@ -1094,3 +1094,50 @@ export class ServerSelfUpdateError extends Schema.TaggedError<ServerSelfUpdateEr
     return `Server update failed: ${this.reason}`;
   }
 }
+
+export const ServerCaptureDesktopScreenshotInput = Schema.Struct({
+  /** Optional 1-based display index for multi-monitor macOS hosts. */
+  display: Schema.optional(PositiveInt),
+  /** Optional maximum pixel width; defaults to 1920 to keep remote transfers fast. */
+  maxWidth: Schema.optional(PositiveInt),
+});
+export type ServerCaptureDesktopScreenshotInput = typeof ServerCaptureDesktopScreenshotInput.Type;
+
+export const ServerCaptureDesktopScreenshotResult = Schema.Struct({
+  dataUrl: TrimmedNonEmptyString,
+  mimeType: Schema.Literals(["image/png", "image/jpeg"]),
+  width: PositiveInt,
+  height: PositiveInt,
+  byteLength: NonNegativeInt,
+  capturedAt: TrimmedNonEmptyString,
+});
+export type ServerCaptureDesktopScreenshotResult = typeof ServerCaptureDesktopScreenshotResult.Type;
+
+export const ServerCaptureDesktopScreenshotFailure = Schema.Literals([
+  "unsupported_platform",
+  "permission_denied",
+  "capture_failed",
+]);
+export type ServerCaptureDesktopScreenshotFailure =
+  typeof ServerCaptureDesktopScreenshotFailure.Type;
+
+export class ServerCaptureDesktopScreenshotError extends Schema.TaggedError<ServerCaptureDesktopScreenshotError>()(
+  "ServerCaptureDesktopScreenshotError",
+  {
+    failure: ServerCaptureDesktopScreenshotFailure,
+    detail: Schema.optionalKey(TrimmedNonEmptyString),
+    cause: Schema.optional(Schema.Defect()),
+  },
+) {
+  override get message(): string {
+    if (this.detail) return this.detail;
+    switch (this.failure) {
+      case "unsupported_platform":
+        return "Desktop screenshot capture is only supported on macOS environments.";
+      case "permission_denied":
+        return "Screen Recording permission is required on this Mac (System Settings -> Privacy & Security -> Screen Recording).";
+      case "capture_failed":
+        return "Failed to capture Mac desktop screenshot.";
+    }
+  }
+}
