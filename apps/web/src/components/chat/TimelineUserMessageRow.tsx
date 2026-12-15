@@ -42,6 +42,7 @@ import {
   PencilIcon,
   LinkIcon,
 } from "lucide-react";
+import { Badge } from "../ui/badge";
 import { Button, InlineButton } from "../ui/button";
 import { FreshSessionRow, ModelSwitchRow } from "./V2LifecycleRow";
 import { useAssetUrlRefresh, useAssetUrls, useAssetUrlState } from "../../assets/assetUrls";
@@ -450,9 +451,9 @@ function UserMessageProjectedStatus({ row }: { row: Extract<TimelineRow, { kind:
     return null;
   return (
     <div className="me-1 flex items-center gap-1.5">
-      <span className="rounded-full border border-destructive/25 bg-destructive/8 px-1.5 py-0.5 text-3xs font-medium text-destructive">
+      <Badge size="sm" variant="error">
         {status}
-      </span>
+      </Badge>
     </div>
   );
 }

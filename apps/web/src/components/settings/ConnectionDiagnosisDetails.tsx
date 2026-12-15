@@ -19,7 +19,7 @@ import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
 import { useDeadlinePassed } from "../../hooks/useDeadline";
 import { useNowSecond } from "../../hooks/useNowSecond";
 import { cn } from "../../lib/utils";
-import { Button } from "../ui/button";
+import { Button, InlineButton } from "../ui/button";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 
 /**
@@ -112,12 +112,7 @@ export function ConnectionDiagnosisSummary({
           </span>
         ) : null}
         {retryAt !== null || attempt > 0 ? <span aria-hidden>·</span> : null}
-        <button
-          type="button"
-          aria-expanded={expanded}
-          onClick={onToggle}
-          className="inline-flex items-center gap-0.5 rounded-sm outline-none hover:text-foreground focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
-        >
+        <InlineButton tone="muted" aria-expanded={expanded} onClick={onToggle}>
           <T>Details</T>
           <ChevronRightIcon
             aria-hidden
@@ -126,7 +121,7 @@ export function ConnectionDiagnosisSummary({
               expanded && "rotate-90",
             )}
           />
-        </button>
+        </InlineButton>
       </p>
     </div>
   );

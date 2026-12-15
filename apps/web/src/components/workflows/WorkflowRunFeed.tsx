@@ -48,7 +48,7 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { formatRelativeTimeLabel } from "../../timestampFormat";
 import ChatMarkdown from "../ChatMarkdown";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
-import { Button } from "../ui/button";
+import { Button, InlineButton } from "../ui/button";
 import { Input } from "../ui/input";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import {
@@ -453,15 +453,13 @@ export function WorkflowRunFeed({
             <T context="noun, the list of workflow runs">Runs</T>
           </Button>
           {parent === null ? null : (
-            <button
-              type="button"
-              className="block cursor-pointer text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground"
-              onClick={() => onSelect(parent.runId)}
-            >
-              <T>
-                Part of <Var>{parent.title}</Var>
-              </T>
-            </button>
+            <div className="text-xs [--inline-button-text-align:start] [--inline-button-white-space:normal]">
+              <InlineButton tone="muted" onClick={() => onSelect(parent.runId)}>
+                <T>
+                  Part of <Var>{parent.title}</Var>
+                </T>
+              </InlineButton>
+            </div>
           )}
           <div className="flex items-center gap-2">
             <h2 className="min-w-0 flex-1 text-base font-semibold break-words">{run.title}</h2>
@@ -1720,14 +1718,11 @@ function WorkflowAgentCard({
             className="text-sm"
           />
           {start !== null ? (
-            <button
-              type="button"
-              aria-expanded={all}
-              className="mt-1 cursor-pointer text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground"
-              onClick={() => setAll(!all)}
-            >
-              {all ? gt("Show less") : gt("Show more")}
-            </button>
+            <div className="mt-1 text-xs">
+              <InlineButton tone="muted" aria-expanded={all} onClick={() => setAll(!all)}>
+                {all ? gt("Show less") : gt("Show more")}
+              </InlineButton>
+            </div>
           ) : null}
         </div>
       )}
@@ -1886,23 +1881,17 @@ function WorkflowQuestionCard({
       {reason === null || (question.thread !== null && reachable) ? (
         <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
           {reason === null ? (
-            <button
-              type="button"
-              disabled={busy}
-              className="cursor-pointer hover:text-foreground disabled:cursor-default"
-              onClick={() => setReason("")}
-            >
+            <InlineButton tone="muted" disabled={busy} onClick={() => setReason("")}>
               <T>Add a reason</T>
-            </button>
+            </InlineButton>
           ) : null}
           {question.thread === null || !reachable ? null : (
-            <button
-              type="button"
-              className="cursor-pointer hover:text-foreground"
+            <InlineButton
+              tone="muted"
               onClick={() => question.thread !== null && onOpenThread(question.thread)}
             >
               <T>Ask the agent first</T>
-            </button>
+            </InlineButton>
           )}
         </div>
       ) : null}
