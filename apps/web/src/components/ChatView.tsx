@@ -1,4 +1,5 @@
 import { ConversationUsage } from "./chat/ConversationUsage";
+import { threadDisplayTitle } from "@t3tools/client-runtime/operations";
 import { m } from "../i18n/messages";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { useGT, useMessages } from "gt-react";
@@ -3594,6 +3595,11 @@ export default function ChatView(props: ChatViewProps) {
               activeThreadId={activeThread.id}
               isServerThread={isServerThread}
               activeThreadTitle={activeThread.title}
+              displayThreadTitle={
+                activeThreadShell
+                  ? threadDisplayTitle(activeThreadShell, messages)
+                  : activeThread.title
+              }
               activeThreadLinkOrigin={activeThreadShell?.linkOrigin?.label ?? null}
               activeProject={activeProject ?? null}
               parentThreadLink={headerParentThreadLink}

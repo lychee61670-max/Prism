@@ -52,6 +52,7 @@ it("offers the automatic continuation above the source composer, not a regular f
         zh: {
           e027e0afea246717: zh.e027e0afea246717,
           ce591b4de647ecda: zh.ce591b4de647ecda,
+          "035771043f30f671": zh["035771043f30f671"],
         },
       }}
     >
@@ -62,6 +63,7 @@ it("offers the automatic continuation above the source composer, not a regular f
     </GTProvider>,
   );
   await expect.element(screen.getByText("打开对话", { exact: true })).toBeVisible();
+  await expect.element(screen.getByText(/Chat（续）$/)).toBeVisible();
 });
 
 it("opens a newly arrived continuation only while its source is active", async () => {

@@ -1,12 +1,24 @@
 import { mFallback, msg } from "gt-i18n";
 import type { MFunctionType } from "gt-i18n/types";
-import type { ChatAttachment } from "@t3tools/contracts";
+import type { ChatAttachment, OrchestrationV2AppThread } from "@t3tools/contracts";
 import { assistantCitationsToPlainText } from "@t3tools/shared/assistantCitations";
 import { replaceComposerContextReferences } from "@t3tools/shared/composerContextReferences";
 import { composerFileLinksToPlainText } from "@t3tools/shared/composerInlineTokens";
 import { truncate } from "@t3tools/shared/String";
 
 import { collectComposerModelMentions } from "../composerModelMentions.ts";
+
+const continuationSuffix = " (continued)";
+
+export function threadDisplayTitle(
+  thread: Pick<OrchestrationV2AppThread, "title" | "forkedFrom">,
+  resolve: MFunctionType = mFallback,
+): string {
+  const { title, forkedFrom } = thread;
+  return forkedFrom?.type === "run" && forkedFrom.contextLimit && title.endsWith(continuationSuffix)
+    ? resolve(msg("{title} (continued)", { title: title.slice(0, -continuationSuffix.length) }))
+    : title;
+}
 
 export interface ThreadTitleSeedInput {
   readonly text: string;

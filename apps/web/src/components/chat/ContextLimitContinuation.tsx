@@ -1,6 +1,7 @@
 import type { ScopedThreadRef, ThreadId } from "@t3tools/contracts";
+import { threadDisplayTitle } from "@t3tools/client-runtime/operations";
 import * as DateTime from "effect/DateTime";
-import { useGT } from "gt-react";
+import { useGT, useMessages } from "gt-react";
 import { ArrowRightIcon } from "lucide-react";
 import { use, useEffect, useEffectEvent, useRef } from "react";
 
@@ -14,6 +15,7 @@ export function ContextLimitContinuation(props: {
   readonly autoOpen?: boolean;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const backgroundThread = use(BackgroundThreadContext);
   const autoOpen = props.autoOpen && !backgroundThread;
   const shells = useThreadRelationshipShells(props.threadRef);
@@ -55,12 +57,13 @@ export function ContextLimitContinuation(props: {
     }
   }, [autoOpen, continuationCreatedAt, continuationId, environmentId, threadId]);
   if (!continuation) return null;
+  const title = threadDisplayTitle(continuation, m);
   return (
     <TimelineSystemDivider
       icon={ArrowRightIcon}
       label={gt("Open chat", { $context: "verb, opens the automatic continuation chat" })}
-      detail={continuation.title}
-      actionLabel={gt("Open {title}", { title: continuation.title })}
+      detail={title}
+      actionLabel={gt("Open {title}", { title })}
       onAction={() => props.onOpenThread(continuation.id)}
     />
   );
