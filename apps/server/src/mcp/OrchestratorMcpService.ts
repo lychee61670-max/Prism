@@ -8,6 +8,7 @@ import {
   NodeId,
   ORCHESTRATOR_MCP_PROMPT_MAX_LENGTH,
   ORCHESTRATOR_MCP_RUNNING_TASK_NEXT,
+  PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
   TurnItemId,
   type OrchestrationV2Run,
   type OrchestrationV2Subagent,
@@ -68,6 +69,7 @@ import {
   resolveProjectProviderInstanceEnabled,
   SECRET_REQUEST_UNSAVED_NOTE,
 } from "@t3tools/contracts";
+import { expandAssistantCitationsForProvider } from "@t3tools/shared/assistantCitations";
 import { getProviderOptionCurrentValue, withLegacyUltracodeEffort } from "@t3tools/shared/model";
 import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import { runRanAfter } from "@t3tools/shared/orchestrationV2ThreadError";
@@ -2917,13 +2919,19 @@ const make = Effect.gen(function* () {
         input.target === undefined
           ? undefined
           : PeerForwarding.remoteTarget(callerScope, input.target.environmentId);
+      if (environmentId !== undefined && task.length > ORCHESTRATOR_MCP_PROMPT_MAX_LENGTH) {
+        return yield* failure(
+          "invalid_request",
+          `The combined delegated prompt exceeds ${ORCHESTRATOR_MCP_PROMPT_MAX_LENGTH} characters. Shorten task or planStep and retry.`,
+        );
+      }
+      if (expandAssistantCitationsForProvider(task).length > PROVIDER_SEND_TURN_MAX_INPUT_CHARS) {
+        return yield* failure(
+          "invalid_request",
+          `The combined delegated prompt exceeds ${PROVIDER_SEND_TURN_MAX_INPUT_CHARS} characters after expanding quotes. Shorten task or planStep and retry.`,
+        );
+      }
       if (input.target !== undefined && environmentId !== undefined) {
-        if (task.length > ORCHESTRATOR_MCP_PROMPT_MAX_LENGTH) {
-          return yield* failure(
-            "invalid_request",
-            `The combined delegated prompt exceeds ${ORCHESTRATOR_MCP_PROMPT_MAX_LENGTH} characters. Shorten task or planStep and retry.`,
-          );
-        }
         yield* requireCapability(callerScope);
         const scope = yield* requireThreadScope(callerScope, "delegate_task");
         // The task's child runs as an ordinary thread there; this thread keeps the task.
