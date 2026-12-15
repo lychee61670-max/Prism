@@ -1,11 +1,14 @@
 import {
   EnvironmentId,
   ProjectId,
+  RunId,
   ThreadId,
   type OrchestrationSearchThreadsResult,
   type OrchestrationV2SearchThreadsInput,
   type OrchestrationV2ThreadShell,
 } from "@t3tools/contracts";
+import { foldSearchQuery, scoreThreadSearch } from "@t3tools/shared/paletteSearch";
+import type { MFunctionType } from "gt-i18n/types";
 import * as Cause from "effect/Cause";
 import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
 import { expect, it } from "vite-plus/test";
@@ -22,6 +25,33 @@ import {
 
 const envA = EnvironmentId.make("env-a");
 const envB = EnvironmentId.make("env-b");
+
+it("matches a continuation's translated and stored titles without stale highlights after a language change", () => {
+  const thread = {
+    environmentId: envA,
+    id: ThreadId.make("continuation"),
+    title: "深蓝演示 (continued)",
+    branch: null,
+    createdAt: "2026-10-20T00:00:00.000Z",
+    updatedAt: "2026-10-20T00:00:00.000Z",
+    latestUserMessageAt: null,
+    opens: null,
+    forkedFrom: {
+      type: "run",
+      threadId: ThreadId.make("source"),
+      runId: RunId.make("source-run"),
+      contextLimit: true,
+    },
+  } as const;
+  const resolve = (() => "深蓝演示（续）") as MFunctionType;
+  const now = Date.parse(thread.updatedAt);
+  expect(scoreThreadSearch("续", threadSearchSubject(thread, null), now)).toBeNull();
+  const localized = threadSearchSubject(thread, null, null, resolve);
+  expect(localized.title).toBe("深蓝演示（续）");
+  expect(scoreThreadSearch("续", localized, now)?.ranges).not.toHaveLength(0);
+  expect(scoreThreadSearch(foldSearchQuery(thread.title), localized, now)?.ranges).toEqual([]);
+  expect(scoreThreadSearch("续", threadSearchSubject(thread, null), now)).toBeNull();
+});
 
 it("creates keys without array methods unavailable in Hermes", () => {
   const descriptor = Object.getOwnPropertyDescriptor(Array.prototype, "toSorted");

@@ -11,7 +11,8 @@ import { collectComposerModelMentions } from "../composerModelMentions.ts";
 const continuationSuffix = " (continued)";
 
 export function threadDisplayTitle(
-  thread: Pick<OrchestrationV2AppThread, "title" | "forkedFrom">,
+  thread: Pick<OrchestrationV2AppThread, "title"> &
+    Partial<Pick<OrchestrationV2AppThread, "forkedFrom">>,
   resolve: MFunctionType = mFallback,
 ): string {
   const { title, forkedFrom } = thread;

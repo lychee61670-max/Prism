@@ -808,6 +808,7 @@ export interface ThreadSearchSubject {
   /** Matched only by the whole query, like references. */
   readonly id?: string;
   readonly title: string;
+  readonly storedTitle?: string;
   readonly branch?: string | null;
   readonly projectTitle?: string | null;
   /** Only set with two or more environments; it tells same-named threads apart. */
@@ -1056,24 +1057,36 @@ export function scoreThreadSearch(
   const fields = threadSearchFields(thread);
   const fieldQuery = threadFieldQuery(normalizedQuery);
   const fieldMatch = matchSearchFields(fieldQuery, fields, options);
-  const referenceMatch = fieldMatch ? null : matchReference(normalizedQuery, thread);
-  const match = fieldMatch ?? referenceMatch;
+  const storedTitleMatch =
+    fieldMatch === null && thread.storedTitle
+      ? matchSearchFields(
+          fieldQuery,
+          [{ value: thread.storedTitle, weight: 1, midWord: true }],
+          options,
+        )
+      : null;
+  const referenceMatch =
+    fieldMatch || storedTitleMatch ? null : matchReference(normalizedQuery, thread);
+  const match = fieldMatch ?? storedTitleMatch ?? referenceMatch;
   if (match === null) return null;
   // A row whose title shows no match must say why. With several words, one
   // that cannot (its words spread over unrelated fields) is a coincidence and
   // is left out; a single word always sits in the field that matched it, so
   // its hint waits until the row is shown.
   const typos = options?.typos ?? false;
-  const titleShowsMatch = match.primaryRanges.length > 0;
-  const checkHint = !titleShowsMatch && referenceMatch === null && fieldQuery.includes(" ");
+  const ranges = storedTitleMatch ? [] : match.primaryRanges;
+  const titleShowsMatch = ranges.length > 0;
+  const checkHint =
+    !titleShowsMatch && !storedTitleMatch && referenceMatch === null && fieldQuery.includes(" ");
   const checkedHint = checkHint ? matchHint(fieldQuery, thread, typos) : undefined;
   if (checkHint && checkedHint === undefined) return null;
-  const explain = titleShowsMatch
-    ? undefined
-    : (): SearchMatchHint | undefined =>
-        referenceMatch
-          ? { field: "reference", label: "ID or link", text: normalizedQuery, ranges: [] }
-          : (checkedHint ?? matchHint(fieldQuery, thread, typos));
+  const explain =
+    titleShowsMatch || storedTitleMatch
+      ? undefined
+      : (): SearchMatchHint | undefined =>
+          referenceMatch
+            ? { field: "reference", label: "ID or link", text: normalizedQuery, ranges: [] }
+            : (checkedHint ?? matchHint(fieldQuery, thread, typos));
   const pick = options?.picks === false ? undefined : activePick(thread, normalizedQuery, now);
   return {
     score: match.quality * threadUsageBoost(thread, now),
@@ -1083,7 +1096,7 @@ export function scoreThreadSearch(
     // of that name: every new thread is titled "New thread" for a while.
     groupQuality: Math.min(match.quality, WHOLE_NAME - 0.01),
     strong: match.strong,
-    ranges: match.primaryRanges,
+    ranges,
     ...(explain ? { explain } : {}),
     ...(pick ? { pickedAt: pick.at } : {}),
     ...(pick?.query === pickedQuery(normalizedQuery) ? { pickedExactly: true } : {}),

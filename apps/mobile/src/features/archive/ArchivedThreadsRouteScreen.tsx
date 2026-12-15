@@ -3,6 +3,7 @@ import * as Arr from "effect/Array";
 import * as Order from "effect/Order";
 import { useFocusEffect } from "@react-navigation/native";
 import { useCallback, useMemo, useState } from "react";
+import { useMessages } from "gt-react-native";
 
 import { useSavedRemoteConnections } from "../../state/use-remote-environment-registry";
 import { useArchivedThreadListActions } from "../home/useThreadListActions";
@@ -17,6 +18,7 @@ import {
 } from "./useArchivedThreadSnapshots";
 
 export function ArchivedThreadsRouteScreen() {
+  const messages = useMessages();
   const { savedConnectionsById } = useSavedRemoteConnections();
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedEnvironmentId, setSelectedEnvironmentId] = useState<EnvironmentId | null>(null);
@@ -48,14 +50,17 @@ export function ArchivedThreadsRouteScreen() {
   const { error, isLoading, refresh, snapshots } = useArchivedThreadSnapshots(environmentIds);
   const groups = useMemo(
     () =>
-      buildArchivedThreadGroups({
-        snapshots,
-        environmentLabels,
-        environmentId: selectedEnvironmentId,
-        searchQuery,
-        sortOrder,
-      }),
-    [environmentLabels, searchQuery, selectedEnvironmentId, snapshots, sortOrder],
+      buildArchivedThreadGroups(
+        {
+          snapshots,
+          environmentLabels,
+          environmentId: selectedEnvironmentId,
+          searchQuery,
+          sortOrder,
+        },
+        messages,
+      ),
+    [environmentLabels, messages, searchQuery, selectedEnvironmentId, snapshots, sortOrder],
   );
   const refreshChangedEnvironment = (thread: { readonly environmentId: EnvironmentId }) => {
     refreshArchivedThreadsForEnvironment(thread.environmentId);
