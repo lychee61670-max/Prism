@@ -4012,13 +4012,15 @@ export default function ChatView(props: ChatViewProps) {
                                 onRestoreEditingQueuedAttachment={
                                   queuedRunEdit.restoreEditingAttachment
                                 }
-                              />
-                            )}
-                            {serverProjection !== null && (
-                              <ConversationUsage
-                                projection={serverProjection}
-                                context={activeContextWindow}
-                                hasMoreHistory={serverThreadHistory.hasMoreHistory}
+                                conversationUsage={
+                                  serverProjection !== null ? (
+                                    <ConversationUsage
+                                      projection={serverProjection}
+                                      context={activeContextWindow}
+                                      hasMoreHistory={serverThreadHistory.hasMoreHistory}
+                                    />
+                                  ) : null
+                                }
                               />
                             )}
                           </div>
