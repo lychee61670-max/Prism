@@ -99,7 +99,7 @@ const requireWindows = Effect.fn("WindowsComputerUseService.requireWindows")(fun
 
 const powershellPath = () =>
   NodePath.join(
-    NodeProcess.env.SystemRoot ?? "C:\Windows",
+    NodeProcess.env.SystemRoot ?? "C:\\Windows",
     "System32",
     "WindowsPowerShell",
     "v1.0",
