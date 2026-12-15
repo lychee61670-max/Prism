@@ -80,7 +80,7 @@ export function DefaultLocalExecutorSettings() {
           </Select>
         }
       />
-      {executor !== null && !mixed && selectedAvailable && (
+      {executor !== null && !mixed && (
         <SettingsRow
           serverScoped
           settingKeys={["defaultLocalExecutor"]}
