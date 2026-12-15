@@ -50,9 +50,11 @@ export interface LastScreenshotBounds {
 export interface ComputerUseServiceShape {
   readonly screenshot: (
     input: ComputerUseScreenshotInput,
+    scopeKey?: string,
   ) => Effect.Effect<ComputerUseScreenshotResult, ComputerUseToolError>;
   readonly mouse: (
     input: ComputerUseMouseInput,
+    scopeKey?: string,
   ) => Effect.Effect<ComputerUseActionResult, ComputerUseToolError>;
   readonly keyboard: (
     input: ComputerUseKeyboardInput,
@@ -461,7 +463,15 @@ const SCREEN_RECORDING_DENIED_MESSAGE =
   "macOS Screen Recording permission is required to capture screenshots. Grant permission to Prism (or your terminal) in System Settings -> Privacy & Security -> Screen Recording.";
 
 export const makeMacComputerUseService = (): ComputerUseServiceShape => {
-  let lastScreenshot: LastScreenshotBounds | undefined;
+  const lastScreenshots = new Map<string, LastScreenshotBounds>();
+  const setLastScreenshot = (scopeKey: string, bounds: LastScreenshotBounds) => {
+    lastScreenshots.delete(scopeKey);
+    lastScreenshots.set(scopeKey, bounds);
+    if (lastScreenshots.size > 64) {
+      const oldest = lastScreenshots.keys().next().value;
+      if (oldest !== undefined) lastScreenshots.delete(oldest);
+    }
+  };
 
   const getScreenInfo = Effect.fn("ComputerUseService.screenInfo")(function* (
     input: ComputerUseScreenInfoInput,
@@ -474,6 +484,7 @@ export const makeMacComputerUseService = (): ComputerUseServiceShape => {
 
   const screenshot = Effect.fn("ComputerUseService.screenshot")(function* (
     input: ComputerUseScreenshotInput,
+    scopeKey = "default",
   ) {
     yield* requireDarwin();
     const info = yield* getScreenInfo({ includeApps: false });
@@ -533,13 +544,13 @@ export const makeMacComputerUseService = (): ComputerUseServiceShape => {
             dims = parsePngDimensions(bytes);
           }
 
-          lastScreenshot = {
+          setLastScreenshot(scopeKey, {
             screenWidth: info.screenWidth,
             screenHeight: info.screenHeight,
             imageWidth: dims.width,
             imageHeight: dims.height,
             region: input.region,
-          };
+          });
 
           return {
             screenWidth: info.screenWidth,
@@ -565,9 +576,11 @@ export const makeMacComputerUseService = (): ComputerUseServiceShape => {
     rawY: number | undefined,
     fromScreenshot: boolean | undefined,
     info: ComputerUseScreenInfoResult,
+    scopeKey: string,
   ): { readonly x: number; readonly y: number } => {
     const baseX = rawX ?? info.cursorX;
     const baseY = rawY ?? info.cursorY;
+    const lastScreenshot = lastScreenshots.get(scopeKey);
     const mapped =
       fromScreenshot && lastScreenshot !== undefined && rawX !== undefined && rawY !== undefined
         ? mapScreenshotPointToScreen(baseX, baseY, lastScreenshot)
@@ -578,7 +591,10 @@ export const makeMacComputerUseService = (): ComputerUseServiceShape => {
     };
   };
 
-  const mouse = Effect.fn("ComputerUseService.mouse")(function* (input: ComputerUseMouseInput) {
+  const mouse = Effect.fn("ComputerUseService.mouse")(function* (
+    input: ComputerUseMouseInput,
+    scopeKey = "default",
+  ) {
     yield* requireDarwin();
     const info = yield* getScreenInfo({ includeApps: false });
 
@@ -596,10 +612,10 @@ export const makeMacComputerUseService = (): ComputerUseServiceShape => {
       });
     }
 
-    const start = resolveCoords(input.x, input.y, input.fromScreenshot, info);
+    const start = resolveCoords(input.x, input.y, input.fromScreenshot, info, scopeKey);
     const end =
       input.action === "drag"
-        ? resolveCoords(input.toX, input.toY, input.fromScreenshot, info)
+        ? resolveCoords(input.toX, input.toY, input.fromScreenshot, info, scopeKey)
         : start;
 
     const result = yield* runJxa<{ readonly ok: boolean; readonly error?: string }>(

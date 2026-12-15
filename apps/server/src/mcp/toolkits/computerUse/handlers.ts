@@ -24,16 +24,16 @@ const requireComputerUseAccess = Effect.gen(function* () {
 const handlers = {
   computer_screenshot: McpToolAccess.actsAsCaller((input) =>
     Effect.gen(function* () {
-      yield* requireComputerUseAccess;
+      const scope = yield* requireComputerUseAccess;
       const computerUse = yield* MacComputerUseService.ComputerUseService;
-      return yield* computerUse.screenshot(input);
+      return yield* computerUse.screenshot(input, scope.thread?.threadId);
     }),
   ),
   computer_mouse: McpToolAccess.actsAsCaller((input) =>
     Effect.gen(function* () {
-      yield* requireComputerUseAccess;
+      const scope = yield* requireComputerUseAccess;
       const computerUse = yield* MacComputerUseService.ComputerUseService;
-      return yield* computerUse.mouse(input);
+      return yield* computerUse.mouse(input, scope.thread?.threadId);
     }),
   ),
   computer_keyboard: McpToolAccess.actsAsCaller((input) =>
