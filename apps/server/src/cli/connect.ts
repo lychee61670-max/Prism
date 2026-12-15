@@ -727,8 +727,8 @@ const connectLogoutCommand = Command.make("logout", {
   ),
 );
 
-// `t3 connect` itself is `t3 up --connect`, in up.ts.
-export const connectSubcommands = [
+// `t3 connect` itself was removed with T3 Connect.
+const _connectSubcommands = [
   connectLoginCommand,
   connectLinkCommand,
   connectStatusCommand,
