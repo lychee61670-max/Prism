@@ -111,6 +111,10 @@ describe("searchSettings", () => {
     });
   });
 
+  it("finds Guest links by its Relay tunnel requirement", () => {
+    expect(searchSettings("relay tunnel").map((item) => item.id)).toContain("guest-links");
+  });
+
   it("matches normalized title substrings", () => {
     expect(searchSettings("  WORD   WRAP  ", ITEMS).map((item) => item.id)).toEqual(["word-wrap"]);
     expect(searchSettings("glass").map((item) => item.id)).toEqual(["setting-glass-opacity"]);

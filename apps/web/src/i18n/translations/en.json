@@ -8693,8 +8693,8 @@
   "298c7150a7621c80": "Simlock device hosts",
   "67937aa49179285e": "On a Mac, clone new worktrees from a checkout cached in the T3 home folder instead of writing every file. Uses Git’s normal checkout when it can’t. Turning it off deletes the cache.",
   "f9904f78d3003f58": "Fast worktree checkout",
-  "ec7623deed751c05": [
-    "Share a thread with a guest who watches it live in a browser and sends messages you approve. Needs T3 Connect: sign in and link this machine in",
+  "41170cfee0b1097d": [
+    "Share a thread: guests watch live in a browser and send messages you approve. Requires a Relay tunnel: sign in and link this machine in",
     " ",
     {
       "t": "Link",
@@ -11617,7 +11617,7 @@
   "8f71bc7c325e23e3": "hide tool calls commands edits searches work log activity quiet chat zen final answers only",
   "5a3af411a0d5354c": "accessibility a11y screen reader nvda jaws voiceover orca narrator speech announce read aloud messages activity steps",
   "d443390c4d2dcfd4": "accessibility a11y screen reader nvda jaws voiceover orca narrator window title tab title alt tab taskbar thread status order working approval",
-  "6826fa9579c22035": "beta share guest invite link teammate watch t3 connect tunnel",
+  "a29e080c968a62e8": "beta share guest invite link teammate watch relay tunnel",
   "f10c06cba0cdf7fe": "beta link another machine vps peer agents work there delegate",
   "bc0b409d89ce086e": "beta workflow durable runs automation steps schedule webhook folder",
   "4a21cf825a2045b0": "beta tab autocomplete predict next message claude codex ghost text",
