@@ -21,6 +21,7 @@ function makeEnvironment(input: {
   readonly os: "darwin" | "windows" | "linux";
   readonly desktopScreenshot?: boolean;
   readonly filesystemListDirectory?: boolean;
+  readonly computerUse?: boolean;
 }): EnvironmentPresentation {
   return {
     environmentId: EnvironmentId.make("env-peer"),
@@ -37,8 +38,11 @@ function makeEnvironment(input: {
         serverVersion: "0.0.0",
         capabilities: {
           terminal: true,
-          desktopScreenshot: input.desktopScreenshot ?? false,
+          ...(input.desktopScreenshot !== undefined
+            ? { desktopScreenshot: input.desktopScreenshot }
+            : {}),
           filesystemListDirectory: input.filesystemListDirectory ?? false,
+          ...(input.computerUse !== undefined ? { computerUse: input.computerUse } : {}),
         },
       },
     },
@@ -84,18 +88,42 @@ describe("remote host capability helpers", () => {
       os: "windows",
       desktopScreenshot: false,
       filesystemListDirectory: true,
+      computerUse: false,
     });
     expect(environmentSupportsDesktopScreenshot(winWithFiles)).toBe(false);
     expect(environmentSupportsFilesystemList(winWithFiles)).toBe(true);
     expect(environmentSupportsComputerUse(winWithFiles)).toBe(false);
 
-    const winWithScreenshotCap = makeEnvironment({
+    const winWithCaps = makeEnvironment({
       phase: "connected",
       os: "windows",
       desktopScreenshot: true,
       filesystemListDirectory: true,
+      computerUse: true,
     });
-    expect(environmentSupportsDesktopScreenshot(winWithScreenshotCap)).toBe(true);
+    expect(environmentSupportsDesktopScreenshot(winWithCaps)).toBe(true);
+    expect(environmentSupportsComputerUse(winWithCaps)).toBe(true);
+
+    const winLegacyFallback = makeEnvironment({
+      phase: "connected",
+      os: "windows",
+      filesystemListDirectory: true,
+    });
+    expect(environmentSupportsDesktopScreenshot(winLegacyFallback)).toBe(false);
+    expect(environmentSupportsComputerUse(winLegacyFallback)).toBe(true);
+
+    const linuxWithComputerUse = makeEnvironment({
+      phase: "connected",
+      os: "linux",
+      computerUse: true,
+    });
+    expect(environmentSupportsComputerUse(linuxWithComputerUse)).toBe(true);
+
+    const linuxWithoutComputerUse = makeEnvironment({
+      phase: "connected",
+      os: "linux",
+    });
+    expect(environmentSupportsComputerUse(linuxWithoutComputerUse)).toBe(false);
 
     const offlineMac = makeEnvironment({
       phase: "offline",

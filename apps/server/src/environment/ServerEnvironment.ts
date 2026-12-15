@@ -242,7 +242,10 @@ export const make = Effect.gen(function* () {
       projectWorktreeCleanup: true,
       settledWorktreeCleanup: true,
       worktreesDirectory: true,
-      ...(hostPlatform === "darwin" ? { fastWorktreeCheckout: true, desktopScreenshot: true } : {}),
+      ...(hostPlatform === "darwin" ? { fastWorktreeCheckout: true } : {}),
+      ...(hostPlatform === "darwin" || hostPlatform === "win32"
+        ? { desktopScreenshot: true, computerUse: true }
+        : {}),
       filesystemListDirectory: true,
       threadAutoSettlementScope: true,
       threadRestartContinuation: true,

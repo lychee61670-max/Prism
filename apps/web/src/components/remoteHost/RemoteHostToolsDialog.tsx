@@ -139,7 +139,10 @@ export function environmentSupportsDesktopScreenshot(
   if (environment.connection.phase !== "connected") return false;
   const descriptor = environment.serverConfig?.environment;
   if (!descriptor) return false;
-  return descriptor.capabilities.desktopScreenshot === true || descriptor.platform.os === "darwin";
+  if (descriptor.capabilities.desktopScreenshot !== undefined) {
+    return descriptor.capabilities.desktopScreenshot;
+  }
+  return descriptor.platform.os === "darwin";
 }
 
 export function environmentSupportsFilesystemList(environment: EnvironmentPresentation): boolean {
@@ -153,7 +156,10 @@ export function environmentSupportsComputerUse(environment: EnvironmentPresentat
   if (environment.connection.phase !== "connected") return false;
   const descriptor = environment.serverConfig?.environment;
   if (!descriptor) return false;
-  return descriptor.platform.os === "darwin";
+  if (descriptor.capabilities.computerUse !== undefined) {
+    return descriptor.capabilities.computerUse;
+  }
+  return descriptor.platform.os === "darwin" || descriptor.platform.os === "windows";
 }
 
 function pickDefaultEnvironment(
