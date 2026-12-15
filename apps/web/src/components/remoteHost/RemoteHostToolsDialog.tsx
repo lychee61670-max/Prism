@@ -329,14 +329,12 @@ export function RemoteHostToolsDialogHost() {
         setTimeout(() => setCopiedImage(false), 1800);
         return;
       }
-      throw new Error("Clipboard image write is unavailable.");
-    } catch {
-      toastManager.add({
-        type: "error",
-        title: gt("Could not copy screenshot"),
-        description: gt("Use Download to save the image instead."),
-      });
-    }
+    } catch {}
+    toastManager.add({
+      type: "error",
+      title: gt("Could not copy screenshot"),
+      description: gt("Use Download to save the image instead."),
+    });
   };
 
   const handleCopyEntryPath = async (fullPath: string) => {

@@ -809,8 +809,8 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
         },
       });
 
-      assert.equal(next.textGenerationModelSelection.instanceId, "claudeAgent");
-      assert.equal(next.textGenerationModelSelection.model, "claude-haiku-5-5");
+      assert.equal(next.textGenerationModelSelection.instanceId, "deepseek");
+      assert.equal(next.textGenerationModelSelection.model, "deepseek-chat");
     }).pipe(Effect.provide(layerServerSettings())),
   );
 
@@ -818,37 +818,37 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
   it.effect("falls back to the thread default when it is a custom model on that instance", () =>
     Effect.gen(function* () {
       const serverSettings = yield* ServerSettingsModule.ServerSettingsService;
-      const claude = ProviderInstanceId.make("claudeAgent");
+      const deepseek = ProviderInstanceId.make("deepseek");
       const providerInstances = {
         [ProviderInstanceId.make("codex")]: {
           driver: ProviderDriverKind.make("codex"),
           enabled: false,
           config: {},
         },
-        [claude]: {
-          driver: ProviderDriverKind.make("claudeAgent"),
-          config: { customModels: ["z-ai/glm-5.3-flash"] },
+        [deepseek]: {
+          driver: ProviderDriverKind.make("deepseek"),
+          config: { customModels: ["deepseek-reasoner"] },
         },
       };
 
       const custom = yield* serverSettings.updateSettings({
         providerInstances,
         defaultModelSelection: {
-          instanceId: claude,
-          model: "z-ai/glm-5.3-flash",
+          instanceId: deepseek,
+          model: "deepseek-reasoner",
           options: [{ id: "thinking", value: false }],
         },
       });
       assert.deepEqual(custom.textGenerationModelSelection, {
-        instanceId: claude,
-        model: "z-ai/glm-5.3-flash",
+        instanceId: deepseek,
+        model: "deepseek-reasoner",
         options: [{ id: "thinking", value: false }],
       });
 
       const builtIn = yield* serverSettings.updateSettings({
-        defaultModelSelection: { instanceId: claude, model: "claude-fable-5-1" },
+        defaultModelSelection: { instanceId: deepseek, model: "deepseek-chat" },
       });
-      assert.equal(builtIn.textGenerationModelSelection.model, "claude-haiku-5-5");
+      assert.equal(builtIn.textGenerationModelSelection.model, "deepseek-chat");
     }).pipe(Effect.provide(layerServerSettings())),
   );
 
@@ -2723,13 +2723,14 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))(
     const claude = ProviderDriverKind.make("claudeAgent");
     const codex = ProviderDriverKind.make("codex");
     const cursor = ProviderDriverKind.make("cursor");
+    const deepseek = ProviderDriverKind.make("deepseek");
     const bedrock = { name: "CLAUDE_CODE_USE_BEDROCK", value: "1", sensitive: false };
     const policy: ManagedPolicyDocument = {
       schemaVersion: 1,
       organization: "Example Corp",
       limits: {
         providers: {
-          allowedDrivers: [claude, codex],
+          allowedDrivers: [claude, codex, deepseek],
           instances: {
             [claude]: {
               locked: true,
@@ -2764,7 +2765,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))(
         // Never deleted: the instance stays for its threads, and the registry shows it unavailable.
         assert.equal(settings.providerInstances[cursorId]?.driver, cursor);
         // Built-in text generation does not fall back onto a disallowed driver either.
-        assert.equal(settings.textGenerationModelSelection.instanceId, "claudeAgent");
+        assert.equal(settings.textGenerationModelSelection.instanceId, "deepseek");
 
         const rejected = yield* service
           .updateProviderInstance({

@@ -1,7 +1,5 @@
 import type { ModelPreferences } from "@t3tools/contracts/settings";
 import {
-  DEFAULT_MODEL_BY_PROVIDER,
-  DEFAULT_TEXT_GENERATION_MODEL,
   DEFAULT_TEXT_GENERATION_MODEL_BY_PROVIDER,
   defaultInstanceIdForDriver,
   globalIdleCompaction,
@@ -61,16 +59,9 @@ export function isModelSelectionProviderEnabled(
   return isUnconfiguredDefaultInstanceEnabled(selection.instanceId);
 }
 
-const TEXT_GENERATION_FALLBACK_DRIVERS = [
-  "codex",
-  "claudeAgent",
-  "cursor",
-  "grok",
-  "muse",
-  "pi",
-  "opencode",
-  "antigravity",
-].map((driver) => ProviderDriverKind.make(driver));
+const TEXT_GENERATION_FALLBACK_DRIVERS = Object.keys(DEFAULT_TEXT_GENERATION_MODEL_BY_PROVIDER).map(
+  (driver) => ProviderDriverKind.make(driver),
+);
 
 /** Configured instances come after every default instance, so they only win when no default qualifies. */
 export function fallbackTextGenerationModelSelection(
@@ -80,9 +71,9 @@ export function fallbackTextGenerationModelSelection(
 ): ModelSelection | null {
   const threadDefault = options?.defaultModelSelection;
   // The thread default's custom model wins on its instance; the driver default still serves when that model is unusable.
-  const selectionsFor = (instanceId: ProviderInstanceId, driver: ProviderDriverKind) => {
+  const selectionsFor = (instanceId: ProviderInstanceId, model: string) => {
     const config = providerInstances[instanceId]?.config as { customModels?: unknown } | undefined;
-    const driverDefault = { instanceId, model: defaultTextGenerationModel(driver) };
+    const driverDefault = { instanceId, model };
     return threadDefault?.instanceId === instanceId &&
       readCustomModelEntries(config?.customModels).some(
         (entry) => entry.slug === threadDefault.model,
@@ -90,30 +81,20 @@ export function fallbackTextGenerationModelSelection(
       ? [threadDefault, driverDefault]
       : [driverDefault];
   };
-  const candidates = [
-    ...TEXT_GENERATION_FALLBACK_DRIVERS.map(
-      (driver) => [defaultInstanceIdForDriver(driver), driver] as const,
-    ),
-    ...Object.entries(providerInstances).flatMap(([instanceId, instance]) =>
-      TEXT_GENERATION_FALLBACK_DRIVERS.includes(instance.driver)
-        ? [[ProviderInstanceId.make(instanceId), instance.driver] as const]
-        : [],
-    ),
-  ];
-  for (const [instanceId, driver] of candidates) {
-    for (const selection of selectionsFor(instanceId, driver)) {
+  const candidates = new Set([
+    ...TEXT_GENERATION_FALLBACK_DRIVERS.map(defaultInstanceIdForDriver),
+    ...Object.keys(providerInstances).map((instanceId) => ProviderInstanceId.make(instanceId)),
+  ]);
+  for (const instanceId of candidates) {
+    const driver = providerInstances[instanceId]?.driver ?? ProviderDriverKind.make(instanceId);
+    if (!TEXT_GENERATION_FALLBACK_DRIVERS.includes(driver)) continue;
+    const model = DEFAULT_TEXT_GENERATION_MODEL_BY_PROVIDER[driver];
+    if (model === undefined) continue;
+    for (const selection of selectionsFor(instanceId, model)) {
       if (isEnabled(instanceId, driver, selection.model)) return selection;
     }
   }
   return null;
-}
-
-function defaultTextGenerationModel(driver: ProviderDriverKind): string {
-  return (
-    DEFAULT_TEXT_GENERATION_MODEL_BY_PROVIDER[driver] ??
-    DEFAULT_MODEL_BY_PROVIDER[driver] ??
-    DEFAULT_TEXT_GENERATION_MODEL
-  );
 }
 
 /** A text generator, or a provider whose snapshot can generate text; no snapshots trusts settings. */
