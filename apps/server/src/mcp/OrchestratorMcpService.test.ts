@@ -3741,6 +3741,14 @@ describe("OrchestratorMcpService provider resolution", () => {
             selectedInstanceId: codexAltInstanceId,
             candidateDriver: driver,
           },
+          {
+            name: "long-local-plan",
+            inheritedEnabled: true,
+            peerEnabled: true,
+            explicit: true,
+            selectedInstanceId: codexAltInstanceId,
+            candidateDriver: driver,
+          },
         ] as const;
 
         for (const testCase of cases) {
@@ -3869,17 +3877,33 @@ describe("OrchestratorMcpService provider resolution", () => {
               assert.deepEqual(yield* Ref.get(dispatched), [], testCase.name);
               return;
             }
+            const longLocalPlan = testCase.name === "long-local-plan";
             const result = yield* service.delegateTask(scope, {
               task: "Summarize the diff.",
               target,
               mode: "async",
               clientRequestId: `delegate-select-${testCase.name}`,
+              ...(longLocalPlan
+                ? {
+                    target: { ...target, environmentId: scope.environmentId },
+                    planStep: {
+                      id: "inspect",
+                      goal: "x".repeat(120_000),
+                      inputs: [],
+                      acceptanceCriteria: ["Report findings"],
+                      dependencies: [],
+                      attempt: 1,
+                      attempts: 1,
+                    },
+                  }
+                : {}),
             });
             assert.equal(result.status, "running", testCase.name);
             const commands = yield* Ref.get(dispatched);
             assert.equal(commands.length, 1, testCase.name);
             const request = commands[0] as {
               type: string;
+              task: string;
               modelSelection: {
                 instanceId: string;
                 model: string;
@@ -3887,6 +3911,7 @@ describe("OrchestratorMcpService provider resolution", () => {
               };
             };
             assert.equal(request.type, "delegated_task.request", testCase.name);
+            if (longLocalPlan) assert.isAbove(request.task.length, 120_000);
             assert.equal(
               request.modelSelection.instanceId,
               testCase.selectedInstanceId,

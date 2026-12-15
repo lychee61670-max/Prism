@@ -2903,12 +2903,6 @@ const make = Effect.gen(function* () {
     }),
     delegateTask: Effect.fn("OrchestratorMcpService.delegateTask")(function* (callerScope, input) {
       const task = taskPrompt(input);
-      if (task.length > ORCHESTRATOR_MCP_PROMPT_MAX_LENGTH) {
-        return yield* failure(
-          "invalid_request",
-          `The combined delegated prompt exceeds ${ORCHESTRATOR_MCP_PROMPT_MAX_LENGTH} characters. Shorten task or planStep and retry.`,
-        );
-      }
       if (
         input.planStep !== undefined &&
         (input.planStep.attempt > input.planStep.attempts ||
@@ -2924,6 +2918,12 @@ const make = Effect.gen(function* () {
           ? undefined
           : PeerForwarding.remoteTarget(callerScope, input.target.environmentId);
       if (input.target !== undefined && environmentId !== undefined) {
+        if (task.length > ORCHESTRATOR_MCP_PROMPT_MAX_LENGTH) {
+          return yield* failure(
+            "invalid_request",
+            `The combined delegated prompt exceeds ${ORCHESTRATOR_MCP_PROMPT_MAX_LENGTH} characters. Shorten task or planStep and retry.`,
+          );
+        }
         yield* requireCapability(callerScope);
         const scope = yield* requireThreadScope(callerScope, "delegate_task");
         // The task's child runs as an ordinary thread there; this thread keeps the task.
