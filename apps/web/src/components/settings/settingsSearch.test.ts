@@ -54,6 +54,14 @@ const ITEMS: ReadonlyArray<SettingsSearchItem> = [
 ];
 
 describe("searchSettings", () => {
+  it("lists Usage alongside Providers and finds it by account balance", () => {
+    const group = settingsNavGroups(false).find(({ paths }) =>
+      paths.includes("/settings/providers"),
+    );
+    expect(group?.paths).toContain("/settings/usage");
+    expect(searchSettings("account balance").map(({ to }) => to)).toContain("/settings/usage");
+  });
+
   it("matches titles, sections, and remembered setting details", () => {
     expect(searchSettings("word", ITEMS).map((item) => item.id)).toEqual(["word-wrap"]);
     expect(searchSettings("network", ITEMS).map((item) => item.id)).toEqual(["network-access"]);
