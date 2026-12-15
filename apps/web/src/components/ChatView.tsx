@@ -66,6 +66,8 @@ import { armFreshSession, disarmFreshSession, useFreshSessionArmed } from "./cha
 import { cancelHeldComposerSend, useComposerSendHeld } from "./chat/preparingComposerImages";
 import { useUsageLimitsPanel } from "./chat/useUsageLimitsPanel";
 import { useWorktreeSetup } from "./chat/useWorktreeSetup";
+import { LocalPlanExecutionAction } from "./chat/LocalPlanExecutionAction";
+import { localPlanExecutionPrompt, type LocalPlanTarget } from "./chat/localPlanExecution";
 import { useChatShortcuts } from "./chat/useChatShortcuts";
 import { ChatBannerLane } from "./chat/ChatBannerLane";
 import * as Schema from "effect/Schema";
@@ -2048,6 +2050,36 @@ export default function ChatView(props: ChatViewProps) {
     }
   };
   const sendAppMessageStable = useStableCallback(sendAppMessage);
+  const runLocalPlan = async (target: LocalPlanTarget) => {
+    if (serverThread === null || !canOperateThread) {
+      throw new Error(gt("This connection cannot change threads."));
+    }
+    if (serverThread.interactionMode !== DEFAULT_INTERACTION_MODE) {
+      const mode = await setThreadInteractionMode({
+        environmentId,
+        input: {
+          threadId: serverThread.id,
+          interactionMode: DEFAULT_INTERACTION_MODE,
+        },
+      });
+      if (mode._tag === "Failure") throw squashAtomCommandFailure(mode);
+    }
+    await sendAppMessage(localPlanExecutionPrompt(target, newMessageId()));
+  };
+  const planProvider = providerStatuses.find(
+    (provider) => provider.instanceId === serverThread?.modelSelection.instanceId,
+  );
+  const canRunLocalPlan =
+    canOperateThread &&
+    !activeEnvironmentUnavailable &&
+    !isWorking &&
+    !hasHeldQueuedRuns &&
+    !queuedRunEdit.isEditing &&
+    pendingBackgroundTasks.length === 0 &&
+    serverThread?.archivedAt === null &&
+    activeLatestRun?.status === "completed" &&
+    latestRunSettled &&
+    (planProvider?.driver === "codex" || planProvider?.driver === "antigravity");
   const queuedRunsControlRef = useRef<QueuedRunsControlHandle>(null);
 
   const {
@@ -3827,6 +3859,16 @@ export default function ChatView(props: ChatViewProps) {
                           aria-busy={queuedRunEdit.isSaving}
                         >
                           <div className="relative z-10">
+                            {canRunLocalPlan && composerMounted ? (
+                              <div className="flex justify-end px-3 pt-2">
+                                <LocalPlanExecutionAction
+                                  key={routeThreadKey}
+                                  environmentId={environmentId}
+                                  providersByEnvironment={providersByEnvironment}
+                                  onExecute={runLocalPlan}
+                                />
+                              </div>
+                            ) : null}
                             {showProviderSubagentBar ? (
                               <ProviderSubagentBar
                                 provider={selectedProviderEntry ?? null}

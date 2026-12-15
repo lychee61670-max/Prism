@@ -1,0 +1,204 @@
+import type { EnvironmentId, ServerProvider } from "@t3tools/contracts";
+import { T, useGT } from "gt-react";
+import { useRef, useState } from "react";
+
+import { useLinkedEnvironments } from "../../state/peerLinks";
+import { Button } from "../ui/button";
+import {
+  Dialog,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogPanel,
+  DialogPopup,
+  DialogTitle,
+  DialogTrigger,
+} from "../ui/dialog";
+import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
+import { localPlanModels, type LocalPlanTarget } from "./localPlanExecution";
+
+interface LocalPlanExecutionProps {
+  readonly environmentId: EnvironmentId;
+  readonly providersByEnvironment: ReadonlyMap<EnvironmentId, ReadonlyArray<ServerProvider>>;
+  readonly onExecute: (target: LocalPlanTarget) => Promise<void>;
+}
+
+export function LocalPlanExecutionAction(props: LocalPlanExecutionProps) {
+  const [open, setOpen] = useState(false);
+  const inFlight = useRef(false);
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!inFlight.current) setOpen(next);
+      }}
+    >
+      <DialogTrigger render={<Button variant="outline" size="xs" />}>
+        <T>Run plan with a local model</T>
+      </DialogTrigger>
+      <DialogPopup>
+        {open ? (
+          <LinkedPlanExecutionForm
+            {...props}
+            onCancel={() => setOpen(false)}
+            onExecute={async (target) => {
+              if (inFlight.current) return;
+              inFlight.current = true;
+              try {
+                await props.onExecute(target);
+                setOpen(false);
+              } finally {
+                inFlight.current = false;
+              }
+            }}
+          />
+        ) : null}
+      </DialogPopup>
+    </Dialog>
+  );
+}
+
+function LinkedPlanExecutionForm(
+  props: LocalPlanExecutionProps & { readonly onCancel: () => void },
+) {
+  const links = useLinkedEnvironments(props.environmentId);
+  return <LocalPlanExecutionForm {...props} links={links} />;
+}
+
+export function LocalPlanExecutionForm({
+  environmentId,
+  links,
+  providersByEnvironment,
+  onExecute,
+  onCancel,
+}: LocalPlanExecutionProps & {
+  readonly links: ReadonlyMap<EnvironmentId, string>;
+  readonly onCancel: () => void;
+}) {
+  const gt = useGT();
+  const [selectedEnvironment, setSelectedEnvironment] = useState(environmentId);
+  const [selectedModel, setSelectedModel] = useState<string | null>(null);
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const environments = [
+    { value: environmentId, label: gt("This chat's machine") },
+    ...[...links]
+      .filter(([id]) => id !== environmentId)
+      .map(([value, label]) => ({ value, label })),
+  ];
+  const models = (
+    environments.some(({ value }) => value === selectedEnvironment)
+      ? localPlanModels(providersByEnvironment.get(selectedEnvironment) ?? [])
+      : []
+  ).map((model) => ({ ...model, value: JSON.stringify([model.providerInstanceId, model.model]) }));
+  const selected = models.find(({ value }) => value === selectedModel);
+
+  async function execute() {
+    if (!selected || sending) return;
+    setSending(true);
+    setError(null);
+    try {
+      await onExecute({
+        environmentId: selectedEnvironment,
+        providerInstanceId: selected.providerInstanceId,
+        model: selected.model,
+      });
+    } catch (cause) {
+      setError(
+        cause instanceof Error && cause.message
+          ? cause.message
+          : gt("Could not start local execution."),
+      );
+    } finally {
+      setSending(false);
+    }
+  }
+
+  return (
+    <>
+      <DialogHeader>
+        <DialogTitle>
+          <T>Run plan with a local model</T>
+        </DialogTitle>
+        <DialogDescription>
+          <T>
+            The online model will hand off the agreed plan, then review the local model's result in
+            this chat.
+          </T>
+        </DialogDescription>
+      </DialogHeader>
+      <DialogPanel>
+        <div className="grid gap-1">
+          <span className="text-sm font-medium">
+            <T>Execution machine</T>
+          </span>
+          <Select
+            items={environments}
+            value={selectedEnvironment}
+            disabled={sending}
+            onValueChange={(value) => {
+              if (value === null || value === selectedEnvironment) return;
+              setSelectedEnvironment(value);
+              setSelectedModel(null);
+            }}
+          >
+            <SelectTrigger aria-label={gt("Execution machine")}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectPopup>
+              {environments.map(({ value, label }) => (
+                <SelectItem key={value} value={value}>
+                  {label}
+                </SelectItem>
+              ))}
+            </SelectPopup>
+          </Select>
+        </div>
+        <div className="grid gap-1">
+          <span className="text-sm font-medium">
+            <T>Local model</T>
+          </span>
+          <Select
+            items={models}
+            value={selected?.value ?? null}
+            disabled={sending || models.length === 0}
+            onValueChange={setSelectedModel}
+          >
+            <SelectTrigger aria-label={gt("Local model")}>
+              <SelectValue placeholder={gt("Select a local model")} />
+            </SelectTrigger>
+            <SelectPopup>
+              {models.map(({ value, label }) => (
+                <SelectItem key={value} value={value}>
+                  {label}
+                </SelectItem>
+              ))}
+            </SelectPopup>
+          </Select>
+          {models.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              <T>
+                Connect to this machine in Relay and configure Ollama, LM Studio, or MLX-LM in its
+                provider settings.
+              </T>
+            </p>
+          ) : null}
+        </div>
+        {error === null ? null : (
+          <p role="alert" className="text-sm text-destructive">
+            {error}
+          </p>
+        )}
+      </DialogPanel>
+      <DialogFooter>
+        <Button variant="outline" onClick={onCancel} disabled={sending}>
+          <T>Cancel</T>
+        </Button>
+        <Button onClick={execute} disabled={!selected || sending}>
+          <T>Approve and run</T>
+        </Button>
+      </DialogFooter>
+    </>
+  );
+}
