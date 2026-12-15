@@ -1427,7 +1427,8 @@ export default function ChatView(props: ChatViewProps) {
     !draftThread?.worktreePath,
   );
   const autoUpdateEnvironments = automaticEnvironment
-    ? logicalProjectEnvironments.flatMap(({ environmentId }) => {
+    ? logicalProjectEnvironments.flatMap(({ environmentId, isScratchFallback }) => {
+        if (isScratchFallback) return [];
         const environment = environmentById.get(environmentId);
         return environment ? [environment] : [];
       })
