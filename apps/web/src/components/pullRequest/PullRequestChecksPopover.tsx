@@ -16,7 +16,7 @@ import { pullRequestEnvironment } from "~/state/pullRequests";
 import { useEnvironmentQuery } from "~/state/query";
 
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
-import { Button } from "../ui/button";
+import { Button, InlineButton } from "../ui/button";
 import { ScrollArea } from "../ui/scroll-area";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { toastManager } from "../ui/toast";
@@ -105,9 +105,7 @@ function ChecksBody({
                   {pullRequestCheckStatusLabel(check, resolve)}
                 </span>
                 {check.url === null ? null : (
-                  <button
-                    type="button"
-                    className="text-primary hover:underline"
+                  <InlineButton
                     onClick={() => {
                       if (!check.url) return;
                       void openLink(check.url).catch((error: unknown) => {
@@ -120,7 +118,7 @@ function ChecksBody({
                     }}
                   >
                     <T>Details</T>
-                  </button>
+                  </InlineButton>
                 )}
               </li>
             ) /* oxlint-enable react/no-array-index-key */,

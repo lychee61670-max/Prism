@@ -7,6 +7,7 @@ import {
   getDesktopUpdateReleaseUrl,
 } from "./desktopUpdate.logic";
 import { m } from "../i18n/messages";
+import { InlineButton } from "./ui/button";
 import { toastManager } from "./ui/toast";
 
 type DesktopUpdateShell = Pick<DesktopBridge, "openExternal">;
@@ -29,20 +30,17 @@ function ReleaseNotesLink({
   releaseUrl: string;
 }) {
   return (
-    <button
-      className="ml-2 inline cursor-pointer text-muted-foreground underline decoration-dotted underline-offset-4 transition-colors hover:text-foreground"
-      onClick={() => {
-        void openDesktopUpdateReleaseNotes(shell, releaseUrl);
-      }}
-      type="button"
-    >
-      <T>Read more</T>
-      <ArrowRightIcon
-        aria-hidden
-        className="ml-1 inline size-3 -rotate-45 align-[-0.125em]"
-        strokeWidth={2.25}
-      />
-    </button>
+    <span className="ml-2">
+      <InlineButton
+        tone="muted"
+        onClick={() => {
+          void openDesktopUpdateReleaseNotes(shell, releaseUrl);
+        }}
+      >
+        <T>Read more</T>
+        <ArrowRightIcon aria-hidden className="size-3 -rotate-45" strokeWidth={2.25} />
+      </InlineButton>
+    </span>
   );
 }
 

@@ -73,7 +73,7 @@ import {
 } from "./GitActionsControl.logic";
 import { WizardPopup, WizardHeader, WizardSteps, WizardPanel, WizardFooter } from "./ui/wizard";
 import { StartTruncatedPath } from "./StartTruncatedPath";
-import { Button } from "~/components/ui/button";
+import { Button, InlineButton } from "~/components/ui/button";
 import { Checkbox } from "~/components/ui/checkbox";
 import {
   Dialog,
@@ -85,6 +85,7 @@ import {
   DialogTitle,
 } from "~/components/ui/dialog";
 import { Input } from "~/components/ui/input";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "~/components/ui/input-group";
 import {
   Menu,
   MenuItem,
@@ -739,12 +740,13 @@ export function PublishRepositoryDialog(props: PublishRepositoryDialogProps) {
               >
                 <T>Repository</T>
               </label>
-              <div className="flex items-stretch overflow-hidden rounded-md border border-input bg-background focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-ring">
-                <span className="flex shrink-0 items-center gap-1.5 border-r border-input bg-muted/50 px-2.5 font-mono text-xs text-muted-foreground">
+              <InputGroup>
+                <InputGroupAddon>
                   <currentPublishProvider.Icon className="size-3.5" />
-                  {publishHost}/
-                </span>
-                <input
+                  <span className="font-mono text-xs text-muted-foreground">{publishHost}/</span>
+                </InputGroupAddon>
+                <InputGroupInput
+                  font="mono"
                   id="publish-repository-path"
                   name="publish-repository-path"
                   value={publishRepository}
@@ -763,9 +765,8 @@ export function PublishRepositoryDialog(props: PublishRepositoryDialogProps) {
                   }}
                   placeholder={publishPathPlaceholder}
                   disabled={publishRepositoryAction.isPending}
-                  className="w-full bg-transparent px-3 py-2 font-mono text-sm placeholder:text-muted-foreground/60 focus:outline-none"
                 />
-              </div>
+              </InputGroup>
             </div>
 
             <div className="space-y-2">
@@ -827,11 +828,10 @@ export function PublishRepositoryDialog(props: PublishRepositoryDialogProps) {
             </div>
 
             <div>
-              <button
-                type="button"
+              <InlineButton
+                tone="muted"
                 onClick={() => setPublishAdvancedOpen((prev) => !prev)}
                 aria-expanded={publishAdvancedOpen}
-                className="flex items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
               >
                 <ChevronDownIcon
                   className={cn(
@@ -840,7 +840,7 @@ export function PublishRepositoryDialog(props: PublishRepositoryDialogProps) {
                   )}
                 />
                 <T context="publish dialog section of advanced options">Advanced</T>
-              </button>
+              </InlineButton>
               {publishAdvancedOpen ? (
                 <div className="mt-3 grid gap-3 sm:grid-cols-2">
                   <label className="space-y-1.5" htmlFor="publish-remote-name">
