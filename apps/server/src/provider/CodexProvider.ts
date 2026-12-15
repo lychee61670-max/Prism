@@ -1127,12 +1127,13 @@ export const checkCodexProviderStatus = Effect.fn("checkCodexProviderStatus")(fu
   }
 
   const snapshot = probeResult.success.value;
-  const localBaseUrl = normalizeCodexLocalBaseUrl(codexSettings.localBaseUrl);
+  const rawLocalBaseUrl = codexSettings.localBaseUrl.trim();
+  const localBaseUrl = normalizeCodexLocalBaseUrl(rawLocalBaseUrl);
   const localDiscovery =
-    localBaseUrl === null
+    rawLocalBaseUrl.length === 0
       ? undefined
       : yield* discoverCodexLocalModels({
-          baseUrl: localBaseUrl,
+          baseUrl: rawLocalBaseUrl,
           apiKey: resolveCodexLocalApiKey(codexSettings.localApiKey),
         });
   const accountStatus = managedAuth

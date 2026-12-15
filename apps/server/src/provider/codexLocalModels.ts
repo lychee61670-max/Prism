@@ -42,15 +42,16 @@ export function codexLocalModelLaunchArgs(
   config: Pick<CodexSettings, "localBaseUrl" | "localWireApi" | "localApiKey">,
   launchArgs: string,
 ): string {
-  const baseUrl = normalizeCodexLocalBaseUrl(config.localBaseUrl);
-  if (baseUrl === null) return launchArgs;
+  const rawBaseUrl = config.localBaseUrl.trim();
+  if (rawBaseUrl.length === 0) return launchArgs;
+  const baseUrl = normalizeCodexLocalBaseUrl(rawBaseUrl);
 
   const wireApi = config.localWireApi === "chat" ? "chat" : "responses";
-  const apiKey = resolveCodexLocalApiKey(config.localApiKey);
+  const apiKey = baseUrl !== null ? resolveCodexLocalApiKey(config.localApiKey) : undefined;
   const overrides = [
     `model_provider=${JSON.stringify(CODEX_LOCAL_MODEL_PROVIDER_ID)}`,
     `model_providers.${CODEX_LOCAL_MODEL_PROVIDER_ID}.name=${JSON.stringify("Local Model")}`,
-    `model_providers.${CODEX_LOCAL_MODEL_PROVIDER_ID}.base_url=${JSON.stringify(baseUrl)}`,
+    `model_providers.${CODEX_LOCAL_MODEL_PROVIDER_ID}.base_url=${JSON.stringify(baseUrl ?? rawBaseUrl)}`,
     `model_providers.${CODEX_LOCAL_MODEL_PROVIDER_ID}.wire_api=${JSON.stringify(wireApi)}`,
     `model_providers.${CODEX_LOCAL_MODEL_PROVIDER_ID}.requires_openai_auth=false`,
     ...(apiKey !== undefined

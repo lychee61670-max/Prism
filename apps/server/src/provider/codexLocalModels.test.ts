@@ -72,6 +72,23 @@ describe("codexLocalModels", () => {
     });
   });
 
+  it("does not fall back to OpenAI when localBaseUrl is non-empty but invalid", () => {
+    const parsed = codexAppServerArgs(
+      codexLocalModelLaunchArgs(
+        {
+          localBaseUrl: "127.0.0.1:11434/v1",
+          localWireApi: "responses",
+          localApiKey: "unused-token",
+        },
+        "",
+      ),
+    );
+    expect(parsed).toContain(`model_provider=${JSON.stringify(CODEX_LOCAL_MODEL_PROVIDER_ID)}`);
+    expect(parsed).toContain(
+      `model_providers.${CODEX_LOCAL_MODEL_PROVIDER_ID}.requires_openai_auth=false`,
+    );
+  });
+
   it("passes through unchanged when no localBaseUrl is configured", () => {
     expect(
       codexLocalModelLaunchArgs(
