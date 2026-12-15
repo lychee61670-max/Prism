@@ -109,7 +109,13 @@ function rebrandDriverValue<T>(value: T, targetDriver: ProviderDriverKind): T {
     copy.driver = targetDriver;
     changed = true;
   }
-  for (const key of ["providerSession", "providerThread", "turn", "item"] as const) {
+  for (const key of [
+    "providerSession",
+    "providerThread",
+    "nativeThreadRef",
+    "turn",
+    "item",
+  ] as const) {
     if (key in record && record[key] !== null && typeof record[key] === "object") {
       const next = rebrandDriverValue(record[key], targetDriver);
       if (next !== record[key]) {
@@ -143,9 +149,13 @@ function rebrandSessionRuntime(
         }
       : {}),
     openThread: (input) =>
-      runtime.openThread(input).pipe(Effect.map((thread) => ({ ...thread, driver: targetDriver }))),
+      runtime
+        .openThread(input)
+        .pipe(Effect.map((thread) => rebrandDriverValue(thread, targetDriver))),
     forkThread: (input) =>
-      runtime.forkThread(input).pipe(Effect.map((thread) => ({ ...thread, driver: targetDriver }))),
+      runtime
+        .forkThread(input)
+        .pipe(Effect.map((thread) => rebrandDriverValue(thread, targetDriver))),
   };
 }
 
