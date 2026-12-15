@@ -3,12 +3,12 @@ import type { Messages } from "./en";
 export const ja: Messages = {
   layout: {
     forkNotice:
-      "Prism is an independent fork by Hylexfonder. Download, GitHub and community links currently lead to upstream T3 Code, not Prism releases.",
-    defaultTitle: "Prism",
-    defaultDescription: "Prism。オープンソースのコーディングエージェント制御プレーン。",
+      "Relay is an independent fork by Hylexfonder. Download, GitHub and community links currently lead to upstream T3 Code, not Relay releases.",
+    defaultTitle: "Relay",
+    defaultDescription: "Relay。オープンソースのコーディングエージェント制御プレーン。",
     socialImageAlt:
-      "Prism：オープンソースのコーディングエージェント制御プレーン。Claude Code、Codex、Cursor、OpenCode、Grok、Antigravity に対応。",
-    homeLabel: "Prism ホーム",
+      "Relay：オープンソースのコーディングエージェント制御プレーン。Claude Code、Codex、Cursor、OpenCode、Grok、Antigravity に対応。",
+    homeLabel: "Relay ホーム",
     download: "ダウンロード",
     starsLabel: "GitHub で T3 Code にスターを付ける（{stars} スター）",
     githubStars: "GitHub スター {stars}",
@@ -19,8 +19,8 @@ export const ja: Messages = {
     security: "セキュリティ",
   },
   home: {
-    title: "Prism | オープンソースのコーディングエージェント制御プレーン",
-    description: "Prism。オープンソースのコーディングエージェント制御プレーン。",
+    title: "Relay | オープンソースのコーディングエージェント制御プレーン",
+    description: "Relay。オープンソースのコーディングエージェント制御プレーン。",
     heroTitle: ["オープンソースの", "コーディングエージェント", "制御プレーン。"],
     heroSub:
       "Claude Code、Codex、Antigravity、OpenCode、Cursor、Grok をひとつの画面からオーケストレーション。サブスクリプションは手持ちのものをそのまま。まるごとフォークも自由です。",
@@ -29,14 +29,14 @@ export const ja: Messages = {
     downloadForLinux: "Linux 版をダウンロード",
     sourceLink: "コードを盗もう（合法的に）",
     screenshotAlt:
-      "ひとつのスレッドで Claude、Codex、Muse、Gemini のサブエージェントを動かす Prism",
+      "ひとつのスレッドで Claude、Codex、Muse、Gemini のサブエージェントを動かす Relay",
     endorsementsTitle: "T3 Code · {users}人以上の開発者たちが「悪くない」と言っています",
     endorsementsSub: "温かいツイートまでいただいています。",
     endorsementsLabel: "開発者の声",
     readPost: "X で {handle} の投稿を読む",
     harnessTitle: "サブスクは持ち込みで",
     harnessBody:
-      "Prism はトークンの上乗せ販売を行いません。すでにお持ちの認証情報で、Claude Code、Codex、Antigravity、OpenCode、Cursor、Grok をつなぐだけ。Prism は制御プレーンのみを提供。プランは今のままで。",
+      "Relay はトークンの上乗せ販売を行いません。すでにお持ちの認証情報で、Claude Code、Codex、Antigravity、OpenCode、Cursor、Grok をつなぐだけ。Relay は制御プレーンのみを提供。プランは今のままで。",
     googleSignIn: "Google でサインイン",
     harnessPoints: [
       "キーの再販なし。使用量の上限なし。",
@@ -44,7 +44,7 @@ export const ja: Messages = {
       "対応エージェントは毎週追加。",
     ],
     gitVisualLabel:
-      "Prism の Git ワークフローの図：diff を確認し、変更をコミットしてプッシュし、プルリクエストを作成する。",
+      "Relay の Git ワークフローの図：diff を確認し、変更をコミットしてプッシュし、プルリクエストを作成する。",
     prReady: "準備完了",
     prCommits: "3 コミット",
     viewDiff: "diff を表示",
@@ -73,14 +73,14 @@ export const ja: Messages = {
     browseSource: "ソースを見る",
     ctaTitle: "あなたのエージェントに、ターミナルよりふさわしい場所を。",
     ctaSub:
-      "Prism は無料、オープンソースで、高速です。インストールしたら、お使いのハーネスをつなぐだけ。すぐに仕事に取り掛かれます。",
+      "Relay は無料、オープンソースで、高速です。インストールしたら、お使いのハーネスをつなぐだけ。すぐに仕事に取り掛かれます。",
     otherPlatforms: "ほかのプラットフォーム",
   },
   download: {
-    title: "Prism をダウンロード（macOS、Windows、Linux）| Prism",
-    description: "macOS、Windows、Linux 向けの Prism をダウンロード。",
+    title: "Relay をダウンロード（macOS、Windows、Linux）| Relay",
+    description: "macOS、Windows、Linux 向けの Relay をダウンロード。",
     breadcrumb: "ダウンロード",
-    heading: "Prism をダウンロード",
+    heading: "Relay をダウンロード",
     channelLabel: "リリースチャンネル",
     stable: "安定版",
     nightly: "Nightly",

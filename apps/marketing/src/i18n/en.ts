@@ -3,12 +3,12 @@
 export const en = {
   layout: {
     forkNotice:
-      "Prism is an independent fork by Hylexfonder. Download, GitHub and community links currently lead to upstream T3 Code, not Prism releases.",
-    defaultTitle: "Prism",
-    defaultDescription: "Prism. The open-source control plane for coding agents.",
+      "Relay is an independent fork by Hylexfonder. Download, GitHub and community links currently lead to upstream T3 Code, not Relay releases.",
+    defaultTitle: "Relay",
+    defaultDescription: "Relay. The open-source control plane for coding agents.",
     socialImageAlt:
-      "Prism: the open-source control plane for coding agents, with Claude Code, Codex, Cursor, OpenCode, Grok and Antigravity.",
-    homeLabel: "Prism home",
+      "Relay: the open-source control plane for coding agents, with Claude Code, Codex, Cursor, OpenCode, Grok and Antigravity.",
+    homeLabel: "Relay home",
     download: "Download",
     starsLabel: "Star T3 Code on GitHub, {stars} stars",
     githubStars: "{stars} GitHub stars",
@@ -19,8 +19,8 @@ export const en = {
     security: "Security",
   },
   home: {
-    title: "Prism | The open-source control plane for coding agents",
-    description: "Prism. The open-source control plane for coding agents.",
+    title: "Relay | The open-source control plane for coding agents",
+    description: "Relay. The open-source control plane for coding agents.",
     heroTitle: ["The open-source", "control plane", "for coding agents."],
     heroSub:
       "Orchestrate Claude Code, Codex, Antigravity, OpenCode, Cursor, and Grok from one surface. Bring your own subscription. Fork the whole thing.",
@@ -28,14 +28,14 @@ export const en = {
     downloadForWindows: "Download for Windows",
     downloadForLinux: "Download for Linux",
     sourceLink: "Steal our code (legally)",
-    screenshotAlt: "Prism running Claude, Codex, Muse, and Gemini subagents in one thread",
+    screenshotAlt: "Relay running Claude, Codex, Muse, and Gemini subagents in one thread",
     endorsementsTitle: "T3 Code · Tolerated by over {users} devs",
     endorsementsSub: "Some of them even tweeted about it.",
     endorsementsLabel: "Developer endorsements",
     readPost: "Read {handle}'s post on X",
     harnessTitle: "Bring your own sub",
     harnessBody:
-      "Prism doesn't resell tokens. Plug in Claude Code, Codex, Antigravity, OpenCode, Cursor, or Grok with the credentials you already have. We orchestrate them, you keep your plan.",
+      "Relay doesn't resell tokens. Plug in Claude Code, Codex, Antigravity, OpenCode, Cursor, or Grok with the credentials you already have. We orchestrate them, you keep your plan.",
     googleSignIn: "Google sign-in",
     harnessPoints: [
       "No keys resold. No quota caps.",
@@ -43,7 +43,7 @@ export const en = {
       "More harnesses shipping weekly.",
     ],
     gitVisualLabel:
-      "Illustration of the Prism Git workflow: review a diff, commit and push changes, and open a pull request.",
+      "Illustration of the Relay Git workflow: review a diff, commit and push changes, and open a pull request.",
     prReady: "Ready",
     prCommits: "3 commits",
     viewDiff: "View diff",
@@ -69,15 +69,15 @@ export const en = {
     browseSource: "Browse source",
     ctaTitle: "Your agents deserve better than a terminal.",
     ctaSub:
-      "Prism is free, open source and fast. Install it, plug in the harness you already pay for, and let your agents get to work.",
+      "Relay is free, open source and fast. Install it, plug in the harness you already pay for, and let your agents get to work.",
     otherPlatforms: "Other platforms",
   },
   download: {
-    title: "Download Prism for macOS, Windows, and Linux | Prism",
+    title: "Download Relay for macOS, Windows, and Linux | Relay",
     description:
-      "Download Prism for macOS, Windows, or Linux. Phone and tablet remote clients are not supported.",
+      "Download Relay for macOS, Windows, or Linux. Phone and tablet remote clients are not supported.",
     breadcrumb: "Download",
-    heading: "Download Prism",
+    heading: "Download Relay",
     channelLabel: "Release channel",
     stable: "Stable",
     nightly: "Nightly",

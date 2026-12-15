@@ -177,8 +177,8 @@ function ActiveSshPasswordPrompt({
               <code>
                 <Var>{target}</Var>
               </code>
-              . Prism passes your response to the local SSH process and keeps it in memory to reuse
-              for this host. Prism does not write it to disk.
+              . Relay passes your response to the local SSH process and keeps it in memory to reuse
+              for this host. Relay does not write it to disk.
             </T>
           </DialogDescription>
         </DialogHeader>

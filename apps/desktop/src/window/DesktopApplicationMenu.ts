@@ -84,7 +84,7 @@ const checkForUpdatesFromMenu = Effect.gen(function* () {
     yield* electronDialog.showMessageBox({
       type: "info",
       title: m(msg("You're up to date!")),
-      message: m(msg("Prism {version} is currently the newest version available."), {
+      message: m(msg("Relay {version} is currently the newest version available."), {
         version: updateState.currentVersion,
       }),
       buttons: [m(msg("OK"))],
@@ -95,9 +95,9 @@ const checkForUpdatesFromMenu = Effect.gen(function* () {
       title: m(msg("Update available")),
       message:
         updateState.availableVersion === null
-          ? m(msg("A new version of Prism is available."))
-          : m(msg("Prism {version} is available."), { version: updateState.availableVersion }),
-      detail: m(msg("You're running Prism {version}."), {
+          ? m(msg("A new version of Relay is available."))
+          : m(msg("Relay {version} is available."), { version: updateState.availableVersion }),
+      detail: m(msg("You're running Relay {version}."), {
         version: updateState.currentVersion,
       }),
       buttons: [
@@ -114,8 +114,8 @@ const checkForUpdatesFromMenu = Effect.gen(function* () {
       title: m(msg("Update downloading")),
       message:
         updateState.availableVersion === null
-          ? m(msg("A new version of Prism is already downloading."))
-          : m(msg("Prism {version} is already downloading."), {
+          ? m(msg("A new version of Relay is already downloading."))
+          : m(msg("Relay {version} is already downloading."), {
               version: updateState.availableVersion,
             }),
       buttons: [m(msg("OK"))],
@@ -127,9 +127,9 @@ const checkForUpdatesFromMenu = Effect.gen(function* () {
       title: m(msg("Update ready")),
       message:
         version === null
-          ? m(msg("A new version of Prism is ready to install."))
-          : m(msg("Prism {version} is ready to install."), { version }),
-      detail: m(msg("Prism will restart to install it. Any running tasks will be interrupted.")),
+          ? m(msg("A new version of Relay is ready to install."))
+          : m(msg("Relay {version} is ready to install."), { version }),
+      detail: m(msg("Relay will restart to install it. Any running tasks will be interrupted.")),
       buttons: [m(msg("Restart", { $context: "button, restarts the app" })), m(msg("Later"))],
       defaultId: 0,
       cancelId: 1,

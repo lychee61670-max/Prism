@@ -16,7 +16,7 @@ import {
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { formatAttachmentSize } from "@t3tools/client-runtime/state/attachments";
-import { ArrowUpIcon, PaperclipIcon, XIcon } from "lucide-react";
+import { ArrowUpIcon, PlusIcon, XIcon } from "lucide-react";
 import {
   useEffect,
   useReducer,
@@ -720,7 +720,7 @@ function GuestComposer({
           aria-label={gt("Attach files")}
           onClick={() => fileInputRef.current?.click()}
         >
-          <ComposerControlIcon icon={PaperclipIcon} />
+          <ComposerControlIcon icon={PlusIcon} />
         </ComposerControl>
         <GuestModelLabel model={model} />
         {error !== null ? (

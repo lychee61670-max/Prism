@@ -45,7 +45,7 @@ function UseInAnotherAppDialog({ requested }: { readonly requested: EnvironmentI
           relayHttpBaseUrl: undefined,
           connectedTarget,
         });
-  const title = `${gt("Use Prism in another app (MCP)")} · ${label ?? "Prism"}`;
+  const title = `${gt("Use Relay in another app (MCP)")} · ${label ?? "Relay"}`;
   return (
     <Dialog open onOpenChange={(open) => (open ? undefined : close())}>
       <WizardPopup>

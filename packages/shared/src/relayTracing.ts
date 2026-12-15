@@ -137,7 +137,7 @@ export function nonInterferingTracer(delegate: Tracer.Tracer): Tracer.Tracer {
   });
 }
 
-// Legacy relay credentials must never recreate an upstream exporter in Prism.
+// Legacy relay credentials must never recreate an upstream exporter in Relay.
 export function layer(
   _config: RelayClientTracingConfig | null,
   _resource: RelayClientTracingResource,

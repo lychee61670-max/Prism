@@ -63,7 +63,7 @@ export const FeedbackAwaitingApproval = Schema.Struct({
 export type FeedbackAwaitingApproval = typeof FeedbackAwaitingApproval.Type;
 
 export const FEEDBACK_OFF_MESSAGE =
-  "Upstream feedback submission is disabled in Prism. Nothing was sent.";
+  "Upstream feedback submission is disabled in Relay. Nothing was sent.";
 
 export class FeedbackOffError extends Schema.TaggedError<FeedbackOffError>()(
   "FeedbackOffError",
