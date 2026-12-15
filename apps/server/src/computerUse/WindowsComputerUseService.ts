@@ -174,6 +174,8 @@ const invokeHelper = <A extends object>(payload: Record<string, unknown>) =>
         { timeout: HELPER_TIMEOUT_MS, maxBuffer: 4 * 1024 * 1024, windowsHide: true },
       );
       // stdin, not argv: long text payloads exceed the Windows command-line limit.
+      // A write error (helper exited early) is reported through the exit result instead.
+      helper.child.stdin?.on("error", () => {});
       helper.child.stdin?.end(encodeHelperPayload(payload));
       const { stdout } = await helper;
       return decodeHelperOutput(stdout) as A & HelperResponse;
