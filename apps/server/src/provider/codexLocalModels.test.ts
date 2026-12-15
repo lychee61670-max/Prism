@@ -126,4 +126,24 @@ describe("codexLocalModels", () => {
       expect(result.error).toContain("Could not reach local model endpoint");
     }),
   );
+
+  it.effect("refuses to send a bearer token over non-loopback cleartext HTTP", () =>
+    Effect.gen(function* () {
+      let called = false;
+      const fetchImpl: typeof fetch = async () => {
+        called = true;
+        return new Response(JSON.stringify({ data: [] }), { status: 200 });
+      };
+
+      const result = yield* discoverCodexLocalModels({
+        baseUrl: "http://192.168.1.50:11434/v1",
+        apiKey: "secret-token",
+        fetchImpl,
+      });
+
+      expect(called).toBe(false);
+      expect(result.models).toEqual([]);
+      expect(result.error).toContain("unencrypted HTTP");
+    }),
+  );
 });

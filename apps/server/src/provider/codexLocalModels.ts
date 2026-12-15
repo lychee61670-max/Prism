@@ -84,6 +84,22 @@ export interface CodexLocalModelsDiscoveryResult {
   readonly error?: string | undefined;
 }
 
+const isLoopbackHostname = (hostname: string): boolean => {
+  const normalized = hostname.toLowerCase().replace(/^\[|\]$/gu, "");
+  return (
+    normalized === "localhost" ||
+    normalized === "::1" ||
+    normalized === "127.0.0.1" ||
+    normalized.startsWith("127.")
+  );
+};
+
+const allowsBearerTokenForEndpoint = (baseUrl: string): boolean => {
+  const parsed = URL.parse(baseUrl);
+  if (!parsed) return false;
+  return parsed.protocol === "https:" || isLoopbackHostname(parsed.hostname);
+};
+
 export const discoverCodexLocalModels = Effect.fn("discoverCodexLocalModels")(function* (input: {
   readonly baseUrl: string;
   readonly apiKey?: string | undefined;
@@ -99,6 +115,12 @@ export const discoverCodexLocalModels = Effect.fn("discoverCodexLocalModels")(fu
   const endpoint = `${baseUrl}/models`;
   const headers: Record<string, string> = { Accept: "application/json" };
   if (input.apiKey) {
+    if (!allowsBearerTokenForEndpoint(baseUrl)) {
+      return {
+        models: [],
+        error: `Refusing to send a bearer token over unencrypted HTTP to non-loopback endpoint ${baseUrl}. Use https:// or a loopback address.`,
+      };
+    }
     headers.Authorization = `Bearer ${input.apiKey}`;
   }
 
