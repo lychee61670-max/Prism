@@ -555,9 +555,16 @@ const boxToolkitLayer = (thread: BoxThread, defaultThreadEnvMode?: "worktree") =
         };
       }),
     interruptThread: (input) =>
-      recordStop(input.commandId, "interrupt").pipe(
-        Effect.as({ type: "interrupt_requested", run: runOf("running") } as never),
-      ),
+      Effect.gen(function* () {
+        const status = yield* Ref.get(thread.status);
+        if (input.runId === boxRunId && status === "completed")
+          return { type: "already_terminal", run: { ...runOf(status), status } } as const;
+        yield* recordStop(input.commandId, "interrupt");
+        return {
+          type: "interrupt_requested",
+          run: { ...runOf("running"), id: boxLaterRunId },
+        } as never;
+      }),
     dispatch: (command) =>
       command.type === "thread.stop"
         ? recordStop(command.commandId, "thread.stop").pipe(
@@ -1073,6 +1080,52 @@ it.effect.each(["finish", "stop"] as const)("follows two linked context handoffs
       }
     }),
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+);
+
+it.effect("interrupts the active follow-up when an older peer ignores stop", () =>
+  Effect.gen(function* () {
+    const nativeFetch = yield* FetchHttpClient.Fetch;
+    const fetch: typeof globalThis.fetch = (input, init) => {
+      if (init?.body instanceof Uint8Array) {
+        const body = new TextDecoder().decode(init.body);
+        if (!body.startsWith("{")) return nativeFetch(input, init);
+        const rpc = JSON.parse(body);
+        if (rpc.method === "tools/call" && rpc.params?.name === "t3_thread_interrupt") {
+          delete rpc.params.arguments.stop;
+          return nativeFetch(input, {
+            ...init,
+            body: new TextEncoder().encode(JSON.stringify(rpc)),
+          });
+        }
+      }
+      return nativeFetch(input, init);
+    };
+    return yield* Effect.scoped(
+      Effect.gen(function* () {
+        const thread = yield* makeBoxThread;
+        const b = yield* serveBox(thread);
+        const offers = yield* SubscriptionRef.make<
+          ReadonlyArray<ProviderContinuationRequests.ProviderContinuationRequest>
+        >([]);
+        const database = yield* SqlitePersistence.layerMemory.pipe(Layer.build);
+        const a = yield* makeLaptop(database, offers);
+        yield* linkTo(a.links, b, "full-access");
+        yield* seedParent(a);
+        const task = yield* delegateToBox(a);
+        yield* Ref.set(thread.status, "completed");
+        const cancel = yield* a.call("task_cancel", { taskId: task.taskId });
+        expect(cancel.isError).toBe(false);
+        expect(yield* Ref.get(thread.stops)).toEqual(["interrupt"]);
+        expect(yield* taskResult(a, task.taskId)).toMatchObject({
+          status: "cancelled",
+          remoteChild: { stoppedThere: true },
+        });
+      }),
+    ).pipe(
+      Effect.provide(NodeHttpServer.layerTest),
+      Effect.provideService(FetchHttpClient.Fetch, fetch),
+    );
+  }),
 );
 
 const captureThreadReads = (nativeFetch: typeof globalThis.fetch) => {

@@ -615,7 +615,22 @@ const make = Effect.gen(function* () {
         ...(reason === undefined ? {} : { reason }),
         clientRequestId: `${key}:${target.threadId}`,
       });
-      if (stopped.continuedTo === undefined) return;
+      if (stopped.continuedTo === undefined) {
+        if (isTerminal(stopped.status)) {
+          const fallback = yield* forwarding.interruptThread(scope, remote.environmentId, {
+            threadId: target.threadId,
+            ...(reason === undefined ? {} : { reason }),
+            clientRequestId: `${key}:${target.threadId}:active`,
+          });
+          if (fallback.status !== "interrupt_requested" && fallback.status !== "no_active_run")
+            return yield* new OrchestratorMcpFailure({
+              code: "orchestration_error",
+              message:
+                "The linked environment did not confirm that its active turn was interrupted.",
+            });
+        }
+        return;
+      }
       target = stopped.continuedTo;
     }
     return yield* new OrchestratorMcpFailure({
