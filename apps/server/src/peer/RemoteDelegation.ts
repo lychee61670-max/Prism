@@ -183,7 +183,6 @@ const make = Effect.gen(function* () {
     parentProjectId: ProjectId,
     requested: ProjectId | undefined,
   ) {
-    if (requested !== undefined) return requested;
     const here = yield* projects.getById(parentProjectId).pipe(
       Effect.map(Option.getOrUndefined),
       Effect.orElseSucceed(() => undefined),
@@ -193,7 +192,23 @@ const make = Effect.gen(function* () {
     const key =
       here === undefined
         ? undefined
-        : (yield* repositoryIdentities.resolve(here.workspaceRoot))?.canonicalKey;
+        : (yield* repositoryIdentities.resolve(here.workspaceRoot, { refresh: true }))
+            ?.canonicalKey;
+    if (requested !== undefined) {
+      const project = yield* forwarding.call(
+        scope,
+        ProjectToolkit.tools.t3_project_read,
+        environmentId,
+        { projectId: requested },
+      );
+      if (key !== undefined && project.repositoryIdentity?.canonicalKey !== key) {
+        return yield* new OrchestratorMcpFailure({
+          code: "invalid_request",
+          message: `The selected project there could not be verified as the same repository (${key}). Select a matching project.`,
+        });
+      }
+      return requested;
+    }
     if (key === undefined) {
       return yield* new OrchestratorMcpFailure({
         code: "target_required",
@@ -218,7 +233,7 @@ const make = Effect.gen(function* () {
       code: "invalid_request",
       message:
         matches.length === 0
-          ? `No project there has this repository (${key}). Pass target.projectId; t3_project_list with this environmentId lists them. To bring the repository there, use t3_project_clone and then t3_project_create with this environmentId.`
+          ? `No project there has this repository (${key}). Use t3_project_list with this environmentId to list projects, or bring the repository there with t3_project_clone and t3_project_create.`
           : `Several projects there have this repository: ${matches.map((project) => `${project.title} (${project.id})`).join(", ")}. Pass target.projectId.`,
     });
   });

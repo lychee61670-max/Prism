@@ -168,8 +168,19 @@ export const OrchestratorMcpTerminalDelegatedTaskStatus = Schema.Literals([
 export type OrchestratorMcpTerminalDelegatedTaskStatus =
   typeof OrchestratorMcpTerminalDelegatedTaskStatus.Type;
 
+const OrchestratorMcpPlanStep = Schema.Struct({
+  id: OrchestratorMcpTitle,
+  goal: OrchestratorMcpPrompt,
+  inputs: Schema.Array(OrchestratorMcpPrompt),
+  acceptanceCriteria: Schema.Array(OrchestratorMcpPrompt).check(Schema.isMinLength(1)),
+  dependencies: Schema.Array(OrchestratorMcpTitle),
+  attempt: PositiveInt,
+  attempts: PositiveInt,
+});
+
 export const OrchestratorMcpDelegateTaskInput = Schema.Struct({
   task: OrchestratorMcpPrompt,
+  planStep: Schema.optional(OrchestratorMcpPlanStep),
   // Some providers send the whole target object as JSON text.
   target: Schema.optional(
     Schema.Union([OrchestratorMcpTarget, Schema.fromJsonString(OrchestratorMcpTarget)]),
@@ -214,6 +225,13 @@ const OrchestratorMcpExecutedModel = Schema.NullOr(Schema.String).annotate({
     "Model the provider reported running, or null when unavailable. Can differ from the requested `model`.",
 });
 
+export const OrchestratorMcpTaskReport = Schema.Struct({
+  outputs: Schema.Array(Schema.String),
+  files: Schema.Array(Schema.String),
+  logs: Schema.Array(Schema.String),
+  validation: Schema.Array(Schema.String),
+});
+
 export const OrchestratorMcpDelegateTaskResult = Schema.Struct({
   taskId: NodeId,
   /** Null for a task that runs in a linked environment; see `remoteChild`. */
@@ -240,6 +258,12 @@ export const OrchestratorMcpDelegateTaskResult = Schema.Struct({
   executedModel: Schema.optional(OrchestratorMcpExecutedModel),
   options: Schema.optional(Schema.Array(ProviderOptionSelection)),
   summary: Schema.NullOr(Schema.String),
+  report: Schema.optionalKey(
+    OrchestratorMcpTaskReport.mapFields((fields) => ({
+      ...fields,
+      status: OrchestratorMcpTerminalDelegatedTaskStatus,
+    })),
+  ),
   resultContextTransferId: Schema.NullOr(ContextTransferId),
   hasPendingQuestion: Schema.Boolean.annotate({
     description:

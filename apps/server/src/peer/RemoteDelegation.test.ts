@@ -205,7 +205,17 @@ const boxProjects: ReadonlyArray<Project> = [
     id: ProjectId.make(`project:box-other-${index}`),
     title: `other ${index}`,
     workspaceRoot: `/srv/other-${index}`,
-    repositoryIdentity: null,
+    repositoryIdentity:
+      index === 0
+        ? {
+            canonicalKey: "github.com/acme/other",
+            locator: {
+              source: "git-remote" as const,
+              remoteName: "origin",
+              remoteUrl: "git@github.com:acme/other.git",
+            },
+          }
+        : null,
     defaultModelSelection: null,
     scripts: [],
     createdAt: "2026-10-01T00:00:00.000Z",
@@ -1333,6 +1343,38 @@ it.effect("a task naming another driver there never runs its model on the parent
       expect((yield* Ref.get(thread.launchedWith))?.modelSelection.instanceId).toBe(
         boxClaude.instanceId,
       );
+    }),
+  ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+);
+
+it.effect("rejects a different explicit repository but accepts a matching one", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const thread = yield* makeBoxThread;
+      const b = yield* serveBox(thread);
+      const offers = yield* SubscriptionRef.make<
+        ReadonlyArray<ProviderContinuationRequests.ProviderContinuationRequest>
+      >([]);
+      const database = yield* SqlitePersistence.layerMemory.pipe(Layer.build);
+      const a = yield* makeLaptop(database, offers);
+      yield* linkTo(a.links, b, "auto");
+      yield* seedParent(a);
+
+      const delegate = (projectId: ProjectId) =>
+        a.call("delegate_task", {
+          task: "Run the suite on the box.",
+          target: { environmentId: box.environmentId, projectId },
+        });
+      const refused = yield* delegate(ProjectId.make("project:box-other-0"));
+      expect(refused.isError).toBe(true);
+      expect(JSON.stringify(refused.content)).toContain(
+        "could not be verified as the same repository",
+      );
+      expect(yield* Ref.get(thread.launched)).toBeNull();
+
+      const accepted = yield* delegate(boxProject);
+      expect(accepted.isError).toBe(false);
+      expect(yield* Ref.get(thread.launched)).not.toBeNull();
     }),
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );
