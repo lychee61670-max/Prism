@@ -4027,8 +4027,46 @@ it.effect.each(["completed", "failed"] as const)(
     }),
 );
 
+it.effect(
+  "publishes pending context handoff in the first terminal update for a full local run",
+  () =>
+    Effect.gen(function* () {
+      const local = ProviderDriverKind.make("local");
+      const { finalEvents } = yield* captureRootRunTermination({
+        key: "context-limit-terminal",
+        providerDriver: local,
+        shouldFinalizeRun: () => Effect.succeed(true),
+        events: (ids) =>
+          Stream.make(
+            {
+              type: "provider_turn.updated",
+              driver: local,
+              threadId: ids.threadId,
+              providerTurn: {
+                id: ids.rootProviderTurnId,
+                providerThreadId: ids.providerThreadId,
+                runAttemptId: ids.attemptId,
+                nodeId: ids.rootNodeId,
+                nativeTurnRef: null,
+                ordinal: 1,
+                status: "completed",
+                startedAt: DateTime.makeUnsafe("2026-01-01T00:00:00Z"),
+                completedAt: DateTime.makeUnsafe("2026-01-01T00:00:01Z"),
+                tokenUsage: { usedTokens: 87, maxTokens: 100, updatedAt: "2026-01-01T00:00:01Z" },
+              },
+            },
+            { ...rootTerminalEvent(ids, "completed"), driver: local },
+          ),
+      });
+      const terminal = finalEvents.find((event) => event.type === "run.updated");
+      assert.equal(terminal?.payload.status, "completed");
+      assert.deepEqual(terminal?.payload.contextLimitHandoff, { state: "pending" });
+    }),
+);
+
 function captureRootRunTermination(input: {
   readonly key: string;
+  readonly providerDriver?: ProviderDriverKind;
   readonly shouldFinalizeRun: () => Effect.Effect<boolean, ProjectionStore.ProjectionStoreV2Error>;
   readonly rejectTerminalWrite?: boolean;
   readonly hasUnpairedRunInterruptRequest?: () => Effect.Effect<boolean, never>;
@@ -4068,6 +4106,7 @@ function captureRootRunTermination(input: {
 }) {
   return Effect.gen(function* () {
     const ids = backgroundScenarioIds(input.key);
+    const providerDriver = input.providerDriver ?? driver;
     // The rows the provider's events stored, which the run reads back when its runtime is lost.
     const stored = {
       subagents: new Map<string, OrchestrationV2Subagent>(),
@@ -4202,7 +4241,7 @@ function captureRootRunTermination(input: {
         appThread: rootAppThread(ids.threadId),
         providerSessionId: ProviderSessionId.make(`session:${input.key}`),
         session: {
-          driver,
+          driver: providerDriver,
           events: Stream.empty,
           subscribeEvents: Effect.succeed({
             events:
@@ -4254,7 +4293,7 @@ function captureRootRunTermination(input: {
         } as OrchestrationV2CheckpointScope,
         providerThread: {
           id: ids.providerThreadId,
-          driver,
+          driver: providerDriver,
         } as OrchestrationV2ProviderThread,
         attempt: {
           id: ids.attemptId,
