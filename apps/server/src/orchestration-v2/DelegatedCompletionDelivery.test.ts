@@ -5270,6 +5270,7 @@ it.layer(layerTest)("delegated tasks across a server restart", (it) => {
               runId: RunId.make(`${key}-run-${hop}`),
             };
             yield* sink.write({
+              commandId: reconcileCommandId(`${key}-hop-${hop}`),
               events: [
                 {
                   id: EventId.make(`${key}-thread-${hop}`),
