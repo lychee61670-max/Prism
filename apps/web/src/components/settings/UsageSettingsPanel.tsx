@@ -13,12 +13,6 @@ import { useSettingsScope } from "./SettingsScopeContext";
 import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
 
-function providerName(provider: ServerProvider): string {
-  return (
-    provider.displayName?.trim() || providerClients.get(provider.driver)?.label || provider.driver
-  );
-}
-
 function ProviderUsageRows({ provider }: { readonly provider: ServerProvider }) {
   const { driver, usageLimits: limits } = provider;
   const gt = useGT();
@@ -119,6 +113,13 @@ function ProviderUsageRows({ provider }: { readonly provider: ServerProvider }) 
 
 export function UsageSettingsPanel() {
   const gt = useGT();
+  function providerName(provider: ServerProvider): string {
+    const displayName = provider.displayName?.trim();
+    if (provider.driver === "local" && (!displayName || displayName === "Local Models")) {
+      return gt("Local Models");
+    }
+    return displayName || providerClients.get(provider.driver)?.label || provider.driver;
+  }
   const setting = useSearchableSetting();
   const { environment } = useSettingsScope();
   const providersByEnvironment = useEnvironmentProviders();
