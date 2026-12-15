@@ -1,6 +1,4 @@
-import { useAtomValue } from "@effect/atom-react";
 import {
-  AuthOrchestrationReadScope,
   resolveProjectProviderInstanceEnabled,
   type EnvironmentId,
   type OrchestrationProjectShell,
@@ -14,9 +12,7 @@ import { useRef, useState } from "react";
 
 import { useEnvironmentIdentities } from "../../state/environments";
 import { useProjects, useServerConfigs } from "../../state/entities";
-import { offersLinkedEnvironmentsAtom, peerLinkEnvironment } from "../../state/peerLinks";
-import { useEnvironmentQuery } from "../../state/query";
-import { useEnvironmentScope } from "../../state/session";
+import { useDelegationPeerNames } from "../../state/peerLinks";
 import { Button } from "../ui/button";
 import {
   Dialog,
@@ -92,14 +88,10 @@ function LinkedPlanExecutionForm(
   props: LocalPlanExecutionActionProps & { readonly onCancel: () => void },
 ) {
   const environmentId = props.environmentId;
-  const offered = useAtomValue(offersLinkedEnvironmentsAtom(environmentId));
-  const canReadThreads = useEnvironmentScope(environmentId, AuthOrchestrationReadScope);
   const identities = useEnvironmentIdentities();
   const projects = useProjects();
   const configs = useServerConfigs();
-  const links = useEnvironmentQuery(
-    offered && canReadThreads ? peerLinkEnvironment.names({ environmentId, input: {} }) : null,
-  );
+  const links = useDelegationPeerNames([{ environmentId }]).get(environmentId) ?? [];
   const names = new Map(identities.map(({ environmentId, label }) => [environmentId, label]));
   return (
     <LocalPlanExecutionForm
@@ -112,7 +104,7 @@ function LinkedPlanExecutionForm(
           resolveProjectProviderInstanceEnabled(settings, projectId, instanceId)
         );
       }}
-      links={(links.data?.links ?? []).map((link) => ({
+      links={links.map((link) => ({
         ...link,
         label: names.get(link.environmentId) ?? link.label,
       }))}
