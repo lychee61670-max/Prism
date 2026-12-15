@@ -27,14 +27,7 @@ import {
 } from "@t3tools/contracts";
 import { Link, useBlocker } from "@tanstack/react-router";
 import * as Schema from "effect/Schema";
-import {
-  BookOpenIcon,
-  CheckIcon,
-  ChevronDownIcon,
-  ChevronRightIcon,
-  PlusIcon,
-  TerminalIcon,
-} from "lucide-react";
+import { CheckIcon, ChevronDownIcon, ChevronRightIcon, PlusIcon, TerminalIcon } from "lucide-react";
 import { msg, T, useGT, useLocale, useMessages, Var } from "gt-react";
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 
@@ -102,7 +95,6 @@ import { Tooltip, TooltipTrigger, TooltipPopup } from "../ui/tooltip";
 import { ScrollArea } from "../ui/scroll-area";
 import { SidebarInset } from "../ui/sidebar";
 import { toastManager } from "../ui/toast";
-import { openBeginnerGuide } from "../beginner/beginnerGuideBus";
 import { WorkspacePageHeader } from "../WorkspacePageHeader";
 import { cn } from "../../lib/utils";
 import { formatRelativeTime } from "../../timestampFormat";
@@ -268,21 +260,9 @@ export function WelcomePage({
                 <span className="text-foreground">
                   <Var>{label}</Var>
                 </span>
-                . New to coding? Describe what you want in plain language and Prism will guide each
-                step.
+                .
               </T>
             </p>
-            <div className="mt-3">
-              <Button
-                type="button"
-                variant="outline"
-                size="xs"
-                onClick={() => openBeginnerGuide("start")}
-              >
-                <BookOpenIcon className="size-3.5" aria-hidden />
-                <T>Beginner feature guide (Git, Branches, PR)</T>
-              </Button>
-            </div>
             <div className="mt-10 border-t border-border/60">
               <AgentsSection
                 environmentId={environmentId}

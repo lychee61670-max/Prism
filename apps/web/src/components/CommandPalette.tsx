@@ -2,7 +2,6 @@ import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { decodeMsg, msg, T, useGT, useMessages, Var } from "gt-react";
 import { m, type MessageResolver } from "../i18n/messages";
 import { ThreadContextDragGhost } from "./chat/ThreadContextDragGhost";
-import { openBeginnerGuide } from "./beginner/beginnerGuideBus";
 import { openRemoteHostTools } from "./remoteHost/remoteHostToolsBus";
 import { threadPullRequestLinkMode } from "@t3tools/client-runtime/thread-pull-request-compatibility";
 import { visibleThreadPullRequests } from "@t3tools/shared/threadPullRequests";
@@ -63,7 +62,6 @@ import {
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import {
   ArrowLeftIcon,
-  BookOpenIcon,
   BugIcon,
   CameraIcon,
   ChartNoAxesColumnIcon,
@@ -1796,31 +1794,6 @@ function OpenCommandPaletteDialog(props: {
       },
     });
   }
-
-  actionItems.push({
-    kind: "action",
-    value: "action:beginner-guide",
-    searchTerms: [
-      "beginner",
-      "guide",
-      "help",
-      "tutorial",
-      "git",
-      "branch",
-      "pr",
-      "worktree",
-      "新手",
-      "指南",
-      "帮助",
-      "教程",
-    ],
-    title: gt("Open beginner feature guide"),
-    description: gt("Learn what Git, branches, PRs, and permissions do before clicking"),
-    icon: <BookOpenIcon className={ITEM_ICON_CLASS} />,
-    run: async () => {
-      openBeginnerGuide("start");
-    },
-  });
 
   actionItems.push({
     kind: "action",

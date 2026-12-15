@@ -773,14 +773,6 @@ export const SETTINGS_SEARCH_ITEMS = [
     ],
   },
   {
-    id: "beginner-hints",
-    title: msg("Beginner guides & pre-action explanations"),
-    to: "/settings/general",
-    searchTerms: [
-      msg("beginner guide tips templates git branch pr help explanations 新手 引导 提示"),
-    ],
-  },
-  {
     id: "time-format",
     title: msg("Time format"),
     to: "/settings/general",
