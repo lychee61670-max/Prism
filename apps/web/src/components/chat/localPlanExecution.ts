@@ -1,4 +1,5 @@
 import {
+  isProviderAvailable,
   ProviderDriverKind,
   type EnvironmentId,
   type OrchestratorMcpDelegateTaskInput,
@@ -18,14 +19,22 @@ export function localPlanModels(providers: ReadonlyArray<ServerProvider>) {
   return providers
     .filter(
       (provider) =>
-        provider.driver === LOCAL_DRIVER && provider.enabled && provider.status === "ready",
+        provider.driver === LOCAL_DRIVER &&
+        provider.enabled &&
+        isProviderAvailable(provider) &&
+        (provider.status === "ready" ||
+          (provider.status === "warning" &&
+            provider.installed &&
+            provider.auth.status === "authenticated")),
     )
     .flatMap((provider) =>
-      provider.models.map((model) => ({
-        providerInstanceId: provider.instanceId,
-        model: model.slug,
-        label: `${provider.displayName ?? provider.instanceId} · ${model.name}`,
-      })),
+      provider.models
+        .filter((model) => provider.status === "ready" || model.isCustom)
+        .map((model) => ({
+          providerInstanceId: provider.instanceId,
+          model: model.slug,
+          label: `${provider.displayName ?? provider.instanceId} · ${model.name}`,
+        })),
     );
 }
 

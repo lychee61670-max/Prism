@@ -15,6 +15,7 @@ import { LocalPlanExecutionForm } from "./LocalPlanExecutionAction";
 const home = EnvironmentId.make("home");
 const peer = EnvironmentId.make("peer");
 const other = EnvironmentId.make("not-linked");
+const readOnly = EnvironmentId.make("read-only");
 const ollama = ProviderInstanceId.make("ollama");
 const mlx = ProviderInstanceId.make("mlx");
 
@@ -48,7 +49,10 @@ describe("local plan execution", () => {
         <DialogPopup>
           <LocalPlanExecutionForm
             environmentId={home}
-            links={new Map([[peer, "Studio Mac"]])}
+            links={[
+              { environmentId: peer, label: "Studio Mac", access: "approval-required", status: "reachable" },
+              { environmentId: readOnly, label: "Read-only Mac", access: "read-only", status: "reachable" },
+            ]}
             providersByEnvironment={
               new Map([
                 [
@@ -61,6 +65,7 @@ describe("local plan execution", () => {
                 ],
                 [peer, [provider(mlx, "MLX-LM", "qwen-coder")]],
                 [other, [provider(mlx, "LM Studio", "qwen-coder")]],
+                [readOnly, [provider(mlx, "Read-only MLX", "qwen-coder")]],
               ])
             }
             projectProviderEnabled={(instanceId) => instanceId !== mlx}
@@ -83,6 +88,7 @@ describe("local plan execution", () => {
     await expect.element(approve).toBeEnabled();
 
     await userEvent.click(screen.getByRole("combobox", { name: "Execution machine" }));
+    await expect.element(page.getByRole("option", { name: "Read-only Mac" })).not.toBeInTheDocument();
     await vi.waitFor(() => expect(page.getByRole("option").elements()).toHaveLength(2));
     await userEvent.click(page.getByRole("option", { name: "Studio Mac" }));
     await expect.element(approve).toBeDisabled();

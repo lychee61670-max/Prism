@@ -1,14 +1,40 @@
 import {
   EnvironmentId,
   OrchestratorMcpDelegateTaskInput,
+  ProviderDriverKind,
   ProviderInstanceId,
+  type ServerProvider,
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import { expect, it } from "vite-plus/test";
 
-import { localPlanExecutionPrompt } from "./localPlanExecution";
+import { localPlanExecutionPrompt, localPlanModels } from "./localPlanExecution";
 
 const decodeDelegateInput = Schema.decodeUnknownSync(OrchestratorMcpDelegateTaskInput);
+
+it("keeps custom models when discovery fails on a configured local endpoint", () => {
+  const instanceId = ProviderInstanceId.make("ollama");
+  const provider: ServerProvider = {
+    instanceId,
+    driver: ProviderDriverKind.make("local"),
+    enabled: true,
+    installed: true,
+    version: null,
+    status: "warning",
+    auth: { status: "authenticated" },
+    checkedAt: "2026-01-01T00:00:00.000Z",
+    models: [
+      { slug: "custom", name: "Custom model", capabilities: null, isCustom: true },
+      { slug: "discovered", name: "Discovered model", capabilities: null, isCustom: false },
+    ],
+    slashCommands: [],
+    skills: [],
+  };
+  expect(localPlanModels([provider])).toEqual([
+    { providerInstanceId: instanceId, model: "custom", label: "ollama · Custom model" },
+  ]);
+  expect(localPlanModels([{ ...provider, auth: { status: "unknown" } }])).toEqual([]);
+});
 
 it("asks the planner to delegate asynchronously and only review the outcome", () => {
   const target = {

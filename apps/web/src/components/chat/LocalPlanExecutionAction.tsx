@@ -1,8 +1,18 @@
-import type { EnvironmentId, ProviderInstanceId, ServerProvider } from "@t3tools/contracts";
+import { useAtomValue } from "@effect/atom-react";
+import {
+  AuthAccessReadScope,
+  type EnvironmentId,
+  type PeerLinkSummary,
+  type ProviderInstanceId,
+  type ServerProvider,
+} from "@t3tools/contracts";
 import { T, useGT } from "gt-react";
 import { useRef, useState } from "react";
 
-import { useLinkedEnvironments } from "../../state/peerLinks";
+import { useEnvironmentIdentities } from "../../state/environments";
+import { offersLinkedEnvironmentsAtom, peerLinkEnvironment } from "../../state/peerLinks";
+import { useEnvironmentQuery } from "../../state/query";
+import { useEnvironmentScope } from "../../state/session";
 import { Button } from "../ui/button";
 import {
   Dialog,
@@ -23,6 +33,8 @@ interface LocalPlanExecutionProps {
   readonly projectProviderEnabled: (instanceId: ProviderInstanceId) => boolean;
   readonly onExecute: (target: LocalPlanTarget) => Promise<void>;
 }
+
+type LocalPlanLink = Pick<PeerLinkSummary, "environmentId" | "label" | "access" | "status">;
 
 export function LocalPlanExecutionAction(props: LocalPlanExecutionProps) {
   const [open, setOpen] = useState(false);
@@ -65,8 +77,23 @@ export function LocalPlanExecutionAction(props: LocalPlanExecutionProps) {
 function LinkedPlanExecutionForm(
   props: LocalPlanExecutionProps & { readonly onCancel: () => void },
 ) {
-  const links = useLinkedEnvironments(props.environmentId);
-  return <LocalPlanExecutionForm {...props} links={links} />;
+  const environmentId = props.environmentId;
+  const offered = useAtomValue(offersLinkedEnvironmentsAtom(environmentId));
+  const canReadAccess = useEnvironmentScope(environmentId, AuthAccessReadScope);
+  const identities = useEnvironmentIdentities();
+  const links = useEnvironmentQuery(
+    offered && canReadAccess ? peerLinkEnvironment.list({ environmentId, input: {} }) : null,
+  );
+  const names = new Map(identities.map(({ environmentId, label }) => [environmentId, label]));
+  return (
+    <LocalPlanExecutionForm
+      {...props}
+      links={(links.data?.links ?? []).map((link) => ({
+        ...link,
+        label: names.get(link.environmentId) ?? link.label,
+      }))}
+    />
+  );
 }
 
 export function LocalPlanExecutionForm({
@@ -77,7 +104,7 @@ export function LocalPlanExecutionForm({
   onExecute,
   onCancel,
 }: LocalPlanExecutionProps & {
-  readonly links: ReadonlyMap<EnvironmentId, string>;
+  readonly links: ReadonlyArray<LocalPlanLink>;
   readonly onCancel: () => void;
 }) {
   const gt = useGT();
@@ -87,9 +114,14 @@ export function LocalPlanExecutionForm({
   const [error, setError] = useState<string | null>(null);
   const environments = [
     { value: environmentId, label: gt("This chat's machine") },
-    ...[...links]
-      .filter(([id]) => id !== environmentId)
-      .map(([value, label]) => ({ value, label })),
+    ...links
+      .filter(
+        (link) =>
+          link.environmentId !== environmentId &&
+          link.access !== "read-only" &&
+          link.status !== "expired",
+      )
+      .map(({ environmentId: value, label }) => ({ value, label })),
   ];
   const models = (
     environments.some(({ value }) => value === selectedEnvironment)
