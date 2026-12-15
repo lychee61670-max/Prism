@@ -1378,6 +1378,39 @@ it.effect("rejects a different explicit repository but accepts a matching one", 
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );
 
+it.effect("rejects a combined plan prompt that is too long before launching a child", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const thread = yield* makeBoxThread;
+      const b = yield* serveBox(thread);
+      const offers = yield* SubscriptionRef.make<
+        ReadonlyArray<ProviderContinuationRequests.ProviderContinuationRequest>
+      >([]);
+      const database = yield* SqlitePersistence.layerMemory.pipe(Layer.build);
+      const a = yield* makeLaptop(database, offers);
+      yield* linkTo(a.links, b, "auto");
+      yield* seedParent(a);
+
+      const refused = yield* a.call("delegate_task", {
+        task: "x".repeat(120_000),
+        target: { environmentId: box.environmentId },
+        planStep: {
+          id: "inspect",
+          goal: "Inspect data",
+          inputs: [],
+          acceptanceCriteria: ["Report the findings"],
+          dependencies: [],
+          attempt: 1,
+          attempts: 1,
+        },
+      });
+      expect(refused.isError).toBe(true);
+      expect(JSON.stringify(refused.content)).toContain("Shorten task or planStep");
+      expect(yield* Ref.get(thread.launched)).toBeNull();
+    }),
+  ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+);
+
 it.effect("launches an isolated task from the linked project's own HEAD", () =>
   Effect.scoped(
     Effect.gen(function* () {
