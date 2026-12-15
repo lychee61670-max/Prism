@@ -1876,7 +1876,14 @@ export const layer: Layer.Layer<
             event.providerTurn.runAttemptId === input.attempt.id &&
             event.providerTurn.providerThreadId === input.providerThread.id
           ) {
-            yield* Ref.set(latestRootProviderTurn, event.providerTurn);
+            const next = event.providerTurn;
+            yield* Ref.update(latestRootProviderTurn, (current) =>
+              next.tokenUsage === undefined &&
+              current?.id === next.id &&
+              current.tokenUsage !== undefined
+                ? { ...next, tokenUsage: current.tokenUsage }
+                : next,
+            );
           }
           let storedEventCount = 0;
           const deliveredEvent = assistantStreaming.filter(

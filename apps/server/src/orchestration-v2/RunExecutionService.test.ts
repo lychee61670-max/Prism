@@ -4027,36 +4027,54 @@ it.effect.each(["completed", "failed"] as const)(
     }),
 );
 
-it.effect(
-  "publishes pending context handoff in the first terminal update for a full local run",
-  () =>
+it.effect.each(["completion snapshot", "earlier usage snapshot"] as const)(
+  "publishes pending context handoff in the first terminal update with usage from the %s",
+  (usageSource) =>
     Effect.gen(function* () {
       const local = ProviderDriverKind.make("local");
       const { finalEvents } = yield* captureRootRunTermination({
         key: "context-limit-terminal",
         providerDriver: local,
         shouldFinalizeRun: () => Effect.succeed(true),
-        events: (ids) =>
-          Stream.make(
-            {
-              type: "provider_turn.updated",
-              driver: local,
-              threadId: ids.threadId,
-              providerTurn: {
-                id: ids.rootProviderTurnId,
-                providerThreadId: ids.providerThreadId,
-                runAttemptId: ids.attemptId,
-                nodeId: ids.rootNodeId,
-                nativeTurnRef: null,
-                ordinal: 1,
-                status: "completed",
-                startedAt: DateTime.makeUnsafe("2026-01-01T00:00:00Z"),
-                completedAt: DateTime.makeUnsafe("2026-01-01T00:00:01Z"),
-                tokenUsage: { usedTokens: 87, maxTokens: 100, updatedAt: "2026-01-01T00:00:01Z" },
-              },
+        events: (ids) => {
+          const turn = {
+            type: "provider_turn.updated",
+            driver: local,
+            threadId: ids.threadId,
+            providerTurn: {
+              id: ids.rootProviderTurnId,
+              providerThreadId: ids.providerThreadId,
+              runAttemptId: ids.attemptId,
+              nodeId: ids.rootNodeId,
+              nativeTurnRef: null,
+              ordinal: 1,
+              status: "completed",
+              startedAt: DateTime.makeUnsafe("2026-01-01T00:00:00Z"),
+              completedAt: DateTime.makeUnsafe("2026-01-01T00:00:01Z"),
             },
-            { ...rootTerminalEvent(ids, "completed"), driver: local },
-          ),
+          } as const;
+          const tokenUsage = {
+            usedTokens: 8170,
+            maxTokens: 9500,
+            updatedAt: "2026-01-01T00:00:01Z",
+          };
+          const terminal = { ...rootTerminalEvent(ids, "completed"), driver: local };
+          return usageSource === "completion snapshot"
+            ? Stream.make({ ...turn, providerTurn: { ...turn.providerTurn, tokenUsage } }, terminal)
+            : Stream.make(
+                {
+                  ...turn,
+                  providerTurn: {
+                    ...turn.providerTurn,
+                    status: "running",
+                    completedAt: null,
+                    tokenUsage,
+                  },
+                },
+                turn,
+                terminal,
+              );
+        },
       });
       const terminal = finalEvents.find((event) => event.type === "run.updated");
       assert.equal(terminal?.payload.status, "completed");
