@@ -12571,5 +12571,10 @@
   "ce373af210d0a0fc": "computer use macos skrivbord skärmdump mus tangentbord styrning automatisering lokal modell",
   "d8782f1f22735c02": "Responses (/v1/responses)",
   "ec1f484bb7771550": "Chat Completions (/v1/chat/completions)",
-  "f9eb523d285775ce": "Exponerar inbyggda macOS MCP-verktyg för skärmdumpar, mus, tangentbord och appstyrning till agentsessioner (fungerar med Codex och lokala vision-modeller). Kräver behörighet för Skärminspelning och Hjälpmedel i Systeminställningar."
+  "f9eb523d285775ce": "Exponerar inbyggda macOS MCP-verktyg för skärmdumpar, mus, tangentbord och appstyrning till agentsessioner (fungerar med Codex och lokala vision-modeller). Kräver behörighet för Skärminspelning och Hjälpmedel i Systeminställningar.",
+  "99172d1f539fcff9": "Windows Computer Use",
+  "698451a5aa8bc1e1": "Ger agentsessioner inbyggda MCP-verktyg för skärmdumpar, mus, tangentbord och appstyrning i Windows (fungerar med Codex och lokala visionsmodeller). Relay måste köras i en upplåst skrivbordssession; kör det som administratör för att styra appar med förhöjda rättigheter.",
+  "5965a3e6fecdfc88": "Aktivera Windows Computer Use",
+  "e8c758d3aa31284c": "Computer Use",
+  "74f833da0e76970e": "computer use windows skrivbord skärmdump mus tangentbord styrning automatisering lokal modell"
 }

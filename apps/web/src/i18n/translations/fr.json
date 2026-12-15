@@ -12564,5 +12564,10 @@
   "ce373af210d0a0fc": "computer use macos bureau capture souris clavier contrôle automatisation modèle local",
   "d8782f1f22735c02": "Responses (/v1/responses)",
   "ec1f484bb7771550": "Chat Completions (/v1/chat/completions)",
-  "f9eb523d285775ce": "Expose les outils MCP macOS intégrés de capture d'écran, souris, clavier et contrôle d'applications aux sessions d'agents (compatible Codex et modèles locaux de vision). Nécessite les autorisations Enregistrement de l'écran et Accessibilité dans Réglages Système."
+  "f9eb523d285775ce": "Expose les outils MCP macOS intégrés de capture d'écran, souris, clavier et contrôle d'applications aux sessions d'agents (compatible Codex et modèles locaux de vision). Nécessite les autorisations Enregistrement de l'écran et Accessibilité dans Réglages Système.",
+  "99172d1f539fcff9": "Windows Computer Use",
+  "698451a5aa8bc1e1": "Expose aux sessions d’agent des outils MCP Windows intégrés pour la capture d’écran, la souris, le clavier et le contrôle des apps (compatible Codex et modèles de vision locaux). Relay doit s’exécuter dans une session de bureau déverrouillée ; lancez-le en tant qu’administrateur pour contrôler les apps élevées.",
+  "5965a3e6fecdfc88": "Activer Windows Computer Use",
+  "e8c758d3aa31284c": "Computer Use",
+  "74f833da0e76970e": "computer use windows bureau capture souris clavier contrôle automatisation modèle local"
 }

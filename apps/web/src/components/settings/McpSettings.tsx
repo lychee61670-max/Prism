@@ -93,6 +93,7 @@ function EnvironmentMcpSettings({
     (settings) => settings.computerUseEnabled,
   );
   const updateSettings = useUpdateEnvironmentSettings(environmentId);
+  const platformOs = environment.serverConfig?.environment.platform.os;
   const [dialog, setDialog] = useState<
     null | { readonly mode: "add" } | { readonly mode: "edit"; readonly name: string }
   >(null);
@@ -123,7 +124,7 @@ function EnvironmentMcpSettings({
 
   return (
     <>
-      {environment.serverConfig?.environment.platform.os === "darwin" && (
+      {(platformOs === "darwin" || platformOs === "windows") && (
         <SettingsSection {...setting("mcp-computer-use")}>
           {projectScoped ? (
             <p className="px-4 pt-3 text-xs text-muted-foreground">
@@ -134,21 +135,33 @@ function EnvironmentMcpSettings({
             title={
               <span className="inline-flex items-center gap-2">
                 <MonitorIcon className="size-3.5 text-muted-foreground" aria-hidden />
-                <span>{gt("Mac Computer Use")}</span>
+                <span>
+                  {platformOs === "windows" ? gt("Windows Computer Use") : gt("Mac Computer Use")}
+                </span>
                 <Badge variant="outline" size="sm">
-                  macOS
+                  {platformOs === "windows" ? "Windows" : "macOS"}
                 </Badge>
               </span>
             }
-            description={gt(
-              "Expose built-in macOS screenshot, mouse, keyboard, and app-control MCP tools to agent sessions (works with Codex and local vision models). Requires Screen Recording and Accessibility permissions in System Settings.",
-            )}
+            description={
+              platformOs === "windows"
+                ? gt(
+                    "Expose built-in Windows screenshot, mouse, keyboard, and app-control MCP tools to agent sessions (works with Codex and local vision models). Relay must run in an unlocked desktop session; run it as administrator to control elevated apps.",
+                  )
+                : gt(
+                    "Expose built-in macOS screenshot, mouse, keyboard, and app-control MCP tools to agent sessions (works with Codex and local vision models). Requires Screen Recording and Accessibility permissions in System Settings.",
+                  )
+            }
             control={
               <Switch
                 size="sm"
                 checked={computerUseEnabled}
                 disabled={readOnly}
-                aria-label={gt("Enable Mac Computer Use")}
+                aria-label={
+                  platformOs === "windows"
+                    ? gt("Enable Windows Computer Use")
+                    : gt("Enable Mac Computer Use")
+                }
                 onCheckedChange={(checked) => updateSettings({ computerUseEnabled: checked })}
               />
             }

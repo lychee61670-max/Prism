@@ -315,7 +315,7 @@ it.each([
     primaryIsMac: true,
     machine: "remote-mac",
   },
-])("opens Mac Computer Use and $name", async ({ pathname, primaryIsMac, machine }) => {
+])("opens Computer Use and $name", async ({ pathname, primaryIsMac, machine }) => {
   setup();
   scopes.hasMac = true;
   scopes.primaryIsMac = primaryIsMac;
@@ -324,8 +324,8 @@ it.each([
     await using screen = await render(<CommandPalette>{null}</CommandPalette>, {
       router: pathname,
     });
-    await act(() => openCommandPalette({ query: "Mac Computer Use" }));
-    await page.getByRole("option", { name: /Mac Computer Use/ }).click();
+    await act(() => openCommandPalette({ query: "Computer Use" }));
+    await page.getByRole("option", { name: /^Computer Use/ }).click();
 
     await vi.waitFor(() => {
       expect(screen.router?.state.location).toMatchObject({

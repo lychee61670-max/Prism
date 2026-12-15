@@ -69,7 +69,7 @@ export type ComputerUseModifier = typeof ComputerUseModifier.Type;
 
 export const ComputerUseMouseInput = Schema.Struct({
   action: ComputerUseMouseAction.annotate({
-    description: "Mouse action to perform on the Mac desktop.",
+    description: "Mouse action to perform on the desktop.",
   }),
   x: Schema.optional(
     Schema.Number.annotate({
@@ -167,11 +167,12 @@ export type ComputerUseScreenInfoResult = typeof ComputerUseScreenInfoResult.Typ
 export const ComputerUseAppInput = Schema.Struct({
   action: Schema.Literals(["activate", "open_url"]).annotate({
     description:
-      "'activate' brings a macOS app to the foreground (launching if needed); 'open_url' opens an http/https URL or file path.",
+      "'activate' brings an app to the foreground (launching if needed); 'open_url' opens an http/https URL or file path.",
   }),
   appName: Schema.optional(
     TrimmedNonEmptyString.annotate({
-      description: "macOS application name for 'activate', e.g. 'Safari', 'Finder', 'Blender'.",
+      description:
+        "App name for 'activate', e.g. 'Safari' or 'Finder' on macOS, 'notepad' or 'Google Chrome' on Windows.",
     }),
   ),
   url: Schema.optional(
@@ -188,3 +189,10 @@ export const ComputerUseWaitInput = Schema.Struct({
   }),
 });
 export type ComputerUseWaitInput = typeof ComputerUseWaitInput.Type;
+
+/**
+ * Whether a host has a native Computer Use implementation. Accepts a Node
+ * `process.platform` value or an execution environment OS name.
+ */
+export const isComputerUsePlatform = (platform: string | null | undefined): boolean =>
+  platform === "darwin" || platform === "win32" || platform === "windows";

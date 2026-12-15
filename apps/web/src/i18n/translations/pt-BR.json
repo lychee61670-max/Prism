@@ -12564,5 +12564,10 @@
   "ce373af210d0a0fc": "computer use macos desktop captura mouse teclado controle automação modelo local",
   "d8782f1f22735c02": "Responses (/v1/responses)",
   "ec1f484bb7771550": "Chat Completions (/v1/chat/completions)",
-  "f9eb523d285775ce": "Expõe ferramentas MCP integradas do macOS de captura de tela, mouse, teclado e controle de apps às sessões de agentes (compatível com Codex e modelos locais de visão). Requer permissões de Gravação de Tela e Acessibilidade nos Ajustes do Sistema."
+  "f9eb523d285775ce": "Expõe ferramentas MCP integradas do macOS de captura de tela, mouse, teclado e controle de apps às sessões de agentes (compatível com Codex e modelos locais de visão). Requer permissões de Gravação de Tela e Acessibilidade nos Ajustes do Sistema.",
+  "99172d1f539fcff9": "Windows Computer Use",
+  "698451a5aa8bc1e1": "Expõe às sessões de agente ferramentas MCP integradas do Windows para captura de tela, mouse, teclado e controle de apps (funciona com Codex e modelos de visão locais). O Relay precisa rodar em uma sessão de área de trabalho desbloqueada; execute-o como administrador para controlar apps elevados.",
+  "5965a3e6fecdfc88": "Ativar Windows Computer Use",
+  "e8c758d3aa31284c": "Computer Use",
+  "74f833da0e76970e": "computer use windows desktop captura mouse teclado controle automação modelo local"
 }

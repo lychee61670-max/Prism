@@ -12567,5 +12567,10 @@
   "ce373af210d0a0fc": "computer use macos desktop screenshot maus tastatur steuerung automatisierung lokales modell",
   "d8782f1f22735c02": "Responses (/v1/responses)",
   "ec1f484bb7771550": "Chat Completions (/v1/chat/completions)",
-  "f9eb523d285775ce": "Stellt integrierte macOS-MCP-Tools für Screenshots, Maus, Tastatur und App-Steuerung in Agent-Sitzungen bereit (für Codex und lokale Vision-Modelle). Erfordert Berechtigungen für Bildschirmaufnahme und Bedienungshilfen in den Systemeinstellungen."
+  "f9eb523d285775ce": "Stellt integrierte macOS-MCP-Tools für Screenshots, Maus, Tastatur und App-Steuerung in Agent-Sitzungen bereit (für Codex und lokale Vision-Modelle). Erfordert Berechtigungen für Bildschirmaufnahme und Bedienungshilfen in den Systemeinstellungen.",
+  "99172d1f539fcff9": "Windows Computer Use",
+  "698451a5aa8bc1e1": "Stellt Agent-Sitzungen integrierte MCP-Tools für Windows-Screenshots, Maus, Tastatur und App-Steuerung bereit (funktioniert mit Codex und lokalen Vision-Modellen). Relay muss in einer entsperrten Desktop-Sitzung laufen; führe es als Administrator aus, um Apps mit erhöhten Rechten zu steuern.",
+  "5965a3e6fecdfc88": "Windows Computer Use aktivieren",
+  "e8c758d3aa31284c": "Computer Use",
+  "74f833da0e76970e": "computer use windows desktop screenshot maus tastatur steuerung automatisierung lokales modell"
 }

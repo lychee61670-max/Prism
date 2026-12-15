@@ -1,7 +1,11 @@
 import { HOSTED_APP_CHANNEL } from "~/branding";
 import { isElectron } from "~/env";
 import { isMacPlatform, isWindowsPlatform, normalizeSearchText } from "~/lib/utils";
-import { STATIC_KEYBINDING_COMMANDS, type KeybindingCommand } from "@t3tools/contracts";
+import {
+  isComputerUsePlatform,
+  STATIC_KEYBINDING_COMMANDS,
+  type KeybindingCommand,
+} from "@t3tools/contracts";
 import type { EnvironmentId } from "@t3tools/contracts";
 import type { EnvironmentConnectionPhase } from "@t3tools/client-runtime/connection";
 import {
@@ -1481,11 +1485,12 @@ export const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "mcp-computer-use",
-    title: msg("Mac Computer Use"),
+    title: msg("Computer Use"),
     to: "/settings/mcp",
     computerUseOnly: true,
     searchTerms: [
       msg("computer use macos desktop screenshot mouse keyboard control automation local model"),
+      msg("computer use windows desktop screenshot mouse keyboard control automation local model"),
     ],
   },
   {
@@ -1624,7 +1629,7 @@ function supportsComputerUse({ connection, serverConfig }: ComputerUseSearchEnvi
   return (
     connection.phase === "connected" &&
     serverConfig?.mcpServerSettings === true &&
-    serverConfig.environment.platform.os === "darwin"
+    isComputerUsePlatform(serverConfig.environment.platform.os)
   );
 }
 

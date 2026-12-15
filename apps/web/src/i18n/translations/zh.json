@@ -12581,5 +12581,10 @@
   "ce373af210d0a0fc": "computer use 电脑操控 macos 桌面 截屏 鼠标 键盘 控制 自动化 本地模型",
   "d8782f1f22735c02": "Responses (/v1/responses)",
   "ec1f484bb7771550": "Chat Completions (/v1/chat/completions)",
-  "f9eb523d285775ce": "向代理会话暴露内置的 macOS 截屏、鼠标、键盘和应用控制 MCP 工具（支持 Codex 与本地视觉模型）。需要在系统设置中授予屏幕录制与辅助功能权限。"
+  "f9eb523d285775ce": "向代理会话暴露内置的 macOS 截屏、鼠标、键盘和应用控制 MCP 工具（支持 Codex 与本地视觉模型）。需要在系统设置中授予屏幕录制与辅助功能权限。",
+  "99172d1f539fcff9": "Windows 电脑操控（Computer Use）",
+  "698451a5aa8bc1e1": "向代理会话暴露内置的 Windows 截屏、鼠标、键盘和应用控制 MCP 工具（支持 Codex 与本地视觉模型）。Relay 需在已解锁的桌面会话中运行；如需控制以管理员身份运行的应用，请以管理员身份运行 Relay。",
+  "5965a3e6fecdfc88": "启用 Windows 电脑操控",
+  "e8c758d3aa31284c": "电脑操控（Computer Use）",
+  "74f833da0e76970e": "computer use 电脑操控 windows 桌面 截屏 鼠标 键盘 控制 自动化 本地模型"
 }
