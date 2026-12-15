@@ -3,6 +3,7 @@ import {
   ArrowRightIcon,
   BookOpenIcon,
   ChartNoAxesColumnIcon,
+  MonitorIcon,
   SettingsIcon,
 } from "lucide-react";
 import type { ReactNode } from "react";
@@ -20,7 +21,11 @@ import {
 } from "../../navigationHistory";
 import { primaryServerKeybindingsAtom } from "../../state/server";
 import { cn } from "../../lib/utils";
-import { useIssuesSupported, usePullRequestsSupported } from "../../state/environments";
+import {
+  useEnvironments,
+  useIssuesSupported,
+  usePullRequestsSupported,
+} from "../../state/environments";
 import {
   resolveEnvironmentIdentificationPillLabel,
   resolveSidebarStageBackdropVariant,
@@ -47,6 +52,11 @@ import { SidebarProviderUpdatePill } from "./SidebarProviderUpdatePill";
 import { SidebarUpdateArchitectureWarning, SidebarUpdatePill } from "./SidebarUpdatePill";
 import { PullRequestGlyph } from "~/components/pullRequest/pullRequestIcons";
 import { openBeginnerGuide } from "../beginner/beginnerGuideBus";
+import {
+  environmentSupportsDesktopScreenshot,
+  environmentSupportsFilesystemList,
+} from "../remoteHost/RemoteHostToolsDialog";
+import { openRemoteHostTools } from "../remoteHost/remoteHostToolsBus";
 import { observeResize } from "~/lib/observeResize";
 
 export const SidebarChromeHeader = memo(function SidebarChromeHeader({
@@ -244,6 +254,10 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
   });
   const pullRequestsSupported = usePullRequestsSupported();
   const issuesSupported = useIssuesSupported();
+  const { environments } = useEnvironments();
+  const remoteHostToolsSupported = environments.some(
+    (env) => environmentSupportsDesktopScreenshot(env) || environmentSupportsFilesystemList(env),
+  );
   const showBeginnerHints = useClientSettings((settings) => settings.showBeginnerHints);
   const closeMobileSidebar = () => {
     if (isMobile) {
@@ -276,6 +290,11 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
   const handleBeginnerGuideClick = () => {
     closeMobileSidebar();
     openBeginnerGuide("start");
+  };
+
+  const handleRemoteHostToolsClick = () => {
+    closeMobileSidebar();
+    openRemoteHostTools({ tab: "screenshot" });
   };
 
   const handleBackClick = () => {
@@ -335,6 +354,20 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
             }
             onClick={handleUsageClick}
           />
+          {remoteHostToolsSupported ? (
+            <SidebarUtilityItem
+              icon={<MonitorIcon />}
+              label={gt("Mac Desktop & System Folders")}
+              hint={
+                showBeginnerHints
+                  ? gt(
+                      "Capture a screenshot of your connected Mac desktop or browse its system folders.",
+                    )
+                  : undefined
+              }
+              onClick={handleRemoteHostToolsClick}
+            />
+          ) : null}
           <SidebarUtilityItem
             icon={<BookOpenIcon />}
             label={gt("Beginner feature guide")}

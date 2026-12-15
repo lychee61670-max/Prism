@@ -1,8 +1,10 @@
 import { SessionPermissions } from "./SessionPermissions";
 import {
+  CameraIcon,
   ChevronRightIcon,
   ChevronsLeftRightEllipsisIcon,
   EllipsisIcon,
+  FolderOpenIcon,
   RouteIcon,
 } from "lucide-react";
 import { useAtomValue } from "@effect/atom-react";
@@ -51,6 +53,11 @@ import {
   ServerUpdateAction,
   ServerUpdateProgress,
 } from "../ServerUpdateAction";
+import {
+  environmentSupportsDesktopScreenshot,
+  environmentSupportsFilesystemList,
+} from "../remoteHost/RemoteHostToolsDialog";
+import { openRemoteHostTools } from "../remoteHost/remoteHostToolsBus";
 
 type SavedBackendListRowProps = {
   environment: EnvironmentPresentation;
@@ -122,6 +129,8 @@ export function SavedBackendListRow({
   const blocked = unsupported && !hasSavedBearerRoute(environment.entry);
   const enabled = environment.entry.enabled && !unsupported;
   const isConnected = environment.connection.phase === "connected";
+  const supportsDesktopScreenshot = environmentSupportsDesktopScreenshot(environment);
+  const supportsFilesystemList = environmentSupportsFilesystemList(environment);
   const isRemoving = removingEnvironmentId === environmentId;
   const errorTraceId = environment.connection.traceId;
   const { copyToClipboard: copyTraceIdToClipboard } = useCopyToClipboard<{ traceId: string }>({
@@ -391,6 +400,52 @@ export function SavedBackendListRow({
           appearance="icon"
         />
       ) : null}
+      {supportsDesktopScreenshot ? (
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <Button
+                type="button"
+                variant="ghost-muted"
+                size="icon-xs"
+                disabled={isRemoving}
+                aria-label={gt("Capture desktop screenshot of {label}", {
+                  label: environment.label,
+                })}
+                onClick={() => openRemoteHostTools({ environmentId, tab: "screenshot" })}
+              />
+            }
+          >
+            <CameraIcon className="size-3.5" aria-hidden />
+          </TooltipTrigger>
+          <TooltipPopup side="top">
+            <T>Capture desktop screenshot</T>
+          </TooltipPopup>
+        </Tooltip>
+      ) : null}
+      {supportsFilesystemList ? (
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <Button
+                type="button"
+                variant="ghost-muted"
+                size="icon-xs"
+                disabled={isRemoving}
+                aria-label={gt("Browse system folders on {label}", {
+                  label: environment.label,
+                })}
+                onClick={() => openRemoteHostTools({ environmentId, tab: "files" })}
+              />
+            }
+          >
+            <FolderOpenIcon className="size-3.5" aria-hidden />
+          </TooltipTrigger>
+          <TooltipPopup side="top">
+            <T>Browse system folders</T>
+          </TooltipPopup>
+        </Tooltip>
+      ) : null}
       <Tooltip>
         <TooltipTrigger
           render={
@@ -430,6 +485,18 @@ export function SavedBackendListRow({
             environmentId={environmentId}
             serverConfig={environment.serverConfig}
           />
+          {supportsDesktopScreenshot ? (
+            <MenuItem onClick={() => openRemoteHostTools({ environmentId, tab: "screenshot" })}>
+              <CameraIcon />
+              <T>Capture desktop screenshot</T>
+            </MenuItem>
+          ) : null}
+          {supportsFilesystemList ? (
+            <MenuItem onClick={() => openRemoteHostTools({ environmentId, tab: "files" })}>
+              <FolderOpenIcon />
+              <T>Browse system folders</T>
+            </MenuItem>
+          ) : null}
           <MenuItem onClick={() => setRoutesOpen((open) => !open)}>
             <RouteIcon />
             {routesOpen ? gt("Hide routes") : gt("Routes")}
