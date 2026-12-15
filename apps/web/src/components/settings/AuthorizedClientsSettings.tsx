@@ -422,18 +422,28 @@ const PairingLinkListRow = memo(function PairingLinkListRow({
                   value={selectedQrOption?.id ?? null}
                   onValueChange={setQrEndpointId}
                 >
-                  {endpointCopyOptions.map((option) => (
-                    <label
-                      key={option.id}
-                      className="flex cursor-pointer items-center gap-2 rounded-lg border px-2.5 py-1.5 hover:bg-accent/50"
-                    >
-                      <Radio value={option.id} aria-label={option.label} />
-                      <span className="text-xs font-medium">{option.label}</span>
-                      <span className="min-w-0 truncate text-2xs text-muted-foreground/70">
-                        {option.detail}
-                      </span>
-                    </label>
-                  ))}
+                  {endpointCopyOptions.map((option, index) => {
+                    const hintId = `${qrPanelId}-endpoint-hint-${index}`;
+                    return (
+                      <label
+                        key={option.id}
+                        className="flex cursor-pointer items-center gap-2 rounded-lg border px-2.5 py-1.5 hover:bg-accent/50"
+                      >
+                        <Radio
+                          value={option.id}
+                          aria-label={option.label}
+                          aria-describedby={hintId}
+                        />
+                        <span className="text-xs font-medium">{option.label}</span>
+                        <span
+                          id={hintId}
+                          className="min-w-0 truncate text-2xs text-muted-foreground/70"
+                        >
+                          {option.detail}
+                        </span>
+                      </label>
+                    );
+                  })}
                 </RadioGroup>
               </div>
             ) : null}

@@ -81,15 +81,22 @@ describe("AuthorizedClientsHeaderAction", () => {
   });
 });
 
-it("updates the shared pairing URL when the endpoint changes by keyboard", async () => {
-  const endpoint = (id: string, label: string): AdvertisedEndpoint => ({
+it("describes pairing endpoints and updates the shared URL on keyboard selection", async () => {
+  const endpoint = (
+    id: string,
+    label: string,
+    reachability: "private-network" | "public",
+  ): AdvertisedEndpoint => ({
     id,
     label,
     provider: { id: "manual", label: "Manual", kind: "manual", isAddon: false },
     httpBaseUrl: `https://${id}.example.test`,
     wsBaseUrl: `wss://${id}.example.test`,
-    reachability: "public",
-    compatibility: { hostedHttpsApp: "compatible", desktopApp: "compatible" },
+    reachability,
+    compatibility: {
+      hostedHttpsApp: reachability === "public" ? "compatible" : "requires-configuration",
+      desktopApp: "compatible",
+    },
     source: "user",
     status: "available",
   });
@@ -97,7 +104,10 @@ it("updates the shared pairing URL when the endpoint changes by keyboard", async
     <PairingClientsList
       servedByEnvironment
       endpointUrl={null}
-      endpoints={[endpoint("first", "First"), endpoint("second", "Second")]}
+      endpoints={[
+        endpoint("first", "First", "private-network"),
+        endpoint("second", "Second", "public"),
+      ]}
       defaultEndpointKey={null}
       isLoading={false}
       pairingLinks={[
@@ -119,8 +129,14 @@ it("updates the shared pairing URL when the endpoint changes by keyboard", async
       canRevoke={false}
     />,
   );
-  await screen.getByRole("radio", { name: "First" }).click();
+  const first = screen.getByRole("radio", { name: "First" });
+  const second = screen.getByRole("radio", { name: "Second" });
+  await expect.element(first).toHaveAccessibleDescription("Devices on your private network");
+  await expect
+    .element(second)
+    .toHaveAccessibleDescription("Opens the hosted app, no install needed");
+  await first.click();
   await userEvent.keyboard("{ArrowDown}");
-  await expect.element(screen.getByRole("radio", { name: "Second" })).toBeChecked();
+  await expect.element(second).toBeChecked();
   await expect.element(screen.getByText(/second\.example\.test.*test-credential/)).toBeVisible();
 });
