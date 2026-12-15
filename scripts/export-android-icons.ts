@@ -15,7 +15,7 @@ type IconVariant = "dev" | "nightly" | "prod";
 
 const ADAPTIVE_CANVAS = 432;
 const SPLASH_CANVAS = 1152;
-const TEXT = { x: 27.875, y: 27.875, width: 72.25, height: 72.25 };
+const TEXT = { x: 36.7976, y: 37.5341, width: 65.5396, height: 59.0909 };
 const WORDMARK_FRACTION = 0.44;
 const COMPOSER_CANVAS_PT = 1024;
 const SVG_DENSITY = 300;
