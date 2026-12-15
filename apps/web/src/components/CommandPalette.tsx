@@ -1785,18 +1785,17 @@ function OpenCommandPaletteDialog(props: {
     },
   });
 
-  if (environments.some(supportsComputerUse)) {
+  const computerUseSetting = availableSettingsSearchItems.find(
+    (item) => item.page === "/computer-use",
+  );
+  if (computerUseSetting && environments.some(supportsComputerUse)) {
     actionItems.push({
       kind: "action",
       value: "action:computer-use",
-      searchTerms: [
-        "computer use",
-        "screenshot",
-        "mouse",
-        "keyboard",
-        "desktop",
-        gt("Computer Use"),
-      ],
+      // Same English and translated terms as the settings search entry.
+      searchTerms: [computerUseSetting.title, ...(computerUseSetting.searchTerms ?? [])].flatMap(
+        (term) => [messages(term), decodeMsg(term)],
+      ),
       title: gt("Open Computer Use"),
       icon: <MonitorIcon className={ITEM_ICON_CLASS} />,
       run: async () => {
@@ -1965,13 +1964,9 @@ function OpenCommandPaletteDialog(props: {
         ...(item.searchTerms ?? []),
       ].flatMap((term) => [messages(term), decodeMsg(term)]),
       title: messages(item.title),
-      ...(item.page
-        ? {}
-        : {
-            description: gt("Settings · {section}", {
-              section: messages(SETTINGS_SECTION_LABELS[item.to]),
-            }),
-          }),
+      description: gt("Settings · {section}", {
+        section: messages(SETTINGS_SECTION_LABELS[item.to]),
+      }),
       ...(item.secondary ? { secondary: true } : {}),
       icon: <SettingsIcon className={ITEM_ICON_CLASS} />,
       run: async () => {
