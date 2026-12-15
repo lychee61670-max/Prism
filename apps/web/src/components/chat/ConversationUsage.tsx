@@ -5,7 +5,7 @@ import { formatContextWindowTokens } from "../../lib/contextWindow";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { summarizeConversationUsage } from "./ConversationUsage.logic";
 
-const CONTEXT_RING_RADIUS = 5.5;
+const CONTEXT_RING_RADIUS = 6.5;
 const CONTEXT_RING_CIRCUMFERENCE = 2 * Math.PI * CONTEXT_RING_RADIUS;
 
 function ContextUsageRing({ percent }: { readonly percent: number | null }) {
@@ -13,38 +13,38 @@ function ContextUsageRing({ percent }: { readonly percent: number | null }) {
   const strokeOffset = CONTEXT_RING_CIRCUMFERENCE * (1 - clamped / 100);
   const toneClassName =
     percent === null
-      ? "text-muted-foreground/75"
+      ? "text-muted-foreground/70"
       : clamped >= 90
         ? "text-destructive"
         : clamped >= 80
           ? "text-warning"
-          : "text-foreground/75";
+          : "text-foreground/80";
 
   return (
     <svg
       aria-hidden="true"
-      className={`size-3.5 shrink-0 -rotate-90 ${toneClassName}`}
-      viewBox="0 0 16 16"
+      className={`size-4 shrink-0 -rotate-90 ${toneClassName}`}
+      viewBox="0 0 18 18"
     >
       <circle
-        cx="8"
-        cy="8"
+        cx="9"
+        cy="9"
         r={CONTEXT_RING_RADIUS}
         fill="none"
-        className="stroke-current/20"
-        strokeWidth="1.75"
+        className="stroke-current/22"
+        strokeWidth="2"
       />
       {clamped > 0 ? (
         <circle
-          cx="8"
-          cy="8"
+          cx="9"
+          cy="9"
           r={CONTEXT_RING_RADIUS}
           fill="none"
           stroke="currentColor"
           strokeDasharray={CONTEXT_RING_CIRCUMFERENCE}
           strokeDashoffset={strokeOffset}
           strokeLinecap="round"
-          strokeWidth="1.75"
+          strokeWidth="2"
           className="transition-[stroke-dashoffset] duration-300 ease-out motion-reduce:transition-none"
         />
       ) : null}
@@ -75,12 +75,6 @@ export function ConversationUsage({
       : context.maxTokens != null && context.maxTokens > 0
         ? `${formatContextWindowTokens(context.usedTokens)} / ${formatContextWindowTokens(context.maxTokens)}${percent !== null ? ` (${percent}%)` : ""}`
         : formatContextWindowTokens(context.usedTokens);
-  const contextSummary =
-    percent !== null
-      ? `${percent}%`
-      : context !== null
-        ? formatContextWindowTokens(context.usedTokens)
-        : unknown;
   const partial = usage.partial || hasMoreHistory;
   const tokens =
     usage.totalTokens === null
@@ -90,31 +84,27 @@ export function ConversationUsage({
   return (
     <Tooltip>
       <TooltipTrigger
-        render={<div tabIndex={0} />}
-        className="mx-2 mb-0.5 flex flex-wrap items-center justify-center gap-x-3 gap-y-0.5 rounded px-1 pt-0 pb-1 text-center text-2xs leading-tight text-muted-foreground/75 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+        render={
+          <button type="button" aria-label={gt("Context: {value}", { value: contextValue })} />
+        }
+        className="inline-flex size-7 shrink-0 cursor-default items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-accent/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
       >
-        <span className="inline-flex items-center gap-1 tabular-nums">
-          <span className="sr-only">{gt("Context: {value}", { value: contextValue })}</span>
-          <ContextUsageRing percent={percent} />
-          <span aria-hidden="true">{gt("Context", { $context: "context window row label" })}</span>
-          <span aria-hidden="true">{contextSummary}</span>
-        </span>
-        <span className="tabular-nums">{gt("Tokens: {value}", { value: tokens })}</span>
-        <span className="tabular-nums">{gt("Turns: {count}", { count: turns })}</span>
-        {hasMoreHistory ? <span>{gt("Loaded history only")}</span> : null}
+        <ContextUsageRing percent={percent} />
       </TooltipTrigger>
-      <TooltipPopup side="top">
-        <div className="max-w-xs space-y-1">
-          <p className="font-medium text-foreground">
-            {gt("Context: {value}", { value: contextValue })}
-          </p>
-          <p>
-            {gt(
-              "Context is the current model's reported memory usage. Token totals count reported model work across this conversation; cached input is already included.",
-            )}
-          </p>
+      <TooltipPopup side="top" align="end">
+        <div className="min-w-48 max-w-xs space-y-1.5 py-0.5 text-xs">
+          <div className="space-y-1 tabular-nums">
+            <p className="font-medium text-foreground">
+              {gt("Context: {value}", { value: contextValue })}
+            </p>
+            <p>{gt("Tokens: {value}", { value: tokens })}</p>
+            <p>{gt("Turns: {count}", { count: turns })}</p>
+            {hasMoreHistory ? (
+              <p className="text-muted-foreground">{gt("Loaded history only")}</p>
+            ) : null}
+          </div>
           {usage.totalTokens !== null ? (
-            <p>
+            <p className="border-t border-border/60 pt-1 text-2xs text-muted-foreground tabular-nums">
               {gt("Input: {input} · Output: {output} · Cache reads: {cached} · Other: {other}", {
                 input: usage.inputTokens?.toLocaleString(locale) ?? unknown,
                 output: usage.outputTokens?.toLocaleString(locale) ?? unknown,
@@ -123,13 +113,8 @@ export function ConversationUsage({
               })}
             </p>
           ) : null}
-          <p>
-            {gt(
-              "Turns count started requests, including interrupted or failed requests, and exclude queued or rewound requests.",
-            )}
-          </p>
           {partial ? (
-            <p>
+            <p className="text-2xs text-muted-foreground">
               {gt(
                 "Some usage is unavailable or earlier history is not loaded. Totals are lower bounds, not billing figures.",
               )}
