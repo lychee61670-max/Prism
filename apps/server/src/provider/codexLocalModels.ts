@@ -38,6 +38,23 @@ export function resolveCodexLocalApiKey(
   return trimmed.length > 0 ? trimmed : undefined;
 }
 
+const isLoopbackHostname = (hostname: string): boolean => {
+  const normalized = hostname.toLowerCase().replace(/^\[|\]$/gu, "");
+  return (
+    normalized === "localhost" ||
+    normalized === "::1" ||
+    normalized === "0:0:0:0:0:0:0:1" ||
+    /^127(?:\.\d{1,3}){3}$/u.test(normalized)
+  );
+};
+
+export const allowsBearerTokenForEndpoint = (baseUrl: string): boolean => {
+  const parsed = URL.parse(baseUrl);
+  if (!parsed) return false;
+  if (parsed.protocol === "https:") return true;
+  return parsed.protocol === "http:" && isLoopbackHostname(parsed.hostname);
+};
+
 export function codexLocalModelLaunchArgs(
   config: Pick<LocalModelsSettings, "localBaseUrl" | "localWireApi" | "localApiKey">,
   launchArgs: string,
@@ -47,7 +64,10 @@ export function codexLocalModelLaunchArgs(
   const baseUrl = normalizeCodexLocalBaseUrl(rawBaseUrl);
 
   const wireApi = config.localWireApi === "chat" ? "chat" : "responses";
-  const apiKey = baseUrl !== null ? resolveCodexLocalApiKey(config.localApiKey) : undefined;
+  const apiKey =
+    baseUrl !== null && allowsBearerTokenForEndpoint(baseUrl)
+      ? resolveCodexLocalApiKey(config.localApiKey)
+      : undefined;
   const overrides = [
     `model_provider=${JSON.stringify(CODEX_LOCAL_MODEL_PROVIDER_ID)}`,
     `model_providers.${CODEX_LOCAL_MODEL_PROVIDER_ID}.name=${JSON.stringify("Local Model")}`,
@@ -71,7 +91,8 @@ export function codexLocalModelEnvironment(
   config: Pick<LocalModelsSettings, "localBaseUrl" | "localApiKey">,
   environment: NodeJS.ProcessEnv,
 ): NodeJS.ProcessEnv {
-  if (normalizeCodexLocalBaseUrl(config.localBaseUrl) === null) return environment;
+  const baseUrl = normalizeCodexLocalBaseUrl(config.localBaseUrl);
+  if (baseUrl === null || !allowsBearerTokenForEndpoint(baseUrl)) return environment;
   const apiKey = resolveCodexLocalApiKey(config.localApiKey);
   if (apiKey === undefined) return environment;
   return {
@@ -84,22 +105,6 @@ export interface CodexLocalModelsDiscoveryResult {
   readonly models: ReadonlyArray<ServerProviderModel>;
   readonly error?: string | undefined;
 }
-
-const isLoopbackHostname = (hostname: string): boolean => {
-  const normalized = hostname.toLowerCase().replace(/^\[|\]$/gu, "");
-  return (
-    normalized === "localhost" ||
-    normalized === "::1" ||
-    normalized === "127.0.0.1" ||
-    normalized.startsWith("127.")
-  );
-};
-
-const allowsBearerTokenForEndpoint = (baseUrl: string): boolean => {
-  const parsed = URL.parse(baseUrl);
-  if (!parsed) return false;
-  return parsed.protocol === "https:" || isLoopbackHostname(parsed.hostname);
-};
 
 export const discoverCodexLocalModels = Effect.fn("discoverCodexLocalModels")(function* (input: {
   readonly baseUrl: string;

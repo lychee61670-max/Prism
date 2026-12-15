@@ -85,6 +85,20 @@ describe("codexLocalModels", () => {
     });
   });
 
+  it("omits env_key and bearer token env for non-loopback cleartext HTTP inference", () => {
+    const config = {
+      localBaseUrl: "http://192.168.1.50:11434/v1",
+      localWireApi: "responses" as const,
+      localApiKey: "sk-secret-lan",
+    };
+
+    const parsed = codexAppServerArgs(codexLocalModelLaunchArgs(config, ""));
+    expect(parsed.some((entry) => entry.includes(".env_key="))).toBe(false);
+
+    const env = codexLocalModelEnvironment(config, { EXISTING: "1" });
+    expect(env).toEqual({ EXISTING: "1" });
+  });
+
   it("does not fall back to OpenAI when localBaseUrl is non-empty but invalid", () => {
     const parsed = codexAppServerArgs(
       codexLocalModelLaunchArgs(
