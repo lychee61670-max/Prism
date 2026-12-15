@@ -173,6 +173,19 @@ describe("searchSettings", () => {
     expect(available.map((item) => item.id).filter((id) => gatedIds.has(id))).toEqual([]);
   });
 
+  it.each([true, false])("lists Mac Computer Use only with a supported host (%s)", (supported) => {
+    const available = filterAvailableSettingsSearchItems({
+      hasCloudPublicConfig: false,
+      hasEnvironment: true,
+      hasProviderSettingsEnvironment: true,
+      canManageLocalBackend: false,
+      isWslSettingsRowVisible: false,
+      hasThreadAutoSettlement: false,
+      hasComputerUseEnvironment: supported,
+    });
+    expect(available.some((item) => item.id === "mcp-computer-use")).toBe(supported);
+  });
+
   it("finds linked environments on a remote host without local maintenance access", () => {
     const availability = {
       hasCloudPublicConfig: false,
