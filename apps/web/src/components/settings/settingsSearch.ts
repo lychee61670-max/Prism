@@ -1620,16 +1620,32 @@ interface ComputerUseSearchEnvironment extends AutoSettlementSearchEnvironment {
   } | null;
 }
 
+function supportsComputerUse({ connection, serverConfig }: ComputerUseSearchEnvironment): boolean {
+  return (
+    connection.phase === "connected" &&
+    serverConfig?.mcpServerSettings === true &&
+    serverConfig.environment.platform.os === "darwin"
+  );
+}
+
+export function getComputerUseSearchEnvironmentId(
+  environments: readonly ComputerUseSearchEnvironment[],
+  primaryEnvironmentId: EnvironmentId | null,
+): EnvironmentId | undefined {
+  const supported = environments.filter(supportsComputerUse);
+  return (
+    supported.find((environment) => environment.environmentId === primaryEnvironmentId) ??
+    supported[0]
+  )?.environmentId;
+}
+
 export function hasComputerUseInSettingsScope(
   selection: { readonly search: SettingsScopeSearch; readonly scope: ResolvedSettingsScope } | null,
   environments: readonly ComputerUseSearchEnvironment[],
   primaryEnvironmentId: EnvironmentId | null,
 ): boolean {
-  const supportsComputerUse = ({ connection, serverConfig }: ComputerUseSearchEnvironment) =>
-    connection.phase === "connected" &&
-    serverConfig?.mcpServerSettings === true &&
-    serverConfig.environment.platform.os === "darwin";
-  if (selection === null) return environments.some(supportsComputerUse);
+  if (selection === null)
+    return getComputerUseSearchEnvironmentId(environments, primaryEnvironmentId) !== undefined;
   const { search, scope } = selection;
   if (scope.kind === "unavailable") return false;
   const { machine } = selectSingleEnvironmentScope(

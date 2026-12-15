@@ -11,6 +11,7 @@ import { primaryServerKeybindingsAtom } from "../state/server";
 const scopes = vi.hoisted(() => ({
   denied: undefined as string | undefined,
   sourceControl: undefined as unknown,
+  hasMac: false,
 }));
 const setup = (deniedScope?: string, sourceControl?: unknown) => {
   scopes.denied = deniedScope;
@@ -90,6 +91,21 @@ vi.mock("../state/environments", async (original) => ({
           newProjectsRoot: "/workspace/",
         },
       },
+      ...(scopes.hasMac
+        ? [
+            {
+              environmentId: "remote-mac",
+              label: "Remote Mac",
+              connection: { phase: "connected" },
+              entry: { target: { _tag: "DirectConnectionTarget" } },
+              serverConfig: {
+                environment: { platform: { os: "darwin" }, capabilities: {} },
+                mcpServerSettings: true,
+                settings: {},
+              },
+            },
+          ]
+        : []),
     ],
   }),
   usePrimaryEnvironmentId: () => "local",
@@ -127,10 +143,6 @@ vi.mock("../state/query", async (original) => ({
   ...(await original<typeof import("../state/query")>()),
   useEnvironmentQuery: () => ({ data: scopes.sourceControl, isLoading: false }),
 }));
-vi.mock("./settings/useAvailableSettingsSearchItems", () => ({
-  useAvailableSettingsSearchItems: () => [],
-}));
-
 // The real palette and Base UI input must agree that confirming composition is typing.
 describe.each(["repository", "folder", "destination"] as const)("add-project %s", (step) => {
   it.each([
@@ -243,4 +255,24 @@ it("tells screen readers whether a new project will be published", async () => {
   await expect.element(option).toHaveAttribute("aria-checked", "false");
   await option.click();
   await expect.element(option).toHaveAttribute("aria-checked", "true");
+});
+
+it("opens Mac Computer Use on a secondary Mac when the primary runs Linux", async () => {
+  setup();
+  scopes.hasMac = true;
+  try {
+    await using screen = await render(<CommandPalette>{null}</CommandPalette>);
+    await act(() => openCommandPalette({ query: "Mac Computer Use" }));
+    await page.getByRole("option", { name: /Mac Computer Use/ }).click();
+
+    await vi.waitFor(() =>
+      expect(screen.router?.state.location).toMatchObject({
+        pathname: "/settings/mcp",
+        search: { machine: "remote-mac" },
+        hash: "mcp-computer-use",
+      }),
+    );
+  } finally {
+    scopes.hasMac = false;
+  }
 });
