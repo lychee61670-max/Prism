@@ -6,6 +6,7 @@ import {
   type ServerProviderModel,
 } from "@t3tools/contracts";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
+import type * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
 import type { ProviderDriver, ProviderInstance } from "@t3tools/provider-core/server/driver";
 import { mergeProviderInstanceEnvironment } from "@t3tools/provider-core/server/instanceEnvironment";
 import { withInstanceIdentity } from "@t3tools/provider-core/server/instanceIdentity";
@@ -19,6 +20,7 @@ import {
 } from "@t3tools/provider-core/server/snapshotSettings";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { createModelCapabilities } from "@t3tools/shared/model";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
@@ -34,6 +36,7 @@ import { makeCodexTextGeneration } from "../../textGeneration/CodexTextGeneratio
 import * as CodexInstallation from "../CodexInstallation.ts";
 import { ProviderDriverError } from "../Errors.ts";
 import {
+  CODEX_LOCAL_MODEL_API_KEY_ENV,
   codexLocalModelEnvironment,
   codexLocalModelLaunchArgs,
   discoverCodexLocalModels,
@@ -55,6 +58,7 @@ const SEMVER_PATTERN = /\b(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)\b/;
 
 export type LocalModelsDriverEnv =
   | CodexAdapterV2DriverEnv
+  | ProviderHost.ProviderHost
   | ChildProcessSpawner.ChildProcessSpawner
   | FileSystem.FileSystem
   | Path.Path
@@ -148,9 +152,13 @@ function rebrandSessionRuntime(
           ),
         }
       : {}),
-    openThread: (input) =>
+    ensureThread: (input) =>
       runtime
-        .openThread(input)
+        .ensureThread(input)
+        .pipe(Effect.map((thread) => rebrandDriverValue(thread, targetDriver))),
+    resumeThread: (input) =>
+      runtime
+        .resumeThread(input)
         .pipe(Effect.map((thread) => rebrandDriverValue(thread, targetDriver))),
     forkThread: (input) =>
       runtime
@@ -167,7 +175,7 @@ function rebrandCodexAdapter(
   return ProviderAdapter.ProviderAdapterV2.of({
     ...adapter,
     driver: targetDriver,
-    openSession: (input) => {
+    openSession: Effect.fn("ProviderAdapter.ProviderAdapterV2.openSession")((input) => {
       if (!hasLocalBaseUrl) {
         return Effect.fail(
           new ProviderAdapter.ProviderAdapterOpenSessionError({
@@ -182,7 +190,7 @@ function rebrandCodexAdapter(
       return adapter
         .openSession(input)
         .pipe(Effect.map((runtime) => rebrandSessionRuntime(runtime, targetDriver)));
-    },
+    }),
   });
 }
 
@@ -272,15 +280,17 @@ export const LocalModelsDriver: ProviderDriver<LocalModelsSettings, LocalModelsD
       localLaunchArgs,
     );
 
-    const makePendingSnapshot = (settings: LocalModelsSettings): ServerProvider =>
+    const makePendingSnapshot = (
+      settings: LocalModelsSettings,
+      checkedAt: string,
+    ): ServerProvider =>
       stampIdentity({
-        driver: DRIVER_KIND,
         enabled: settings.enabled,
         installed: false,
         version: null,
         status: settings.enabled ? "warning" : "disabled",
         auth: { status: "unknown" },
-        checkedAt: new Date().toISOString(),
+        checkedAt,
         message: settings.enabled
           ? "Checking local model endpoint..."
           : "Local Models is disabled in Relay settings.",
@@ -290,10 +300,9 @@ export const LocalModelsDriver: ProviderDriver<LocalModelsSettings, LocalModelsD
       });
 
     const checkProvider = Effect.gen(function* () {
-      const checkedAt = new Date().toISOString();
+      const checkedAt = DateTime.formatIso(yield* DateTime.now);
       if (!enabled) {
         return stampIdentity({
-          driver: DRIVER_KIND,
           enabled: false,
           installed: false,
           version: null,
@@ -313,7 +322,6 @@ export const LocalModelsDriver: ProviderDriver<LocalModelsSettings, LocalModelsD
 
       if (rawBaseUrl.length === 0) {
         return stampIdentity({
-          driver: DRIVER_KIND,
           enabled: true,
           installed: cli.installed,
           version: cli.version,
@@ -340,7 +348,6 @@ export const LocalModelsDriver: ProviderDriver<LocalModelsSettings, LocalModelsD
 
       if (!cli.installed) {
         return stampIdentity({
-          driver: DRIVER_KIND,
           enabled: true,
           installed: false,
           version: null,
@@ -357,7 +364,6 @@ export const LocalModelsDriver: ProviderDriver<LocalModelsSettings, LocalModelsD
 
       if (discovered.error) {
         return stampIdentity({
-          driver: DRIVER_KIND,
           enabled: true,
           installed: true,
           version: cli.version,
@@ -374,7 +380,6 @@ export const LocalModelsDriver: ProviderDriver<LocalModelsSettings, LocalModelsD
       if (models.length === 0) {
         const normalized = normalizeCodexLocalBaseUrl(rawBaseUrl) ?? rawBaseUrl;
         return stampIdentity({
-          driver: DRIVER_KIND,
           enabled: true,
           installed: true,
           version: cli.version,
@@ -389,7 +394,6 @@ export const LocalModelsDriver: ProviderDriver<LocalModelsSettings, LocalModelsD
       }
 
       return stampIdentity({
-        driver: DRIVER_KIND,
         enabled: true,
         installed: true,
         version: cli.version,
@@ -420,7 +424,10 @@ export const LocalModelsDriver: ProviderDriver<LocalModelsSettings, LocalModelsD
       getSettings: snapshotSettings.getSettings,
       streamSettings: snapshotSettings.streamSettings,
       haveSettingsChanged: haveProviderSnapshotSettingsChanged,
-      initialSnapshot: (settings) => Effect.succeed(makePendingSnapshot(settings.provider)),
+      initialSnapshot: (settings) =>
+        DateTime.now.pipe(
+          Effect.map((now) => makePendingSnapshot(settings.provider, DateTime.formatIso(now))),
+        ),
       checkProvider,
     }).pipe(
       Effect.mapError(
@@ -434,6 +441,7 @@ export const LocalModelsDriver: ProviderDriver<LocalModelsSettings, LocalModelsD
       ),
     );
 
+    const localApiKey = processEnv[CODEX_LOCAL_MODEL_API_KEY_ENV];
     const codexAdapter = yield* createCodexAdapterV2(
       {
         instanceId,
@@ -441,8 +449,8 @@ export const LocalModelsDriver: ProviderDriver<LocalModelsSettings, LocalModelsD
         accentColor,
         environment: [
           ...environment,
-          ...(processEnv.PRISM_LOCAL_MODEL_API_KEY
-            ? [{ key: "PRISM_LOCAL_MODEL_API_KEY", value: processEnv.PRISM_LOCAL_MODEL_API_KEY }]
+          ...(localApiKey
+            ? [{ name: CODEX_LOCAL_MODEL_API_KEY_ENV, value: localApiKey, sensitive: true }]
             : []),
         ],
         enabled,

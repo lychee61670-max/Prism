@@ -2,6 +2,7 @@
 import * as NodeFSP from "node:fs/promises";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
+import * as TestClock from "effect/testing/TestClock";
 
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { captureDesktopScreenshot, type DesktopScreenshotExec } from "./DesktopScreenshot.ts";
@@ -24,6 +25,7 @@ describe("DesktopScreenshot", () => {
 
   it.effect("captures a PNG desktop screenshot on macOS and returns dimensions + data URL", () =>
     Effect.gen(function* () {
+      yield* TestClock.setTime(1_000);
       const calls: Array<{ file: string; args: ReadonlyArray<string> }> = [];
       const mockExec: DesktopScreenshotExec = async (file, args) => {
         calls.push({ file, args });
@@ -49,6 +51,7 @@ describe("DesktopScreenshot", () => {
       expect(result.width).toBe(1440);
       expect(result.height).toBe(900);
       expect(result.byteLength).toBe(ONE_BY_ONE_PNG.byteLength);
+      expect(result.capturedAt).toBe("1970-01-01T00:00:01.000Z");
       expect(result.dataUrl).toBe(`data:image/png;base64,${ONE_BY_ONE_PNG.toString("base64")}`);
       expect(calls[0]?.file).toBe("/usr/sbin/screencapture");
       expect(calls[0]?.args).toContain("-D");
