@@ -41,11 +41,6 @@ import {
 import { resolveSpawnCommand } from "@t3tools/shared/shell";
 import { codexAppServerArgs, resolveCodexLaunchArgs } from "./codexLaunchArgs.ts";
 import {
-  discoverCodexLocalModels,
-  normalizeCodexLocalBaseUrl,
-  resolveCodexLocalApiKey,
-} from "./codexLocalModels.ts";
-import {
   buildServerProvider,
   COMPACT_SLASH_COMMAND,
   DEFAULT_TIMEOUT_MS,
@@ -1127,15 +1122,6 @@ export const checkCodexProviderStatus = Effect.fn("checkCodexProviderStatus")(fu
   }
 
   const snapshot = probeResult.success.value;
-  const rawLocalBaseUrl = codexSettings.localBaseUrl.trim();
-  const localBaseUrl = normalizeCodexLocalBaseUrl(rawLocalBaseUrl);
-  const localDiscovery =
-    rawLocalBaseUrl.length === 0
-      ? undefined
-      : yield* discoverCodexLocalModels({
-          baseUrl: rawLocalBaseUrl,
-          apiKey: resolveCodexLocalApiKey(codexSettings.localApiKey),
-        });
   const accountStatus = managedAuth
     ? { status: "ready" as const, auth: managedAuth, message: undefined }
     : accountProbeStatus(
@@ -1162,43 +1148,16 @@ export const checkCodexProviderStatus = Effect.fn("checkCodexProviderStatus")(fu
             checkedAt,
           });
 
-  const resolvedModels =
-    localDiscovery !== undefined
-      ? appendCustomCodexModels(localDiscovery.models, codexSettings.customModels).map(
-          (model, index) => (index === 0 ? { ...model, isDefault: true } : model),
-        )
-      : pipe(
-          appendCustomCodexModels(snapshot.models ?? [], codexSettings.customModels),
-          applyPreferredCodexDefaultModel,
-          (models) => applyConfiguredCodexServiceTier(models, snapshot.serviceTier),
-          (models) => applyConfiguredCodexCyberAccess(models, snapshot),
-        );
-  const localEndpointOrigin = localBaseUrl ? URL.parse(localBaseUrl)?.origin : undefined;
-  const probeEndpoint = snapshot.endpoint ?? localEndpointOrigin;
-  const probeMessage =
-    accountStatus.message ??
-    (localDiscovery !== undefined
-      ? (localDiscovery.error ??
-        (resolvedModels.length === 0
-          ? `No models returned by ${localBaseUrl}. Pull or load a model in Ollama, LM Studio, or MLX-LM.`
-          : undefined))
-      : snapshot.models === undefined
-        ? "Codex did not return its model catalog in time."
-        : undefined);
-  const probeStatus: Exclude<ServerProviderState, "disabled"> =
-    localDiscovery !== undefined
-      ? resolvedModels.length === 0 || localDiscovery.error !== undefined
-        ? "warning"
-        : accountStatus.status
-      : snapshot.models === undefined
-        ? "warning"
-        : accountStatus.status;
-
   return buildServerProvider({
     presentation: CODEX_PRESENTATION,
     enabled: codexSettings.enabled,
     checkedAt,
-    models: resolvedModels,
+    models: pipe(
+      appendCustomCodexModels(snapshot.models ?? [], codexSettings.customModels),
+      applyPreferredCodexDefaultModel,
+      (models) => applyConfiguredCodexServiceTier(models, snapshot.serviceTier),
+      (models) => applyConfiguredCodexCyberAccess(models, snapshot),
+    ),
     skills: snapshot.skills,
     slashCommands: [
       COMPACT_SLASH_COMMAND,
@@ -1216,15 +1175,15 @@ export const checkCodexProviderStatus = Effect.fn("checkCodexProviderStatus")(fu
     probe: {
       installed: true,
       version: snapshot.version ?? null,
-      status: probeStatus,
-      auth: probeEndpoint
-        ? {
-            ...accountStatus.auth,
-            ...(localBaseUrl !== null && !accountStatus.auth.label ? { label: "Local" } : {}),
-            endpoint: probeEndpoint,
-          }
+      status: snapshot.models === undefined ? "warning" : accountStatus.status,
+      auth: snapshot.endpoint
+        ? { ...accountStatus.auth, endpoint: snapshot.endpoint }
         : accountStatus.auth,
-      ...(probeMessage ? { message: probeMessage } : {}),
+      ...(accountStatus.message
+        ? { message: accountStatus.message }
+        : snapshot.models === undefined
+          ? { message: "Codex did not return its model catalog in time." }
+          : {}),
       ...(managedAuth ? {} : { usageLimits }),
     },
   });

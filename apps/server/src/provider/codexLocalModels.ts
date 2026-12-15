@@ -1,4 +1,4 @@
-import type { CodexSettings, ServerProviderModel } from "@t3tools/contracts";
+import type { LocalModelsSettings, ServerProviderModel } from "@t3tools/contracts";
 import { createModelCapabilities } from "@t3tools/shared/model";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
@@ -31,7 +31,7 @@ export function normalizeCodexLocalBaseUrl(raw: string | undefined): string | nu
 }
 
 export function resolveCodexLocalApiKey(
-  value: CodexSettings["localApiKey"] | undefined,
+  value: LocalModelsSettings["localApiKey"] | undefined,
 ): string | undefined {
   if (typeof value !== "string") return undefined;
   const trimmed = value.trim();
@@ -39,7 +39,7 @@ export function resolveCodexLocalApiKey(
 }
 
 export function codexLocalModelLaunchArgs(
-  config: Pick<CodexSettings, "localBaseUrl" | "localWireApi" | "localApiKey">,
+  config: Pick<LocalModelsSettings, "localBaseUrl" | "localWireApi" | "localApiKey">,
   launchArgs: string,
 ): string {
   const rawBaseUrl = config.localBaseUrl.trim();
@@ -68,7 +68,7 @@ export function codexLocalModelLaunchArgs(
 }
 
 export function codexLocalModelEnvironment(
-  config: Pick<CodexSettings, "localBaseUrl" | "localApiKey">,
+  config: Pick<LocalModelsSettings, "localBaseUrl" | "localApiKey">,
   environment: NodeJS.ProcessEnv,
 ): NodeJS.ProcessEnv {
   if (normalizeCodexLocalBaseUrl(config.localBaseUrl) === null) return environment;

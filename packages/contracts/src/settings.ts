@@ -733,31 +733,21 @@ export type CodexLocalWireApi = typeof CodexLocalWireApi.Type;
 export const CODEX_LOCAL_MODEL_PRESETS = [
   { id: "ollama", label: "Ollama", baseUrl: "http://127.0.0.1:11434/v1", wireApi: "responses" },
   { id: "lmstudio", label: "LM Studio", baseUrl: "http://127.0.0.1:1234/v1", wireApi: "responses" },
-  { id: "mlx", label: "MLX-LM", baseUrl: "http://127.0.0.1:8080/v1", wireApi: "responses" },
+  { id: "mlx", label: "MLX-LM", baseUrl: "http://127.0.0.1:8080/v1", wireApi: "chat" },
 ] as const;
 
-export const CodexSettings = makeProviderSettingsSchema(
+export const LocalModelsSettings = makeProviderSettingsSchema(
   {
-    setupMode: Schema.optionalKey(Schema.Literals(["managed", "existing"])).pipe(
-      Schema.annotateKey({ providerSettingsForm: { hidden: true } }),
-    ),
     enabled: Schema.Boolean.pipe(
       Schema.withDecodingDefault(Effect.succeed(true)),
       Schema.annotateKey({ providerSettingsForm: { hidden: true } }),
-    ),
-    binaryPath: makeBinaryPathSetting("codex").pipe(
-      Schema.annotateKey({
-        title: "Binary path",
-        description: "Path to the Codex binary used by this instance.",
-        providerSettingsForm: { placeholder: "codex", clearWhenEmpty: "omit" },
-      }),
     ),
     localBaseUrl: TrimmedString.pipe(
       Schema.withDecodingDefault(Effect.succeed("")),
       Schema.annotateKey({
         title: "Local model endpoint",
         description:
-          "OpenAI-compatible base URL for Mac local models (Ollama, LM Studio, MLX-LM). Leave blank for OpenAI.",
+          "OpenAI-compatible base URL for Mac local models (Ollama, LM Studio, MLX-LM). Runs through Codex so files and MCP keep working.",
         providerSettingsForm: {
           placeholder: "http://127.0.0.1:11434/v1",
           clearWhenEmpty: "omit",
@@ -769,7 +759,7 @@ export const CodexSettings = makeProviderSettingsSchema(
       Schema.annotateKey({
         title: "Local model API format",
         description:
-          "Wire API used with the local model endpoint. Most local servers use Chat Completions.",
+          "Wire API used with the local model endpoint (Responses for Ollama/LM Studio, Chat Completions for mlx_lm.server).",
         providerSettingsForm: {
           control: "select",
           options: CODEX_LOCAL_WIRE_APIS,
@@ -788,6 +778,63 @@ export const CodexSettings = makeProviderSettingsSchema(
           placeholder: "Optional",
           clearWhenEmpty: "omit",
         },
+      }),
+    ),
+    binaryPath: makeBinaryPathSetting("codex").pipe(
+      Schema.annotateKey({
+        title: "Codex binary path",
+        description:
+          "Optional path to the Codex CLI binary used to run local models with files and MCP.",
+        providerSettingsForm: { placeholder: "codex", clearWhenEmpty: "omit" },
+      }),
+    ),
+    homePath: TrimmedString.pipe(
+      Schema.withDecodingDefault(Effect.succeed("")),
+      Schema.annotateKey({
+        title: "CODEX_HOME path",
+        description: "Custom Codex home and config directory.",
+        providerSettingsForm: {
+          placeholder: "~/.codex",
+          clearWhenEmpty: "omit",
+        },
+      }),
+    ),
+    launchArgs: TrimmedString.pipe(
+      Schema.withDecodingDefault(Effect.succeed("")),
+      Schema.annotateKey({
+        title: "Launch arguments",
+        description: "Additional arguments passed to the underlying Codex CLI.",
+        providerSettingsForm: {
+          placeholder: "--search",
+          clearWhenEmpty: "omit",
+        },
+      }),
+    ),
+    customModels: Schema.Array(CustomModelSetting).pipe(
+      Schema.withDecodingDefault(Effect.succeed([])),
+      Schema.annotateKey({ providerSettingsForm: { hidden: true } }),
+    ),
+  },
+  {
+    order: ["localBaseUrl", "localWireApi", "localApiKey", "binaryPath", "homePath", "launchArgs"],
+  },
+);
+export type LocalModelsSettings = typeof LocalModelsSettings.Type;
+
+export const CodexSettings = makeProviderSettingsSchema(
+  {
+    setupMode: Schema.optionalKey(Schema.Literals(["managed", "existing"])).pipe(
+      Schema.annotateKey({ providerSettingsForm: { hidden: true } }),
+    ),
+    enabled: Schema.Boolean.pipe(
+      Schema.withDecodingDefault(Effect.succeed(true)),
+      Schema.annotateKey({ providerSettingsForm: { hidden: true } }),
+    ),
+    binaryPath: makeBinaryPathSetting("codex").pipe(
+      Schema.annotateKey({
+        title: "Binary path",
+        description: "Path to the Codex binary used by this instance.",
+        providerSettingsForm: { placeholder: "codex", clearWhenEmpty: "omit" },
       }),
     ),
     homePath: TrimmedString.pipe(
@@ -826,15 +873,7 @@ export const CodexSettings = makeProviderSettingsSchema(
     ),
   },
   {
-    order: [
-      "binaryPath",
-      "localBaseUrl",
-      "localWireApi",
-      "localApiKey",
-      "homePath",
-      "shadowHomePath",
-      "launchArgs",
-    ],
+    order: ["binaryPath", "homePath", "shadowHomePath", "launchArgs"],
   },
 );
 export type CodexSettings = typeof CodexSettings.Type;
@@ -1741,7 +1780,9 @@ const DEFAULT_DISABLED_PROVIDER_DRIVERS: ReadonlySet<ProviderDriverKind> = new S
 );
 
 const DEFAULT_ENABLED_DEFAULT_INSTANCES: ReadonlySet<ProviderInstanceId> = new Set(
-  ["codex", "claudeAgent", "deepseek"].map((instanceId) => ProviderInstanceId.make(instanceId)),
+  ["codex", "claudeAgent", "deepseek", "local"].map((instanceId) =>
+    ProviderInstanceId.make(instanceId),
+  ),
 );
 
 export const isUnconfiguredDefaultInstanceEnabled = (instanceId: ProviderInstanceId): boolean =>

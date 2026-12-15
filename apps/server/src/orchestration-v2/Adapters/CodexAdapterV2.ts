@@ -128,10 +128,6 @@ import {
   resolveCodexHomeLayout,
 } from "../../provider/Drivers/CodexHomeLayout.ts";
 import {
-  codexLocalModelEnvironment,
-  codexLocalModelLaunchArgs,
-} from "../../provider/codexLocalModels.ts";
-import {
   boundProviderEventForLogging,
   shouldPersistProviderEvent,
 } from "../../provider/EventNdjsonLogger.ts";
@@ -2099,19 +2095,13 @@ export const createCodexAdapterV2 = Effect.fn("CodexAdapterV2.createCodexAdapter
     enabled,
     binaryPath: expandHomePath(config.binaryPath, yield* HostProcess.HomeDirectory),
     homePath: homeLayout.effectiveHomePath ?? "",
-    launchArgs: codexLocalModelLaunchArgs(
-      config,
-      codexHomeLaunchArgs(yield* Path.Path, homeLayout, config.launchArgs),
-    ),
+    launchArgs: codexHomeLaunchArgs(yield* Path.Path, homeLayout, config.launchArgs),
   } satisfies CodexSettings;
 
   return yield* makeCodexAdapterV2({
     instanceId,
     settings,
-    environment: codexLocalModelEnvironment(
-      config,
-      yield* mergeProviderInstanceEnvironment(environment, hostEnvironment),
-    ),
+    environment: yield* mergeProviderInstanceEnvironment(environment, hostEnvironment),
     clientFactory,
     digest,
     fileSystem,

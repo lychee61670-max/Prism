@@ -2,11 +2,23 @@ import {
   AntigravitySettings,
   CodexSettings,
   isProviderDriverKind,
+  LocalModelsSettings,
+  PROVIDER_DISPLAY_NAMES,
   ProviderDriverKind,
 } from "@t3tools/contracts";
 import { makeProviderClientRegistry, type ProviderIcon } from "@t3tools/provider-core/client";
 import { modelShortName } from "@t3tools/provider-core/modelShortName";
 import { deepSeekClient } from "@t3tools/provider-deepseek/client";
+
+const localModelsIcon: ProviderIcon = {
+  viewBox: "0 0 24 24",
+  fill: { light: "#03080A", dark: "#FCFCFE" },
+  paths: [
+    {
+      d: "M4 5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5Zm2 0v10h12V5H6Zm-4 14a1 1 0 0 1 1-1h18a1 1 0 1 1 0 2H3a1 1 0 0 1-1-1Z",
+    },
+  ],
+};
 
 // OpenRouter's Ink and Cloud glyphs from https://openrouter.ai/brand.
 export const openRouterIcon: ProviderIcon = {
@@ -35,6 +47,13 @@ export const providerClients = makeProviderClientRegistry([
     settingsSchema: AntigravitySettings,
   },
   deepSeekClient,
+  {
+    driverKind: ProviderDriverKind.make("local"),
+    label: PROVIDER_DISPLAY_NAMES[ProviderDriverKind.make("local")]!,
+    modelFamilies: [],
+    settingsSchema: LocalModelsSettings,
+    icon: localModelsIcon,
+  },
 ]);
 
 export function getProviderClient(driver: string | null | undefined) {

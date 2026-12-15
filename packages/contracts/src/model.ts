@@ -117,6 +117,7 @@ export type CustomModelSetting = typeof CustomModelSetting.Type;
 const CODEX_DRIVER_KIND = ProviderDriverKind.make("codex");
 const ANTIGRAVITY_DRIVER_KIND = ProviderDriverKind.make("antigravity");
 const DEEPSEEK_DRIVER_KIND = ProviderDriverKind.make("deepseek");
+const LOCAL_DRIVER_KIND = ProviderDriverKind.make("local");
 
 export const DEFAULT_MODEL = "gpt-6-astra";
 
@@ -165,4 +166,5 @@ export const PROVIDER_DISPLAY_NAMES: Partial<Record<ProviderDriverKind, string>>
   [ANTIGRAVITY_DRIVER_KIND]: "Antigravity",
   [CODEX_DRIVER_KIND]: "Codex",
   [DEEPSEEK_DRIVER_KIND]: "DeepSeek",
+  [LOCAL_DRIVER_KIND]: "Local Models",
 };

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
+import { CODEX_LOCAL_MODEL_PRESETS } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 
 import { codexAppServerArgs } from "./codexLaunchArgs.ts";
@@ -12,6 +13,18 @@ import {
 } from "./codexLocalModels.ts";
 
 describe("codexLocalModels", () => {
+  it("uses the wire API each local server preset serves", () => {
+    expect(CODEX_LOCAL_MODEL_PRESETS).toEqual([
+      { id: "ollama", label: "Ollama", baseUrl: "http://127.0.0.1:11434/v1", wireApi: "responses" },
+      {
+        id: "lmstudio",
+        label: "LM Studio",
+        baseUrl: "http://127.0.0.1:1234/v1",
+        wireApi: "responses",
+      },
+      { id: "mlx", label: "MLX-LM", baseUrl: "http://127.0.0.1:8080/v1", wireApi: "chat" },
+    ]);
+  });
   it("normalizes local base URLs and rejects invalid ones", () => {
     expect(normalizeCodexLocalBaseUrl("http://127.0.0.1:11434/v1/")).toBe(
       "http://127.0.0.1:11434/v1",
