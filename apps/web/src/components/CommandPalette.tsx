@@ -277,8 +277,11 @@ import { canShareWithGuestAtom } from "./chat/guestShareAvailability";
 import { openGuestShareDialog } from "./chat/guestShareDialogState";
 import { openUseInAnotherApp } from "./mcp/UseInAnotherAppDialog";
 import { ProjectContentSearchDialog } from "./search/ProjectContentSearchDialog";
+import { resolveSettingsScope, type SettingsScopeSearch } from "./settings/settingsScope";
+import { validateSettingsRouteSearch } from "./settings/settingsScopeNavigation";
 import {
   getComputerUseSearchEnvironmentId,
+  hasComputerUseInSettingsScope,
   settingsForThisPlatform,
   SETTINGS_SECTION_LABELS,
 } from "./settings/settingsSearch";
@@ -444,7 +447,7 @@ function OpenCommandPaletteDialog(props: {
   const gt = useGT();
   const messages = useMessages();
   const navigate = useNavigate();
-  const pathname = useLocation({ select: (location) => location.pathname });
+  const { pathname, search: locationSearch } = useLocation();
   const { openChildSearch, setOpen } = props;
   // Keyed by palette session: the intent and restored search only seed this
   // mount, and closing must not change what the closing palette shows.
@@ -1948,12 +1951,28 @@ function OpenCommandPaletteDialog(props: {
     ...(item.secondary ? { secondary: true } : {}),
     icon: <SettingsIcon className={ITEM_ICON_CLASS} />,
     run: async () => {
-      const machine = item.computerUseOnly
-        ? getComputerUseSearchEnvironmentId(environments, primaryEnvironmentId)
-        : undefined;
+      let search: SettingsScopeSearch | undefined;
+      if (item.computerUseOnly) {
+        const retained = validateSettingsRouteSearch(locationSearch);
+        const selection =
+          pathname === "/settings" || pathname.startsWith("/settings/")
+            ? {
+                search: retained,
+                scope: resolveSettingsScope(retained, projectGroups, environments, messages),
+              }
+            : null;
+        if (
+          selection !== null &&
+          hasComputerUseInSettingsScope(selection, environments, primaryEnvironmentId)
+        ) {
+          search = retained;
+        } else {
+          search = { machine: getComputerUseSearchEnvironmentId(environments) };
+        }
+      }
       await navigate({
         to: item.to,
-        ...(machine === undefined ? {} : { search: { machine } }),
+        ...(search === undefined ? {} : { search }),
         hash: item.targetId ?? item.id,
         replace: pathname === item.to,
         hashScrollIntoView: false,

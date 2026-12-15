@@ -1630,13 +1630,8 @@ function supportsComputerUse({ connection, serverConfig }: ComputerUseSearchEnvi
 
 export function getComputerUseSearchEnvironmentId(
   environments: readonly ComputerUseSearchEnvironment[],
-  primaryEnvironmentId: EnvironmentId | null,
 ): EnvironmentId | undefined {
-  const supported = environments.filter(supportsComputerUse);
-  return (
-    supported.find((environment) => environment.environmentId === primaryEnvironmentId) ??
-    supported[0]
-  )?.environmentId;
+  return environments.find(supportsComputerUse)?.environmentId;
 }
 
 export function hasComputerUseInSettingsScope(
@@ -1644,8 +1639,7 @@ export function hasComputerUseInSettingsScope(
   environments: readonly ComputerUseSearchEnvironment[],
   primaryEnvironmentId: EnvironmentId | null,
 ): boolean {
-  if (selection === null)
-    return getComputerUseSearchEnvironmentId(environments, primaryEnvironmentId) !== undefined;
+  if (selection === null) return getComputerUseSearchEnvironmentId(environments) !== undefined;
   const { search, scope } = selection;
   if (scope.kind === "unavailable") return false;
   const { machine } = selectSingleEnvironmentScope(

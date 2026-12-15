@@ -12,6 +12,7 @@ const scopes = vi.hoisted(() => ({
   denied: undefined as string | undefined,
   sourceControl: undefined as unknown,
   hasMac: false,
+  primaryIsMac: false,
 }));
 const setup = (deniedScope?: string, sourceControl?: unknown) => {
   scopes.denied = deniedScope;
@@ -86,7 +87,11 @@ vi.mock("../state/environments", async (original) => ({
         connection: { phase: "connected" },
         entry: { target: { _tag: "PrimaryConnectionTarget" } },
         serverConfig: {
-          environment: { platform: { os: "linux" }, capabilities: { projectCloneTracking: true } },
+          environment: {
+            platform: { os: scopes.primaryIsMac ? "darwin" : "linux" },
+            capabilities: { projectCloneTracking: true },
+          },
+          mcpServerSettings: true,
           settings: { addProjectBaseDirectory: "/workspace/" },
           newProjectsRoot: "/workspace/",
         },
@@ -257,11 +262,21 @@ it("tells screen readers whether a new project will be published", async () => {
   await expect.element(option).toHaveAttribute("aria-checked", "true");
 });
 
-it("opens Mac Computer Use on a secondary Mac when the primary runs Linux", async () => {
+it.each([
+  { name: "finds a secondary Mac when the primary runs Linux", pathname: "/", primaryIsMac: false },
+  {
+    name: "keeps the selected Mac when the primary is also a Mac",
+    pathname: "/settings/providers?machine=remote-mac",
+    primaryIsMac: true,
+  },
+])("opens Mac Computer Use and $name", async ({ pathname, primaryIsMac }) => {
   setup();
   scopes.hasMac = true;
+  scopes.primaryIsMac = primaryIsMac;
   try {
-    await using screen = await render(<CommandPalette>{null}</CommandPalette>);
+    await using screen = await render(<CommandPalette>{null}</CommandPalette>, {
+      router: pathname,
+    });
     await act(() => openCommandPalette({ query: "Mac Computer Use" }));
     await page.getByRole("option", { name: /Mac Computer Use/ }).click();
 
@@ -274,5 +289,6 @@ it("opens Mac Computer Use on a secondary Mac when the primary runs Linux", asyn
     );
   } finally {
     scopes.hasMac = false;
+    scopes.primaryIsMac = false;
   }
 });
