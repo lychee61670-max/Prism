@@ -44,6 +44,7 @@ import { cn } from "~/lib/utils";
 import { textDirection } from "~/textDirection";
 import { useClientSettings } from "../../hooks/useSettings";
 import { GuestShareIndicator } from "./GuestShareControls";
+import { PeerRemoteControlBar } from "./PeerRemoteControlBar";
 
 interface ChatHeaderProps {
   activeThreadEnvironmentId: EnvironmentId;
@@ -58,6 +59,8 @@ interface ChatHeaderProps {
   onNewThreadInProject: () => void;
   onOpenProjectSettings?: (() => void) | undefined;
   onFindInThread?: ((threadRef: ScopedThreadRef) => void) | undefined;
+  canSwitchDraftEnvironment?: boolean | undefined;
+  onSwitchDraftEnvironment?: ((environmentId: EnvironmentId) => void) | undefined;
 }
 
 function resolveRenameCommit(input: {
@@ -83,6 +86,8 @@ export const ChatHeader = memo(function ChatHeader({
   onNewThreadInProject,
   onOpenProjectSettings,
   onFindInThread,
+  canSwitchDraftEnvironment,
+  onSwitchDraftEnvironment,
 }: ChatHeaderProps) {
   const gt = useGT();
   const activeProjectName = activeProject?.isScratch ? gt("No project") : activeProject?.title;
@@ -411,6 +416,11 @@ export const ChatHeader = memo(function ChatHeader({
           ) : null}
         </WorkspaceBreadcrumbItem>
       </WorkspaceBreadcrumb>
+      <PeerRemoteControlBar
+        activeEnvironmentId={activeThreadEnvironmentId}
+        canSwitchCurrentDraft={canSwitchDraftEnvironment === true}
+        {...(onSwitchDraftEnvironment ? { onSwitchDraftEnvironment } : {})}
+      />
       {isServerThread ? <GuestShareIndicator threadRef={activeThreadRef} /> : null}
     </div>
   );

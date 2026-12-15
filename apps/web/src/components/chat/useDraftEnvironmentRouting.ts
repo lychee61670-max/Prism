@@ -116,6 +116,7 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
   const loadBalancingCandidates = automaticEnvironment
     ? logicalProjectEnvironments
         .filter((candidate) => {
+          if (candidate.isScratchFallback) return false;
           const environment = environmentById.get(candidate.environmentId);
           return (
             environment?.connection.phase === "connected" &&
@@ -343,6 +344,7 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
           projectRef,
           environmentSelection: "manual",
           loadBalancedEnvironmentId: null,
+          ...(target.isScratchFallback ? { branch: null, worktreePath: null } : {}),
         });
       }
       seedDraftModelSelection(draftId, projectRef);

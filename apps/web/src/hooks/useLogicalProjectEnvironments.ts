@@ -19,6 +19,7 @@ import { useClientSettings } from "./useSettings";
 export function useLogicalProjectEnvironments(
   activeProject: EnvironmentProject | null,
   scratchDraft: boolean,
+  includeAllConnectedPeers = false,
 ): readonly EnvironmentOption[] {
   const { environments } = useEnvironments();
   const allProjects = useProjects();
@@ -30,7 +31,11 @@ export function useLogicalProjectEnvironments(
     environments.map((environment) => [environment.environmentId, environment]),
   );
   const envs: EnvironmentOption[] = [];
-  const pushEnvironment = (environmentId: EnvironmentId, projectId: ProjectId | null) => {
+  const pushEnvironment = (
+    environmentId: EnvironmentId,
+    projectId: ProjectId | null,
+    isScratchFallback?: boolean,
+  ) => {
     const environment = environmentById.get(environmentId) ?? null;
     envs.push({
       environmentId,
@@ -38,6 +43,7 @@ export function useLogicalProjectEnvironments(
       label: environment?.label ?? environmentId,
       isPrimary: environmentId === primaryEnvironmentId,
       machine: resolveEnvironmentMachineKind(environment?.serverConfig ?? null),
+      ...(isScratchFallback ? { isScratchFallback: true } : {}),
     });
   };
   if (scratchDraft) {
@@ -66,9 +72,27 @@ export function useLogicalProjectEnvironments(
       seen.add(p.environmentId);
       pushEnvironment(p.environmentId, p.id);
     }
+    if (includeAllConnectedPeers) {
+      for (const environment of environments) {
+        if (seen.has(environment.environmentId)) continue;
+        const scratchRoot = availableScratchWorkspaceRoot(
+          environment.connection.phase,
+          environment.serverConfig,
+        );
+        if (scratchRoot === null) continue;
+        const scratchProject = allProjects.find(
+          (p) => p.environmentId === environment.environmentId && isScratchProject(p, scratchRoot),
+        );
+        seen.add(environment.environmentId);
+        pushEnvironment(environment.environmentId, scratchProject?.id ?? null, true);
+      }
+    }
   }
   envs.sort((a, b) => {
     if (a.isPrimary !== b.isPrimary) return a.isPrimary ? -1 : 1;
+    if (Boolean(a.isScratchFallback) !== Boolean(b.isScratchFallback)) {
+      return a.isScratchFallback ? 1 : -1;
+    }
     return a.label.localeCompare(b.label);
   });
   return envs;
