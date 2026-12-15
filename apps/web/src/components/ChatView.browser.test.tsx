@@ -385,6 +385,7 @@ it("a new draft does not load its reserved thread before the server lists it", a
   __setClientSettingsForTests({
     ...DEFAULT_CLIENT_SETTINGS,
     onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+    showBeginnerHints: true,
   });
   const draftId = DraftId.make("draft-27443");
   const threadId = ThreadId.make("thread-27443");
@@ -401,6 +402,10 @@ it("a new draft does not load its reserved thread before the server lists it", a
   await expect.element(page.getByTestId("composer-editor")).toBeVisible();
   // The shell snapshot has arrived once the sidebar lists the project, so the connection is up.
   await expect.element(page.getByText("render", { exact: true }).first()).toBeVisible();
+  await expect.element(page.getByRole("heading", { name: /What should we build/ })).toBeVisible();
+  expect(
+    page.getByRole("region", { name: "Beginner starter templates and guide" }).query(),
+  ).toBeNull();
 
   const threadRequests = fetchSpy.mock.calls
     .map(([input]) => String(input instanceof Request ? input.url : input))
