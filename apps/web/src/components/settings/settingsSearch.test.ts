@@ -145,7 +145,7 @@ describe("searchSettings", () => {
     };
     expect(
       searchSettings("koppeln", SETTINGS_SEARCH_ITEMS, translate).map((item) => item.id),
-    ).toContain("connections-environment");
+    ).toContain("remote-environments");
   });
 
   it("hides desktop-only settings from browser search", () => {
