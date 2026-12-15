@@ -19,6 +19,7 @@ import {
   ThreadId,
   TurnItemId,
 } from "@t3tools/contracts";
+import { isContextLimitContinuationPrompt } from "@t3tools/shared/orchestrationV2Timeline";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -2069,6 +2070,10 @@ it.effect("a local model at the context threshold starts a new session with a su
     assert.equal(projection.providerThreads[0]?.nativeThreadRef?.nativeId, "native-fresh-fork");
     assert.equal(projection.contextHandoffs[0]?.strategy, "full_thread_summary");
     assert.include(JSON.stringify(turn), "FORKED_SOURCE_MARKER");
+    assert.include(JSON.stringify(turn), "Continue from the conversation summary.");
+    assert.isTrue(
+      projection.visibleTurnItems.some(({ item }) => isContextLimitContinuationPrompt(item)),
+    );
     assert.isTrue(
       projection.visibleTurnItems.some(
         ({ item }) =>
