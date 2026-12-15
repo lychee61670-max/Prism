@@ -2,6 +2,8 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 
 import "@fontsource-variable/inter";
+import "@fontsource-variable/noto-sans-sc/index.css";
+import "@fontsource-variable/jetbrains-mono/index.css";
 import "./index.css";
 
 import { trackKeyboardLayout } from "./keyboardLayout";
