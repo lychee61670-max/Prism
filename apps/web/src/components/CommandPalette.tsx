@@ -281,7 +281,6 @@ import { resolveSettingsScope, type SettingsScopeSearch } from "./settings/setti
 import { validateSettingsRouteSearch } from "./settings/settingsScopeNavigation";
 import {
   getComputerUseSearchEnvironmentId,
-  hasComputerUseInSettingsScope,
   settingsForThisPlatform,
   SETTINGS_SECTION_LABELS,
 } from "./settings/settingsSearch";
@@ -1961,14 +1960,10 @@ function OpenCommandPaletteDialog(props: {
                 scope: resolveSettingsScope(retained, projectGroups, environments, messages),
               }
             : null;
-        if (
-          selection !== null &&
-          hasComputerUseInSettingsScope(selection, environments, primaryEnvironmentId)
-        ) {
-          search = retained;
-        } else {
-          search = { machine: getComputerUseSearchEnvironmentId(environments) };
-        }
+        const machine =
+          getComputerUseSearchEnvironmentId(selection, environments, primaryEnvironmentId) ??
+          getComputerUseSearchEnvironmentId(null, environments, primaryEnvironmentId);
+        if (machine !== undefined) search = { machine };
       }
       await navigate({
         to: item.to,

@@ -2,18 +2,36 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 import { DEFAULT_RESOLVED_KEYBINDINGS } from "@t3tools/shared/keybindings";
 import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
-import { AuthOrchestrationOperateScope, AuthSourceControlWriteScope } from "@t3tools/contracts";
+import {
+  AuthOrchestrationOperateScope,
+  AuthSourceControlWriteScope,
+  EnvironmentId,
+  ProjectId,
+} from "@t3tools/contracts";
 import { act, render } from "../../test/render";
 import { CommandPalette } from "./CommandPalette";
 import { openCommandPalette } from "../commandPaletteBus";
 import { primaryServerKeybindingsAtom } from "../state/server";
+import type { Project } from "../types";
 
 const scopes = vi.hoisted(() => ({
   denied: undefined as string | undefined,
   sourceControl: undefined as unknown,
   hasMac: false,
   primaryIsMac: false,
+  projects: [] as Project[],
 }));
+const remoteProject: Project = {
+  id: ProjectId.make("demo"),
+  environmentId: EnvironmentId.make("remote-mac"),
+  title: "Demo",
+  workspaceRoot: "/work/demo",
+  repositoryIdentity: null,
+  defaultModelSelection: null,
+  createdAt: "2026-03-01T00:00:00.000Z",
+  updatedAt: "2026-03-01T00:00:00.000Z",
+  scripts: [],
+};
 const setup = (deniedScope?: string, sourceControl?: unknown) => {
   scopes.denied = deniedScope;
   scopes.sourceControl = sourceControl;
@@ -55,7 +73,10 @@ vi.mock("../hooks/useSettings", async (original) => ({
   useUpdateEnvironmentSettings: () => () => undefined,
 }));
 vi.mock("../hooks/useScratchProject", () => ({
-  useScratchProject: () => ({ scratchEnvironmentId: () => null }),
+  useScratchProject: () => ({
+    scratchEnvironmentId: () => null,
+    scratchWorkspaceRootFor: () => null,
+  }),
 }));
 vi.mock("../hooks/useNewProject", () => ({ useNewProject: () => async () => undefined }));
 vi.mock("../hooks/useHandleNewThread", () => ({
@@ -81,21 +102,6 @@ vi.mock("../state/environments", async (original) => ({
   ...(await original<typeof import("../state/environments")>()),
   useEnvironments: () => ({
     environments: [
-      {
-        environmentId: "local",
-        label: "Local",
-        connection: { phase: "connected" },
-        entry: { target: { _tag: "PrimaryConnectionTarget" } },
-        serverConfig: {
-          environment: {
-            platform: { os: scopes.primaryIsMac ? "darwin" : "linux" },
-            capabilities: { projectCloneTracking: true },
-          },
-          mcpServerSettings: true,
-          settings: { addProjectBaseDirectory: "/workspace/" },
-          newProjectsRoot: "/workspace/",
-        },
-      },
       ...(scopes.hasMac
         ? [
             {
@@ -111,6 +117,21 @@ vi.mock("../state/environments", async (original) => ({
             },
           ]
         : []),
+      {
+        environmentId: "local",
+        label: "Local",
+        connection: { phase: "connected" },
+        entry: { target: { _tag: "PrimaryConnectionTarget" } },
+        serverConfig: {
+          environment: {
+            platform: { os: scopes.primaryIsMac ? "darwin" : "linux" },
+            capabilities: { projectCloneTracking: true },
+          },
+          mcpServerSettings: true,
+          settings: { addProjectBaseDirectory: "/workspace/" },
+          newProjectsRoot: "/workspace/",
+        },
+      },
     ],
   }),
   usePrimaryEnvironmentId: () => "local",
@@ -118,7 +139,7 @@ vi.mock("../state/environments", async (original) => ({
 }));
 vi.mock("../state/entities", async (original) => ({
   ...(await original<typeof import("../state/entities")>()),
-  useProjects: () => [],
+  useProjects: () => scopes.projects,
   useThreadShells: () => [],
   useVisibleThreadShells: () => [],
   useHiddenThreadKeys: () => new Set(),
@@ -263,16 +284,42 @@ it("tells screen readers whether a new project will be published", async () => {
 });
 
 it.each([
-  { name: "finds a secondary Mac when the primary runs Linux", pathname: "/", primaryIsMac: false },
+  {
+    name: "finds a secondary Mac when the primary runs Linux",
+    pathname: "/",
+    primaryIsMac: false,
+    machine: "remote-mac",
+  },
+  {
+    name: "prefers the primary Mac over a saved Mac listed first",
+    pathname: "/",
+    primaryIsMac: true,
+    machine: "local",
+  },
   {
     name: "keeps the selected Mac when the primary is also a Mac",
     pathname: "/settings/providers?machine=remote-mac",
     primaryIsMac: true,
+    machine: "remote-mac",
   },
-])("opens Mac Computer Use and $name", async ({ pathname, primaryIsMac }) => {
+  {
+    name: "opens the project host without project scope",
+    pathname: "/settings/providers?project=remote-mac%3A%2Fwork%2Fdemo",
+    primaryIsMac: true,
+    machine: "remote-mac",
+  },
+  {
+    name: "opens the checkout host without checkout scope",
+    pathname:
+      "/settings/providers?project=remote-mac%3A%2Fwork%2Fdemo&checkout=remote-mac%3A%2Fwork%2Fdemo",
+    primaryIsMac: true,
+    machine: "remote-mac",
+  },
+])("opens Mac Computer Use and $name", async ({ pathname, primaryIsMac, machine }) => {
   setup();
   scopes.hasMac = true;
   scopes.primaryIsMac = primaryIsMac;
+  scopes.projects = [remoteProject];
   try {
     await using screen = await render(<CommandPalette>{null}</CommandPalette>, {
       router: pathname,
@@ -280,15 +327,16 @@ it.each([
     await act(() => openCommandPalette({ query: "Mac Computer Use" }));
     await page.getByRole("option", { name: /Mac Computer Use/ }).click();
 
-    await vi.waitFor(() =>
+    await vi.waitFor(() => {
       expect(screen.router?.state.location).toMatchObject({
         pathname: "/settings/mcp",
-        search: { machine: "remote-mac" },
         hash: "mcp-computer-use",
-      }),
-    );
+      });
+      expect(screen.router?.state.location.search).toEqual({ machine });
+    });
   } finally {
     scopes.hasMac = false;
     scopes.primaryIsMac = false;
+    scopes.projects = [];
   }
 });

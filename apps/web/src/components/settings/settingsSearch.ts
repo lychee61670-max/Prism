@@ -1629,19 +1629,20 @@ function supportsComputerUse({ connection, serverConfig }: ComputerUseSearchEnvi
 }
 
 export function getComputerUseSearchEnvironmentId(
-  environments: readonly ComputerUseSearchEnvironment[],
-): EnvironmentId | undefined {
-  return environments.find(supportsComputerUse)?.environmentId;
-}
-
-export function hasComputerUseInSettingsScope(
   selection: { readonly search: SettingsScopeSearch; readonly scope: ResolvedSettingsScope } | null,
   environments: readonly ComputerUseSearchEnvironment[],
   primaryEnvironmentId: EnvironmentId | null,
-): boolean {
-  if (selection === null) return getComputerUseSearchEnvironmentId(environments) !== undefined;
+): EnvironmentId | undefined {
+  if (selection === null) {
+    return (
+      environments.find(
+        (environment) =>
+          environment.environmentId === primaryEnvironmentId && supportsComputerUse(environment),
+      ) ?? environments.find(supportsComputerUse)
+    )?.environmentId;
+  }
   const { search, scope } = selection;
-  if (scope.kind === "unavailable") return false;
+  if (scope.kind === "unavailable") return undefined;
   const { machine } = selectSingleEnvironmentScope(
     search,
     scope,
@@ -1649,7 +1650,15 @@ export function hasComputerUseInSettingsScope(
     primaryEnvironmentId,
   );
   const selected = environments.find((environment) => environment.environmentId === machine);
-  return selected !== undefined && supportsComputerUse(selected);
+  return selected !== undefined && supportsComputerUse(selected)
+    ? selected.environmentId
+    : undefined;
+}
+
+export function hasComputerUseInSettingsScope(
+  ...args: Parameters<typeof getComputerUseSearchEnvironmentId>
+): boolean {
+  return getComputerUseSearchEnvironmentId(...args) !== undefined;
 }
 
 export function getThreadAutoSettlementSearchAvailability(
