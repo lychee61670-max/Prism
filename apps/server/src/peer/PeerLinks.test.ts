@@ -589,7 +589,9 @@ it.effect("reads one stored link without asking the peer", () =>
       const stored = yield* a.links.get(box.environmentId);
       expect(Option.map(stored, (link) => link.label)).toEqual(Option.some("Box"));
       expect(Option.isNone(yield* a.links.get(laptop.environmentId))).toBe(true);
-      expect(yield* a.links.names).toEqual([{ environmentId: box.environmentId, label: "Box" }]);
+      expect(yield* a.links.names).toEqual([
+        { environmentId: box.environmentId, label: "Box", canDelegate: true },
+      ]);
       expect(yield* Ref.get(b.probes)).toBe(0);
 
       // An older answer that lands after a newer one never moves the expiry back.

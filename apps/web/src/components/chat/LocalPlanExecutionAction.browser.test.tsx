@@ -56,20 +56,17 @@ describe("local plan execution", () => {
               {
                 environmentId: peer,
                 label: "Studio Mac",
-                access: "approval-required",
-                status: "reachable",
+                canDelegate: true,
               },
               {
                 environmentId: readOnly,
                 label: "Read-only Mac",
-                access: "read-only",
-                status: "reachable",
+                canDelegate: false,
               },
               {
                 environmentId: missingProject,
                 label: "No matching project",
-                access: "approval-required",
-                status: "reachable",
+                canDelegate: true,
               },
             ]}
             providersByEnvironment={

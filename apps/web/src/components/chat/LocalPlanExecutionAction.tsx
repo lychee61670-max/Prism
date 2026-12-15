@@ -1,10 +1,10 @@
 import { useAtomValue } from "@effect/atom-react";
 import {
-  AuthAccessReadScope,
+  AuthOrchestrationReadScope,
   resolveProjectProviderInstanceEnabled,
   type EnvironmentId,
   type OrchestrationProjectShell,
-  type PeerLinkSummary,
+  type PeerLinkName,
   type ProjectId,
   type ProviderInstanceId,
   type ServerProvider,
@@ -41,8 +41,6 @@ interface LocalPlanExecutionProps {
   readonly projectProviderEnabled: (instanceId: ProviderInstanceId) => boolean;
   readonly onExecute: (target: LocalPlanTarget) => Promise<void>;
 }
-
-type LocalPlanLink = Pick<PeerLinkSummary, "environmentId" | "label" | "access" | "status">;
 
 type LocalPlanExecutionActionProps = LocalPlanExecutionProps & {
   readonly project:
@@ -95,12 +93,12 @@ function LinkedPlanExecutionForm(
 ) {
   const environmentId = props.environmentId;
   const offered = useAtomValue(offersLinkedEnvironmentsAtom(environmentId));
-  const canReadAccess = useEnvironmentScope(environmentId, AuthAccessReadScope);
+  const canReadThreads = useEnvironmentScope(environmentId, AuthOrchestrationReadScope);
   const identities = useEnvironmentIdentities();
   const projects = useProjects();
   const configs = useServerConfigs();
   const links = useEnvironmentQuery(
-    offered && canReadAccess ? peerLinkEnvironment.list({ environmentId, input: {} }) : null,
+    offered && canReadThreads ? peerLinkEnvironment.names({ environmentId, input: {} }) : null,
   );
   const names = new Map(identities.map(({ environmentId, label }) => [environmentId, label]));
   return (
@@ -132,7 +130,7 @@ export function LocalPlanExecutionForm({
   onExecute,
   onCancel,
 }: LocalPlanExecutionProps & {
-  readonly links: ReadonlyArray<LocalPlanLink>;
+  readonly links: ReadonlyArray<PeerLinkName>;
   readonly remoteProjects: ReadonlyMap<EnvironmentId, ProjectId>;
   readonly remoteProviderEnabled: (
     environmentId: EnvironmentId,
@@ -152,8 +150,7 @@ export function LocalPlanExecutionForm({
       .filter(
         (link) =>
           link.environmentId !== environmentId &&
-          link.access !== "read-only" &&
-          link.status !== "expired" &&
+          link.canDelegate === true &&
           remoteProjects.has(link.environmentId),
       )
       .map(({ environmentId: value, label }) => ({ value, label })),
