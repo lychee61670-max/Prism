@@ -177,7 +177,6 @@ export function LocalPlanExecutionForm({
     try {
       await onExecute({
         environmentId: selectedEnvironment,
-        ...(remoteProjectId === undefined ? {} : { projectId: remoteProjectId }),
         providerInstanceId: selected.providerInstanceId,
         model: selected.model,
       });

@@ -125,7 +125,6 @@ describe("local plan execution", () => {
     await userEvent.click(approve);
     expect(onExecute).toHaveBeenCalledExactlyOnceWith({
       environmentId: peer,
-      projectId: peerProject,
       providerInstanceId: mlx,
       model: "qwen-coder",
     });
