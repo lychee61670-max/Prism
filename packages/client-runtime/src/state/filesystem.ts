@@ -222,6 +222,10 @@ export function createFilesystemEnvironmentAtoms<R, E>(
       idleTtlMs: BROWSE_IDLE_TTL_MS,
       staleTimeMs: 0,
     }),
+    listDirectory: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:filesystem:list-directory",
+      tag: WS_METHODS.filesystemListDirectory,
+    }),
     /** Repositories under a folder and in its `.code-workspace` file, read from disk each time. */
     scanFolders: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:workspace:scan-folders",

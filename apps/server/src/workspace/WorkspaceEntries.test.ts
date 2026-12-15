@@ -1194,4 +1194,56 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceEntries", (it) => {
       }),
     );
   });
+
+  describe("listDirectory", () => {
+    it.effect("lists folders before files, respects includeHidden, and returns parentPath", () =>
+      Effect.gen(function* () {
+        const workspaceEntries = yield* WorkspaceEntries.WorkspaceEntries;
+        const path = yield* Path.Path;
+        const cwd = yield* makeTempDir({ prefix: "t3code-workspace-list-dir-" });
+        yield* writeTextFile(cwd, "beta-dir/inside.txt", "a");
+        yield* writeTextFile(cwd, "alpha-dir/inside.txt", "b");
+        yield* writeTextFile(cwd, "notes.txt", "hello");
+        yield* writeTextFile(cwd, ".secret", "hidden");
+
+        const withoutHidden = yield* workspaceEntries.listDirectory({ path: cwd });
+        expect(withoutHidden.path).toBe(cwd);
+        expect(withoutHidden.parentPath).toBe(path.dirname(cwd));
+        expect(withoutHidden.truncated).toBe(false);
+        expect(withoutHidden.entries.map((entry) => [entry.name, entry.kind])).toEqual([
+          ["alpha-dir", "directory"],
+          ["beta-dir", "directory"],
+          ["notes.txt", "file"],
+        ]);
+        expect(withoutHidden.entries.find((entry) => entry.name === "notes.txt")?.size).toBe(5);
+
+        const withHidden = yield* workspaceEntries.listDirectory({
+          path: cwd,
+          includeHidden: true,
+        });
+        expect(withHidden.entries.map((entry) => entry.name)).toContain(".secret");
+      }),
+    );
+
+    it.effect("returns typed path_not_found and not_a_directory errors", () =>
+      Effect.gen(function* () {
+        const workspaceEntries = yield* WorkspaceEntries.WorkspaceEntries;
+        const path = yield* Path.Path;
+        const cwd = yield* makeTempDir({ prefix: "t3code-workspace-list-dir-errors-" });
+        yield* writeTextFile(cwd, "plain.txt", "hi");
+
+        const missing = yield* Effect.flip(
+          workspaceEntries.listDirectory({ path: path.join(cwd, "does-not-exist") }),
+        );
+        expect(missing._tag).toBe("FilesystemListDirectoryError");
+        expect(missing.failure).toBe("path_not_found");
+
+        const notDir = yield* Effect.flip(
+          workspaceEntries.listDirectory({ path: path.join(cwd, "plain.txt") }),
+        );
+        expect(notDir._tag).toBe("FilesystemListDirectoryError");
+        expect(notDir.failure).toBe("not_a_directory");
+      }),
+    );
+  });
 });
