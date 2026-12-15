@@ -2,12 +2,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 import { DEFAULT_RESOLVED_KEYBINDINGS } from "@t3tools/shared/keybindings";
 import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
-import {
-  AuthOrchestrationOperateScope,
-  AuthSourceControlWriteScope,
-  EnvironmentId,
-  ProjectId,
-} from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope, AuthSourceControlWriteScope } from "@t3tools/contracts";
 import { act, render } from "../../test/render";
 import { CommandPalette } from "./CommandPalette";
 import { openCommandPalette } from "../commandPaletteBus";
@@ -21,17 +16,6 @@ const scopes = vi.hoisted(() => ({
   primaryIsMac: false,
   projects: [] as Project[],
 }));
-const remoteProject: Project = {
-  id: ProjectId.make("demo"),
-  environmentId: EnvironmentId.make("remote-mac"),
-  title: "Demo",
-  workspaceRoot: "/work/demo",
-  repositoryIdentity: null,
-  defaultModelSelection: null,
-  createdAt: "2026-03-01T00:00:00.000Z",
-  updatedAt: "2026-03-01T00:00:00.000Z",
-  scripts: [],
-};
 const setup = (deniedScope?: string, sourceControl?: unknown) => {
   scopes.denied = deniedScope;
   scopes.sourceControl = sourceControl;
@@ -283,60 +267,20 @@ it("tells screen readers whether a new project will be published", async () => {
   await expect.element(option).toHaveAttribute("aria-checked", "true");
 });
 
-it.each([
-  {
-    name: "finds a secondary Mac when the primary runs Linux",
-    pathname: "/",
-    primaryIsMac: false,
-    machine: "remote-mac",
-  },
-  {
-    name: "prefers the primary Mac over a saved Mac listed first",
-    pathname: "/",
-    primaryIsMac: true,
-    machine: "local",
-  },
-  {
-    name: "keeps the selected Mac when the primary is also a Mac",
-    pathname: "/settings/providers?machine=remote-mac",
-    primaryIsMac: true,
-    machine: "remote-mac",
-  },
-  {
-    name: "opens the project host without project scope",
-    pathname: "/settings/providers?project=remote-mac%3A%2Fwork%2Fdemo",
-    primaryIsMac: true,
-    machine: "remote-mac",
-  },
-  {
-    name: "opens the checkout host without checkout scope",
-    pathname:
-      "/settings/providers?project=remote-mac%3A%2Fwork%2Fdemo&checkout=remote-mac%3A%2Fwork%2Fdemo",
-    primaryIsMac: true,
-    machine: "remote-mac",
-  },
-])("opens Computer Use and $name", async ({ pathname, primaryIsMac, machine }) => {
+it("opens the Computer Use page from its settings result", async () => {
   setup();
   scopes.hasMac = true;
-  scopes.primaryIsMac = primaryIsMac;
-  scopes.projects = [remoteProject];
   try {
     await using screen = await render(<CommandPalette>{null}</CommandPalette>, {
-      router: pathname,
+      router: "/settings/providers",
     });
     await act(() => openCommandPalette({ query: "Computer Use" }));
     await page.getByRole("option", { name: /^Computer Use/ }).click();
 
     await vi.waitFor(() => {
-      expect(screen.router?.state.location).toMatchObject({
-        pathname: "/settings/mcp",
-        hash: "mcp-computer-use",
-      });
-      expect(screen.router?.state.location.search).toEqual({ machine });
+      expect(screen.router?.state.location.pathname).toBe("/computer-use");
     });
   } finally {
     scopes.hasMac = false;
-    scopes.primaryIsMac = false;
-    scopes.projects = [];
   }
 });

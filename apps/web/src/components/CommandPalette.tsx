@@ -277,14 +277,7 @@ import { canShareWithGuestAtom } from "./chat/guestShareAvailability";
 import { openGuestShareDialog } from "./chat/guestShareDialogState";
 import { openUseInAnotherApp } from "./mcp/UseInAnotherAppDialog";
 import { ProjectContentSearchDialog } from "./search/ProjectContentSearchDialog";
-import { resolveSettingsScope, type SettingsScopeSearch } from "./settings/settingsScope";
-import { validateSettingsRouteSearch } from "./settings/settingsScopeNavigation";
-import {
-  getComputerUseSearchEnvironmentId,
-  settingsForThisPlatform,
-  SETTINGS_SECTION_LABELS,
-  supportsComputerUse,
-} from "./settings/settingsSearch";
+import { settingsForThisPlatform, SETTINGS_SECTION_LABELS } from "./settings/settingsSearch";
 import { primaryServerKeybindingsAtom } from "../state/server";
 import { resolveShortcutCommand, threadJumpIndexFromCommand } from "../keybindings";
 import { CommandDialog, CommandDialogPopup, CommandFooterAction } from "./ui/command";
@@ -447,7 +440,7 @@ function OpenCommandPaletteDialog(props: {
   const gt = useGT();
   const messages = useMessages();
   const navigate = useNavigate();
-  const { pathname, search: locationSearch } = useLocation();
+  const { pathname } = useLocation();
   const { openChildSearch, setOpen } = props;
   // Keyed by palette session: the intent and restored search only seed this
   // mount, and closing must not change what the closing palette shows.
@@ -1788,26 +1781,6 @@ function OpenCommandPaletteDialog(props: {
     },
   });
 
-  if (environments.some(supportsComputerUse)) {
-    actionItems.push({
-      kind: "action",
-      value: "action:computer-use",
-      searchTerms: [
-        "computer use",
-        "screenshot",
-        "mouse",
-        "keyboard",
-        "desktop",
-        gt("Computer Use"),
-      ],
-      title: gt("Open Computer Use"),
-      icon: <MonitorIcon className={ITEM_ICON_CLASS} />,
-      run: async () => {
-        await navigate({ to: "/computer-use" });
-      },
-    });
-  }
-
   for (const direction of [1, -1] as const) {
     const title =
       direction === 1 ? gt("Focus Next Workspace Area") : gt("Focus Previous Workspace Area");
@@ -1965,30 +1938,22 @@ function OpenCommandPaletteDialog(props: {
       ...(item.searchTerms ?? []),
     ].flatMap((term) => [messages(term), decodeMsg(term)]),
     title: messages(item.title),
-    description: gt("Settings · {section}", {
-      section: messages(SETTINGS_SECTION_LABELS[item.to]),
-    }),
+    ...(item.page
+      ? {}
+      : {
+          description: gt("Settings · {section}", {
+            section: messages(SETTINGS_SECTION_LABELS[item.to]),
+          }),
+        }),
     ...(item.secondary ? { secondary: true } : {}),
     icon: <SettingsIcon className={ITEM_ICON_CLASS} />,
     run: async () => {
-      let search: SettingsScopeSearch | undefined;
-      if (item.computerUseOnly) {
-        const retained = validateSettingsRouteSearch(locationSearch);
-        const selection =
-          pathname === "/settings" || pathname.startsWith("/settings/")
-            ? {
-                search: retained,
-                scope: resolveSettingsScope(retained, projectGroups, environments, messages),
-              }
-            : null;
-        const machine =
-          getComputerUseSearchEnvironmentId(selection, environments, primaryEnvironmentId) ??
-          getComputerUseSearchEnvironmentId(null, environments, primaryEnvironmentId);
-        if (machine !== undefined) search = { machine };
+      if (item.page) {
+        await navigate({ to: item.page });
+        return;
       }
       await navigate({
         to: item.to,
-        ...(search === undefined ? {} : { search }),
         hash: item.targetId ?? item.id,
         replace: pathname === item.to,
         hashScrollIntoView: false,

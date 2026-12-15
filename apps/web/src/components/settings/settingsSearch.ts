@@ -60,6 +60,8 @@ export interface SettingsSearchItem {
   readonly id: string;
   readonly title: string;
   readonly to: SettingsPath;
+  /** A standalone page the result opens instead of its settings section. */
+  readonly page?: "/computer-use";
   readonly targetId?: string;
   readonly searchTerms?: ReadonlyArray<string>;
   readonly scope?: SettingsSearchScope;
@@ -1487,6 +1489,7 @@ export const SETTINGS_SEARCH_ITEMS = [
     id: "mcp-computer-use",
     title: msg("Computer Use"),
     to: "/settings/mcp",
+    page: "/computer-use",
     computerUseOnly: true,
     searchTerms: [
       msg("computer use macos desktop screenshot mouse keyboard control automation local model"),
@@ -1636,7 +1639,7 @@ export function supportsComputerUse({
   );
 }
 
-export function getComputerUseSearchEnvironmentId(
+function getComputerUseSearchEnvironmentId(
   selection: { readonly search: SettingsScopeSearch; readonly scope: ResolvedSettingsScope } | null,
   environments: readonly ComputerUseSearchEnvironment[],
   primaryEnvironmentId: EnvironmentId | null,
