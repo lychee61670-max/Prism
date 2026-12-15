@@ -43,11 +43,11 @@ export function McpSettingsPanel() {
           <SettingsSection {...setting("mcp-servers")}>
             <p className="px-4 py-3 text-sm text-muted-foreground">
               <T>
-                Update Prism on <Var>{environment.label}</Var> to manage its MCP servers.
+                Update Relay on <Var>{environment.label}</Var> to manage its MCP servers.
               </T>
             </p>
           </SettingsSection>
-          <PrismMcpEndpointSection environmentId={environment.environmentId} />
+          <RelayMcpEndpointSection environmentId={environment.environmentId} />
         </>
       ) : connected ? (
         <EnvironmentMcpSettings
@@ -191,7 +191,7 @@ function EnvironmentMcpSettings({
         )}
       </SettingsSection>
 
-      <PrismMcpEndpointSection environmentId={environmentId} />
+      <RelayMcpEndpointSection environmentId={environmentId} />
 
       {dialog !== null ? (
         <McpServerDialog
@@ -242,13 +242,13 @@ function EnvironmentMcpSettings({
   );
 }
 
-function PrismMcpEndpointSection({ environmentId }: { readonly environmentId: EnvironmentId }) {
+function RelayMcpEndpointSection({ environmentId }: { readonly environmentId: EnvironmentId }) {
   const setting = useSearchableSetting();
   const gt = useGT();
   return (
-    <SettingsSection {...setting("mcp-prism-server")}>
+    <SettingsSection {...setting("mcp-relay-server")}>
       <SettingsRow
-        title={gt("Use Prism in another app")}
+        title={gt("Use Relay in another app")}
         description={gt(
           "Connect external MCP clients such as Claude Desktop or Cursor to this environment.",
         )}

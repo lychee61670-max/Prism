@@ -736,7 +736,7 @@ const requireSupportedClient = Effect.fn("EnvironmentAuth.requireSupportedClient
   ) {
     return yield* new ServerAuthInvalidCredentialError({
       diagnostic:
-        "Prism no longer supports phone or tablet remote clients. Use the desktop app or a desktop browser.",
+        "Relay no longer supports phone or tablet remote clients. Use the desktop app or a desktop browser.",
     });
   }
 });

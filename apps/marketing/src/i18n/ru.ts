@@ -3,12 +3,12 @@ import type { Messages } from "./en";
 export const ru: Messages = {
   layout: {
     forkNotice:
-      "Prism is an independent fork by Hylexfonder. Download, GitHub and community links currently lead to upstream T3 Code, not Prism releases.",
-    defaultTitle: "Prism",
-    defaultDescription: "Prism. Открытый пульт управления ИИ-агентами для программирования.",
+      "Relay is an independent fork by Hylexfonder. Download, GitHub and community links currently lead to upstream T3 Code, not Relay releases.",
+    defaultTitle: "Relay",
+    defaultDescription: "Relay. Открытый пульт управления ИИ-агентами для программирования.",
     socialImageAlt:
-      "Prism: открытый пульт управления ИИ-агентами для программирования. Claude Code, Codex, Cursor, OpenCode, Grok и Antigravity.",
-    homeLabel: "Главная страница Prism",
+      "Relay: открытый пульт управления ИИ-агентами для программирования. Claude Code, Codex, Cursor, OpenCode, Grok и Antigravity.",
+    homeLabel: "Главная страница Relay",
     download: "Скачать",
     starsLabel: "Поставить звезду T3 Code на GitHub, звёзд: {stars}",
     githubStars: "{stars} звёзд на GitHub",
@@ -19,8 +19,8 @@ export const ru: Messages = {
     security: "Безопасность",
   },
   home: {
-    title: "Prism | Открытый пульт управления ИИ-агентами для программирования",
-    description: "Prism. Открытый пульт управления ИИ-агентами для программирования.",
+    title: "Relay | Открытый пульт управления ИИ-агентами для программирования",
+    description: "Relay. Открытый пульт управления ИИ-агентами для программирования.",
     heroTitle: ["Открытый пульт", "управления", "ИИ-агентами для кода."],
     heroSub:
       "Управляйте Claude Code, Codex, Antigravity, OpenCode, Cursor и Grok из одного окна. Пользуйтесь своей подпиской. Форкайте всё целиком.",
@@ -28,14 +28,14 @@ export const ru: Messages = {
     downloadForWindows: "Скачать для Windows",
     downloadForLinux: "Скачать для Linux",
     sourceLink: "Украдите наш код (легально)",
-    screenshotAlt: "Prism запускает субагентов Claude, Codex, Muse и Gemini в одном треде",
+    screenshotAlt: "Relay запускает субагентов Claude, Codex, Muse и Gemini в одном треде",
     endorsementsTitle: "T3 Code · Более {users} разработчиков не против",
     endorsementsSub: "Некоторые даже написали об этом в X.",
     endorsementsLabel: "Отзывы разработчиков",
     readPost: "Читать пост {handle} в X",
     harnessTitle: "Со своей подпиской",
     harnessBody:
-      "Prism не перепродаёт токены. Подключайте Claude Code, Codex, Antigravity, OpenCode, Cursor или Grok с учётными данными, которые у вас уже есть. Мы управляем агентами, тариф остаётся вашим.",
+      "Relay не перепродаёт токены. Подключайте Claude Code, Codex, Antigravity, OpenCode, Cursor или Grok с учётными данными, которые у вас уже есть. Мы управляем агентами, тариф остаётся вашим.",
     googleSignIn: "Вход через Google",
     harnessPoints: [
       "Никакой перепродажи ключей. Никаких лимитов.",
@@ -43,7 +43,7 @@ export const ru: Messages = {
       "Новые агенты каждую неделю.",
     ],
     gitVisualLabel:
-      "Схема работы с Git в Prism: просмотр диффа, коммит и пуш изменений, создание пул-реквеста.",
+      "Схема работы с Git в Relay: просмотр диффа, коммит и пуш изменений, создание пул-реквеста.",
     prReady: "Готово",
     prCommits: "3 коммита",
     viewDiff: "Открыть дифф",
@@ -69,14 +69,14 @@ export const ru: Messages = {
     browseSource: "Исходный код",
     ctaTitle: "Ваши агенты заслуживают лучшего, чем терминал.",
     ctaSub:
-      "Prism бесплатный, открытый и быстрый. Установите его, подключите провайдера, которому уже платите, и агенты сразу возьмутся за дело.",
+      "Relay бесплатный, открытый и быстрый. Установите его, подключите провайдера, которому уже платите, и агенты сразу возьмутся за дело.",
     otherPlatforms: "Другие платформы",
   },
   download: {
-    title: "Скачать Prism для macOS, Windows и Linux | Prism",
-    description: "Скачайте Prism для macOS, Windows или Linux.",
+    title: "Скачать Relay для macOS, Windows и Linux | Relay",
+    description: "Скачайте Relay для macOS, Windows или Linux.",
     breadcrumb: "Скачать",
-    heading: "Скачать Prism",
+    heading: "Скачать Relay",
     channelLabel: "Канал релизов",
     stable: "Стабильный",
     nightly: "Nightly",

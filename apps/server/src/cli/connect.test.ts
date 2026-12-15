@@ -60,7 +60,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer))
         if (failure._tag === "ShowHelp") {
           assert.include(
             failure.errors.map((error) => error.message).join("\n"),
-            "T3 Connect has been removed from Prism",
+            "T3 Connect has been removed from Relay",
           );
         }
       }).pipe(Effect.provideService(HostProcess.Environment, {})),

@@ -74,7 +74,7 @@ export function useOpenLocalWorkspace() {
           const error = squashAtomCommandFailure(result);
           throw error instanceof Error
             ? error
-            : new Error(m(msg("Prism could not add the project.")));
+            : new Error(m(msg("Relay could not add the project.")));
         }
         return projectId;
       },

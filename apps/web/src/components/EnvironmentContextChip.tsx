@@ -36,7 +36,7 @@ export function EnvironmentContextChip(props: {
         }
       />
       <TooltipPopup side="top">
-        {environment ? gt("Prism environment") : gt("Machine not in this app")}
+        {environment ? gt("Relay environment") : gt("Machine not in this app")}
       </TooltipPopup>
     </Tooltip>
   );

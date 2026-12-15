@@ -114,7 +114,7 @@ function createWindow(
     resizable: false,
     show: false,
     skipTaskbar: true,
-    title: "Prism Snapshot Animation",
+    title: "Relay Snapshot Animation",
     transparent: true,
     webPreferences: {
       backgroundThrottling: false,

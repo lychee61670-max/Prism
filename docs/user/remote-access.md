@@ -1,6 +1,6 @@
 # Remote access
 
-Connect a desktop browser or another desktop app to Prism running on a different
+Connect a desktop browser or another desktop app to Relay running on a different
 machine. Phone and tablet remote clients are not supported. That machine must stay running and reachable while you work.
 
 ## T3 Connect

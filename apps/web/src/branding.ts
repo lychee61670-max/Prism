@@ -19,7 +19,7 @@ const hostedAppChannel = import.meta.env.VITE_HOSTED_APP_CHANNEL?.trim().toLower
 export const HOSTED_APP_CHANNEL =
   hostedAppChannel === "latest" || hostedAppChannel === "nightly" ? hostedAppChannel : null;
 export const HOSTED_APP_CHANNEL_LABEL = resolveHostedAppChannelLabel(HOSTED_APP_CHANNEL);
-export const APP_BASE_NAME = injectedDesktopAppBranding?.baseName ?? "Prism";
+export const APP_BASE_NAME = injectedDesktopAppBranding?.baseName ?? "Relay";
 export const APP_DEVELOPER_NAME = "Hylexfonder";
 export const APP_STAGE_LABEL =
   injectedDesktopAppBranding?.stageLabel ??

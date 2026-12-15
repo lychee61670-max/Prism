@@ -1,6 +1,6 @@
 # Privacy and diagnostics
 
-Prism does not send telemetry, product usage events, hashed account or installation identities,
+Relay does not send telemetry, product usage events, hashed account or installation identities,
 automatic crash reports, agent feedback, or OpenTelemetry exports to any remote endpoint.
 
 Local logs, resource monitoring, and diagnostics stay on your machine for troubleshooting. Review

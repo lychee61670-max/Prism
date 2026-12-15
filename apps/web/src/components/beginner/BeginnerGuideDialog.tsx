@@ -84,7 +84,7 @@ const GUIDE_SECTIONS: Readonly<Record<BeginnerGuideSection, ReadonlyArray<GuideC
       icon: BotIcon,
       title: msg("AI Engine & Model"),
       whatItIs: msg(
-        "Prism connects to the AI assistants already signed in on your computer (such as Claude Code or Codex).",
+        "Relay connects to the AI assistants already signed in on your computer (such as Claude Code or Codex).",
       ),
       whatHappens: msg(
         "Switching models changes which AI answers your next message. Your previous conversation stays right here.",
@@ -207,7 +207,7 @@ const GUIDE_SECTIONS: Readonly<Record<BeginnerGuideSection, ReadonlyArray<GuideC
       icon: TerminalIcon,
       title: msg("Terminal (Command Line Window)"),
       whatItIs: msg(
-        "A built-in text window where Prism or the AI runs tools, installs packages, or launches live previews.",
+        "A built-in text window where Relay or the AI runs tools, installs packages, or launches live previews.",
       ),
       whatHappens: msg(
         "You do not need to memorize commands: you can ask the AI to run things for you, and open the terminal only if you want to watch live output.",
@@ -239,7 +239,7 @@ export function BeginnerGuideDialogHost() {
           <div className="flex items-center gap-2">
             <BookOpenIcon className="size-4 text-primary" aria-hidden />
             <DialogTitle>
-              <T>Prism Beginner Feature Guide</T>
+              <T>Relay Beginner Feature Guide</T>
             </DialogTitle>
           </div>
           <DialogDescription>

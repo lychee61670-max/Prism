@@ -1,26 +1,26 @@
 <div align="center">
   <a href="./assets/prod/logo.svg">
-    <img src="./assets/prod/t3-black-web-icon-192x192.png" width="88" height="88" alt="Prism" />
+    <img src="./assets/prod/t3-black-web-icon-192x192.png" width="88" height="88" alt="Relay" />
   </a>
 
-  <h1>Prism</h1>
+  <h1>Relay</h1>
 
   <p><strong>面向零基础新手与全能创作者的开源 AI 助手工作台</strong></p>
   <p><sub>An open-source AI workspace by <strong>Hylexfonder</strong> — built for effortless creation, automation, and coding.</sub></p>
 
   <p>
-    <a href="https://github.com/lychee61670-max/Prism/releases">
-      <img src="https://img.shields.io/github/v/release/lychee61670-max/Prism?include_prereleases&style=flat-square&label=Release&color=111827" alt="Latest Release" />
+    <a href="https://github.com/lychee61670-max/Relay/releases">
+      <img src="https://img.shields.io/github/v/release/lychee61670-max/Relay?include_prereleases&style=flat-square&label=Release&color=111827" alt="Latest Release" />
     </a>
     <img src="https://img.shields.io/badge/Platform-macOS%20%7C%20Windows%20%7C%20Linux%20%7C%20Web-1f2937?style=flat-square" alt="Platforms" />
     <a href="./LICENSE">
       <img src="https://img.shields.io/badge/License-MIT-2563eb?style=flat-square" alt="MIT License" />
     </a>
-    <a href="https://github.com/lychee61670-max/Prism/stargazers">
-      <img src="https://img.shields.io/github/stars/lychee61670-max/Prism?style=flat-square&color=111827" alt="GitHub Stars" />
+    <a href="https://github.com/lychee61670-max/Relay/stargazers">
+      <img src="https://img.shields.io/github/stars/lychee61670-max/Relay?style=flat-square&color=111827" alt="GitHub Stars" />
     </a>
-    <a href="https://github.com/lychee61670-max/Prism/actions/workflows/build-desktop.yml">
-      <img src="https://img.shields.io/github/actions/workflow/status/lychee61670-max/Prism/build-desktop.yml?style=flat-square&label=Desktop%20Build" alt="Desktop Build" />
+    <a href="https://github.com/lychee61670-max/Relay/actions/workflows/build-desktop.yml">
+      <img src="https://img.shields.io/github/actions/workflow/status/lychee61670-max/Relay/build-desktop.yml?style=flat-square&label=Desktop%20Build" alt="Desktop Build" />
     </a>
   </p>
 
@@ -36,10 +36,10 @@
 
 ---
 
-**Prism** 是一款开源的桌面端与本地 Web AI 工作台。无论你是否有编程基础，都可以用最自然的中文对话直接指挥本地 AI 助手帮你搭建网页与小工具、整理文件与表格、编写自动化脚本，或完成完整的多文件工程协作。
+**Relay** 是一款开源的桌面端与本地 Web AI 工作台。无论你是否有编程基础，都可以用最自然的中文对话直接指挥本地 AI 助手帮你搭建网页与小工具、整理文件与表格、编写自动化脚本，或完成完整的多文件工程协作。
 
 > [!TIP]
-> **第一次接触 AI 编程工具？** 打开 Prism 后可直接使用首页内置的**零基础任务模板**与**《新手功能指南》**，每个关键操作前都会用通俗中文说明「点击后会发生什么」。
+> **第一次接触 AI 编程工具？** 打开 Relay 后可直接使用首页内置的**零基础任务模板**与**《新手功能指南》**，每个关键操作前都会用通俗中文说明「点击后会发生什么」。
 
 ## 核心亮点
 
@@ -54,12 +54,12 @@
 
 ## 下载与安装
 
-前往 [**GitHub Releases**](https://github.com/lychee61670-max/Prism/releases) 下载对应平台的最新安装包：
+前往 [**GitHub Releases**](https://github.com/lychee61670-max/Relay/releases) 下载对应平台的最新安装包：
 
 | 平台         | 适用架构                                | 安装包                                            | 说明                                      |
 | :----------- | :-------------------------------------- | :------------------------------------------------ | :---------------------------------------- |
-| **macOS**    | Apple Silicon (`arm64`) / Intel (`x64`) | `Prism-arm64.dmg` / `Prism-x64.dmg`（及 `.zip`）  | 下载后双击 `.dmg` 拖入「应用程序」        |
-| **Windows**  | 常见 PC (`x64`) / ARM PC (`arm64`)      | `Prism-<版本>-x64.exe` / `Prism-<版本>-arm64.exe` | NSIS 安装包，下载后双击 `.exe` 安装向导   |
+| **macOS**    | Apple Silicon (`arm64`) / Intel (`x64`) | `Relay-arm64.dmg` / `Relay-x64.dmg`（及 `.zip`）  | 下载后双击 `.dmg` 拖入「应用程序」        |
+| **Windows**  | 常见 PC (`x64`) / ARM PC (`arm64`)      | `Relay-<版本>-x64.exe` / `Relay-<版本>-arm64.exe` | NSIS 安装包，下载后双击 `.exe` 安装向导   |
 | **本地 Web** | 任意桌面浏览器                          | 源码启动                                          | 执行 `vp i && vp run dev`（Linux 见下方） |
 
 > [!NOTE]
@@ -67,12 +67,12 @@
 
 ## 支持的 AI 引擎
 
-Prism 本身不绑定单一模型厂商，只需连接至少一个本地已登录的 AI 引擎或 API Key 即可开始使用：
+Relay 本身不绑定单一模型厂商，只需连接至少一个本地已登录的 AI 引擎或 API Key 即可开始使用：
 
 | 引擎             | 接入方式             | 快速准备                                                                                       |
 | :--------------- | :------------------- | :--------------------------------------------------------------------------------------------- |
 | **Codex**        | 本地 CLI（自有订阅） | 安装 [Codex CLI](https://developers.openai.com/codex/cli) 并执行 `codex login`                 |
-| **Antigravity**  | 本地 CLI / ACP       | 在本机完成安装登录后，于 Prism 设置页启用                                                      |
+| **Antigravity**  | 本地 CLI / ACP       | 在本机完成安装登录后，于 Relay 设置页启用                                                      |
 | **DeepSeek**     | API Key 直连         | 在设置页填入 API Key（或配置 `DEEPSEEK_API_KEY`），支持 `deepseek-chat` 与 `deepseek-reasoner` |
 | **MCP 外部工具** | Stdio / HTTP MCP     | 在设置页按需接入外部 MCP Server，扩展搜索、文档与自动化能力                                    |
 
@@ -82,7 +82,7 @@ Prism 本身不绑定单一模型厂商，只需连接至少一个本地已登�
 
 内置 4 类高频新手任务模板，打开即可一键启动对话，无需先学提示词工程：
 
-| 场景                         | Prism 会帮你做什么                                   |
+| 场景                         | Relay 会帮你做什么                                   |
 | :--------------------------- | :--------------------------------------------------- |
 | **制作网页或小工具**         | 先用 2–3 个简单问题确认想法，再分步搭建并实时预览    |
 | **解读并整理文件夹**         | 用通俗中文解释项目结构与文件作用，修改前先向你确认   |
@@ -129,8 +129,8 @@ graph LR
 ### 1. 本地开发运行
 
 ```bash
-git clone https://github.com/lychee61670-max/Prism.git
-cd Prism
+git clone https://github.com/lychee61670-max/Relay.git
+cd Relay
 vp i
 vp run dev
 ```
@@ -150,8 +150,8 @@ vp run dist:desktop:dmg:x64     # Intel Mac
 **Windows（`.exe`，PowerShell）：**
 
 ```powershell
-git clone -c core.longpaths=true https://github.com/lychee61670-max/Prism.git
-cd Prism
+git clone -c core.longpaths=true https://github.com/lychee61670-max/Relay.git
+cd Relay
 vp i
 vp run dist:desktop:win:x64     # Intel / AMD 64 位 Windows
 vp run dist:desktop:win:arm64   # ARM64 Windows
@@ -188,4 +188,4 @@ vp run dist:desktop:linux
 本仓库源代码基于 [MIT License](./LICENSE) 开源。
 
 > [!IMPORTANT]
-> **独立开源分支声明**：Prism 是基于 MIT 协议开源项目 T3 Code 的源代码二次开发与重新设计的独立非官方开源项目，采用全新的 **Prism** 品牌名称、图标与面向中文新手的体验设计，与 T3 Tools, Inc. 无任何官方关联、隶属或背书关系。详见 [TRADEMARK.md](./TRADEMARK.md)。
+> **独立开源分支声明**：Relay 是基于 MIT 协议开源项目 T3 Code 的源代码二次开发与重新设计的独立非官方开源项目，采用全新的 **Relay** 品牌名称、图标与面向中文新手的体验设计，与 T3 Tools, Inc. 无任何官方关联、隶属或背书关系。详见 [TRADEMARK.md](./TRADEMARK.md)。

@@ -40,7 +40,7 @@ export function TriageDraftHero(props: {
           </TooltipTrigger>
           <TooltipPopup side="bottom">
             <T>
-              The agent reads Prism's logs and source here, and asks before it applies a fix or
+              The agent reads Relay's logs and source here, and asks before it applies a fix or
               posts anything.
             </T>
           </TooltipPopup>
