@@ -326,22 +326,10 @@ export function WelcomePage({
                 </Button>
               </div>
             </div>
-            <TelemetryNotice />
           </div>
         </div>
       </div>
     </SidebarInset>
-  );
-}
-
-function TelemetryNotice() {
-  return (
-    <p className="mt-auto pt-12 text-2xs leading-relaxed text-muted-foreground/70">
-      <T>
-        Prism does not send usage analytics or crash reports to the upstream developer. Local
-        diagnostics stay on your machine unless you configure your own receiver.
-      </T>
-    </p>
   );
 }
 

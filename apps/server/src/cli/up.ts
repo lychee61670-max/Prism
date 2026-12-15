@@ -20,7 +20,6 @@ import * as ManagedLimits from "../policy/managedLimits.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import { projectLocationFlags, resolveCliAuthConfig } from "./config.ts";
 import {
-  connectSubcommands,
   disconnectCloud,
   headlessFlag,
   linkEnvironmentForConnect,
@@ -490,21 +489,6 @@ export const upCommand = Command.make("up", {
     { command: "t3 status --json", description: "Read the settings from a script." },
   ]),
   Command.withHandler((flags) => runCloudCommand(flags, setUp(flags), { quietLogs: true })),
-);
-
-export const connectCommand = Command.make("connect", {
-  ...projectLocationFlags,
-  headless: headlessFlag,
-}).pipe(
-  Command.withDescription("Set up T3 Connect for this machine. Same as `t3 up --connect`."),
-  Command.withHandler((flags) =>
-    runCloudCommand(
-      flags,
-      setUp({ ...flags, connect: Option.some(true), lan: Option.none(), yes: false }),
-      { quietLogs: true },
-    ),
-  ),
-  Command.withSubcommands(connectSubcommands),
 );
 
 /** `t3 status --json`, for scripts and agents. */
