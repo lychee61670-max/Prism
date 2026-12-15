@@ -31,7 +31,7 @@ it("matches a continuation's translated and stored titles without stale highligh
     environmentId: envA,
     id: ThreadId.make("continuation"),
     title: "深蓝演示 (continued)",
-    branch: null,
+    branch: "feature-branch",
     createdAt: "2026-10-20T00:00:00.000Z",
     updatedAt: "2026-10-20T00:00:00.000Z",
     latestUserMessageAt: null,
@@ -46,10 +46,12 @@ it("matches a continuation's translated and stored titles without stale highligh
   const resolve = (() => "深蓝演示（续）") as MFunctionType;
   const now = Date.parse(thread.updatedAt);
   expect(scoreThreadSearch("续", threadSearchSubject(thread, null), now)).toBeNull();
-  const localized = threadSearchSubject(thread, null, null, resolve);
+  const localized = threadSearchSubject(thread, "Context Demo", null, resolve);
   expect(localized.title).toBe("深蓝演示（续）");
   expect(scoreThreadSearch("续", localized, now)?.ranges).not.toHaveLength(0);
   expect(scoreThreadSearch(foldSearchQuery(thread.title), localized, now)?.ranges).toEqual([]);
+  expect(scoreThreadSearch("continued context", localized, now)?.ranges).toEqual([]);
+  expect(scoreThreadSearch("continued feature-branch", localized, now)?.ranges).toEqual([]);
   expect(scoreThreadSearch("续", threadSearchSubject(thread, null), now)).toBeNull();
 });
 

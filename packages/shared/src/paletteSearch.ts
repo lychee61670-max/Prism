@@ -1061,7 +1061,7 @@ export function scoreThreadSearch(
     fieldMatch === null && thread.storedTitle
       ? matchSearchFields(
           fieldQuery,
-          [{ value: thread.storedTitle, weight: 1, midWord: true }],
+          [{ value: thread.storedTitle, weight: 1, midWord: true }, ...fields.slice(1)],
           options,
         )
       : null;
