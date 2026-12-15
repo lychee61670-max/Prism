@@ -16,7 +16,17 @@ describe("sidebar artwork across release channels", () => {
   it("keeps Nightly artwork and explicit preferences without labeling releases as Dev", () => {
     expect(resolveSidebarStageBackdropVariant("Nightly")).toBe("nightly");
     expect(resolveSidebarStageBackdropVariant("Nightly", "dev-artwork")).toBe("dev");
-    expect(resolveEnvironmentIdentificationPillLabel("Latest")).toBeNull();
-    expect(resolveEnvironmentIdentificationPillLabel("Beta")).toBeNull();
+    expect(resolveEnvironmentIdentificationPillLabel("Latest")).toBe("Latest");
+    expect(resolveEnvironmentIdentificationPillLabel("Beta")).toBe("Beta");
   });
+
+  it.each(["Dev", "Nightly", "Beta", "Latest"])(
+    "%s has a label when Version pill is selected",
+    (stageLabel) => {
+      expect(resolveSidebarStageBackdropVariant(stageLabel, "pill")).toBeNull();
+      expect(resolveEnvironmentIdentificationPillLabel(` ${stageLabel.toLowerCase()} `)).toBe(
+        stageLabel,
+      );
+    },
+  );
 });
