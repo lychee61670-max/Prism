@@ -39,6 +39,7 @@ import {
   OrchestrationV2Actor,
   OrchestrationV2CreationSource,
   OrchestrationV2DelegatedFrom,
+  OrchestrationV2RunRef,
   OrchestrationV2RunStatus,
   OrchestrationV2TurnItemStatus,
 } from "./orchestrationV2.ts";
@@ -650,6 +651,7 @@ export const OrchestratorMcpThreadWaitResult = Schema.Struct({
   next: Schema.optional(OrchestratorMcpRunningTaskNext),
   /** With untilDelegatedWorkSettled, once settled: the run whose reply is the thread's result. */
   resultRun: Schema.optional(Schema.Struct({ runId: RunId, status: OrchestrationV2RunStatus })),
+  continuedTo: Schema.optional(OrchestrationV2RunRef),
   /** What the run returned against the `outputSchema` it was sent with. Absent until submitted. */
   output: Schema.optional(Schema.Json),
 });
@@ -663,7 +665,7 @@ export const OrchestratorMcpThreadInterruptInput = Schema.Struct({
   /**
    * Stop the thread as its Stop button does instead: interrupt its running
    * turn whichever run that is, hold its queued messages, end its pull request
-   * watches and stop every task it delegated. `runId` is then not used.
+   * watches and stop every task it delegated. With stop, `runId` only selects the handoff to follow.
    */
   stop: Schema.optional(Schema.Boolean),
   clientRequestId: Schema.optional(OrchestratorMcpClientRequestId),
@@ -673,6 +675,7 @@ export type OrchestratorMcpThreadInterruptInput = typeof OrchestratorMcpThreadIn
 export const OrchestratorMcpThreadInterruptResult = Schema.Struct({
   threadId: ThreadId,
   runId: Schema.NullOr(RunId),
+  continuedTo: Schema.optional(OrchestrationV2RunRef),
   status: Schema.Union([
     Schema.Literal("interrupt_requested"),
     Schema.Literal("no_active_run"),

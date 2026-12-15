@@ -3182,13 +3182,17 @@ const make = Effect.gen(function* () {
             parentThreadId: scope.thread.threadId,
             taskId: input.taskId,
             command,
-            stopDescendants: (remoteDispatch) =>
-              threadManagement.stopDelegatedTasks({
-                threadId: childThreadId,
-                commandId,
-                reason,
-                remoteDispatch,
-              }),
+            stopDescendants: (remoteDispatch, threadId = childThreadId) =>
+              assertStoppable(threadId).pipe(
+                Effect.andThen(
+                  threadManagement.stopDelegatedTasks({
+                    threadId,
+                    commandId,
+                    reason,
+                    remoteDispatch,
+                  }),
+                ),
+              ),
           })
           .pipe(
             Effect.mapError((error) =>
@@ -3846,6 +3850,7 @@ const make = Effect.gen(function* () {
         runId: result.run?.id ?? null,
         status,
         timedOut: result.timedOut,
+        ...(result.continuedTo === undefined ? {} : { continuedTo: result.continuedTo }),
         ...(wakesCaller ? { next: ORCHESTRATOR_MCP_RUNNING_TASK_NEXT } : {}),
         ...(result.resultRun === undefined
           ? {}
@@ -3900,10 +3905,23 @@ const make = Effect.gen(function* () {
               event.payload.type === "run_interrupt_request" &&
               event.payload.providerTurnId !== null),
         )?.event.runId;
+        const records = yield* threadManagement
+          .getThreadRecords(input.threadId, ["runs"])
+          .pipe(Effect.catch(stopFailed));
+        const handoff = (
+          input.runId === undefined
+            ? ThreadManagementService.latestRun(records)
+            : records.runs.find((run) => run.id === input.runId)
+        )?.contextLimitHandoff;
+        if (handoff?.state === "pending")
+          return yield* failure("orchestration_error", "The context handoff is still pending.");
         return {
           threadId: input.threadId,
           runId: interrupted ?? null,
           status: interrupted === undefined ? "no_active_run" : "interrupt_requested",
+          ...(handoff?.state === "continued"
+            ? { continuedTo: { threadId: handoff.threadId, runId: handoff.runId } }
+            : {}),
         } satisfies OrchestratorMcpThreadInterruptResult;
       }
       const result = yield* threadManagement

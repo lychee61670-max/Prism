@@ -993,6 +993,10 @@ function preserveRunRecordedFields(
     current.restartCancelledBackgroundWork !== undefined
       ? { restartCancelledBackgroundWork: current.restartCancelledBackgroundWork }
       : {}),
+    ...(current.contextLimitHandoff !== undefined &&
+    (next.contextLimitHandoff === undefined || current.contextLimitHandoff.state !== "pending")
+      ? { contextLimitHandoff: current.contextLimitHandoff }
+      : {}),
     // Only a submission sets the output; a lifecycle write carries it as it was when read.
     ...(current.output !== undefined ? { output: current.output } : {}),
   };
@@ -2627,7 +2631,19 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, SqlClient.SqlClient> =
                 completed_at = excluded.completed_at,
                 payload_json = ${keepRecordedRunOutput(
                   keepRecordedRunField(
-                    keepRecordedRunField(sql`excluded.payload_json`, "$.delegatedCompletion"),
+                    keepRecordedRunField(
+                      keepRecordedRunField(
+                        sql`CASE
+                        WHEN json_extract(orchestration_v2_projection_runs.payload_json, '$.contextLimitHandoff.state')
+                          IN ('continued', 'declined')
+                        THEN json_set(excluded.payload_json, '$.contextLimitHandoff',
+                          json_extract(orchestration_v2_projection_runs.payload_json, '$.contextLimitHandoff'))
+                        ELSE excluded.payload_json
+                      END`,
+                        "$.contextLimitHandoff",
+                      ),
+                      "$.delegatedCompletion",
+                    ),
                     "$.restartCancelledBackgroundWork",
                   ),
                 )}

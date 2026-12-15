@@ -598,20 +598,31 @@ const make = Effect.gen(function* () {
    * messages, pull request watches and delegated tasks. `key` names the stop (the follower
    * sends one, each cancel its own), and each is recorded there once however often it is sent.
    */
-  const stopThere = (
+  const stopThere = Effect.fn("RemoteDelegation.stopThere")(function* (
     scope: ThreadScope,
     remote: OrchestrationV2RemoteTaskChild,
     key: string,
     reason?: string,
-  ) =>
-    forwarding
-      .interruptThread(scope, remote.environmentId, {
-        threadId: remote.threadId,
+  ) {
+    const seen = new Set<ThreadId>();
+    let target: { readonly threadId: ThreadId; readonly runId?: RunId | undefined } = remote;
+    while (!seen.has(target.threadId)) {
+      seen.add(target.threadId);
+      const stopped = yield* forwarding.interruptThread(scope, remote.environmentId, {
+        threadId: target.threadId,
+        ...(target.runId === undefined ? {} : { runId: target.runId }),
         stop: true,
         ...(reason === undefined ? {} : { reason }),
-        clientRequestId: `${key}:${remote.threadId}`,
-      })
-      .pipe(Effect.asVoid);
+        clientRequestId: `${key}:${target.threadId}`,
+      });
+      if (stopped.continuedTo === undefined) return;
+      target = stopped.continuedTo;
+    }
+    return yield* new OrchestratorMcpFailure({
+      code: "orchestration_error",
+      message: "Linked context handoff returned to a thread already visited.",
+    });
+  });
 
   /**
    * The last reply `runId` gave on the task's thread there, which is its
@@ -787,7 +798,8 @@ const make = Effect.gen(function* () {
     const sequence = yield* threads.getThreadEventSequence(parentThreadId);
     const { thread, task } = yield* readTask(parentThreadId, taskId);
     if (task?.remoteChild === undefined) return true;
-    const remote = task.remoteChild;
+    const source = task.remoteChild;
+    let remote = source;
     const scope = followScope(
       { threadId: parentThreadId, providerInstanceId: thread.providerInstanceId },
       remote,
@@ -844,17 +856,32 @@ const make = Effect.gen(function* () {
           Option.isSome(ended) ? Effect.succeed({ endedHere: true } as const) : Effect.never,
         ),
       );
-    const waited = yield* forwarding
-      .waitForThread(scope, remote.environmentId, {
-        threadId: remote.threadId,
-        ...(remote.runId === undefined ? {} : { runId: remote.runId }),
-        timeoutMs: FOLLOW_WAIT_MS,
-        // A thread there whose run ended may still be waiting on its own
-        // tasks to wake it for the answer, which a task here waits for too.
-        // An older peer ignores this and reports the run alone.
-        untilDelegatedWorkSettled: true,
-      })
-      .pipe(Effect.raceFirst(endedHere));
+    const firstThreadId = remote.threadId;
+    const seen = new Set([firstThreadId]);
+    const waitThere = (target: OrchestrationV2RemoteTaskChild) =>
+      forwarding
+        .waitForThread(scope, remote.environmentId, {
+          threadId: target.threadId,
+          ...(target.runId === undefined ? {} : { runId: target.runId }),
+          timeoutMs: FOLLOW_WAIT_MS,
+          // A thread there whose run ended may still be waiting on its own
+          // tasks to wake it for the answer, which a task here waits for too.
+          // An older peer ignores this and reports the run alone.
+          untilDelegatedWorkSettled: true,
+        })
+        .pipe(Effect.raceFirst(endedHere));
+    let waited = yield* waitThere(remote);
+    while (!("endedHere" in waited) && waited.continuedTo !== undefined) {
+      const target = waited.continuedTo;
+      if (seen.has(target.threadId))
+        return yield* new OrchestratorMcpFailure({
+          code: "orchestration_error",
+          message: "Linked context handoff returned to a thread already visited.",
+        });
+      seen.add(target.threadId);
+      remote = { ...source, ...target };
+      waited = yield* waitThere(remote);
+    }
     // The next look reads the result and stops it there.
     if ("endedHere" in waited) return false;
     if (waited.timedOut) return false;
@@ -876,6 +903,7 @@ const make = Effect.gen(function* () {
     // here names; concurrent sends may record here out of their order there. Then this task's
     // answer is its own run's latest restart, the one waited on.
     const sharedThread =
+      remote.threadId === firstThreadId &&
       waited.resultRun !== undefined &&
       waited.resultRun.runId !== waited.runId &&
       (yield* threads.getThreadRecords(parentThreadId, ["subagents"]).pipe(

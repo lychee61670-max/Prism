@@ -127,6 +127,8 @@ interface BoxThread {
   readonly executedModel: Ref.Ref<string | null>;
   /** The run each wait asked for, in order. */
   readonly waitedFor: Ref.Ref<ReadonlyArray<RunId | undefined>>;
+  readonly continued: Map<ThreadId, { threadId: ThreadId; runId: RunId }>;
+  readonly successorWaiting: Deferred.Deferred<void>;
   /** The thread's run ends with a task of its own still running, whose result wakes it again. */
   readonly nested: Ref.Ref<boolean>;
   /** Completed once a wait there blocks on that task. */
@@ -182,6 +184,8 @@ const makeBoxThread = Effect.gen(function* () {
     executedModel: yield* Ref.make<string | null>(null),
     waitedFor: yield* Ref.make<ReadonlyArray<RunId | undefined>>([]),
     nested: yield* Ref.make(false),
+    continued: new Map(),
+    successorWaiting: yield* Deferred.make<void>(),
     nestedWaiting: yield* Deferred.make<void>(),
     nestedSettled: yield* Deferred.make<void>(),
     gone: yield* Ref.make(false),
@@ -259,7 +263,11 @@ const boxToolkitLayer = (thread: BoxThread, defaultThreadEnvMode?: "worktree") =
   const interrupts = new Set<string>();
   const shellOf = (threadId: ThreadId) =>
     Effect.gen(function* () {
-      if ((yield* Ref.get(thread.launched)) !== threadId) return null;
+      if (
+        (yield* Ref.get(thread.launched)) !== threadId &&
+        ![...thread.continued.values()].some((target) => target.threadId === threadId)
+      )
+        return null;
       const linkOrigin = yield* Ref.get(thread.linkOrigin);
       return {
         ...liveThreadShell(threadId, { runtimeMode: "full-access" }),
@@ -285,11 +293,26 @@ const boxToolkitLayer = (thread: BoxThread, defaultThreadEnvMode?: "worktree") =
       const status = yield* Ref.get(thread.status);
       const runless = yield* Ref.get(thread.runless);
       const model = yield* Ref.get(thread.executedModel);
+      const successor = [...thread.continued.values()].find(
+        (target) => target.threadId === threadId,
+      );
+      const continuedTo = thread.continued.get(threadId);
       return shell === null
         ? (null as never)
         : {
             ...idleThreadProjection(shell),
-            runs: runless ? [] : [runOf(status)],
+            runs: runless
+              ? []
+              : [
+                  {
+                    ...runOf(status),
+                    threadId,
+                    id: successor?.runId ?? runId,
+                    ...(continuedTo === undefined
+                      ? {}
+                      : { contextLimitHandoff: { state: "continued" as const, ...continuedTo } }),
+                  },
+                ],
             providerTurns: (model === null
               ? []
               : [{ runAttemptId: "attempt:box", ordinal: 1, model }]) as never,
@@ -315,6 +338,22 @@ const boxToolkitLayer = (thread: BoxThread, defaultThreadEnvMode?: "worktree") =
     waitForThread: (input) =>
       Effect.gen(function* () {
         yield* Ref.update(thread.waitedFor, (seen) => [...seen, input.runId]);
+        if (thread.continued.size > 0) {
+          const continuedTo = thread.continued.get(input.threadId);
+          if (continuedTo === undefined)
+            yield* Deferred.succeed(thread.successorWaiting, undefined);
+          const completed =
+            continuedTo !== undefined ||
+            Option.isSome(
+              yield* Deferred.await(thread.finished).pipe(Effect.timeoutOption(input.timeoutMs)),
+            );
+          return {
+            threadId: input.threadId,
+            run: { ...runOf(completed ? "completed" : "running"), id: input.runId ?? runId },
+            timedOut: !completed,
+            ...(continuedTo === undefined ? {} : { continuedTo }),
+          };
+        }
         // A thread with no run has nothing to wait for.
         if (yield* Ref.get(thread.runless)) {
           return { threadId: input.threadId, run: null, timedOut: false };
@@ -415,7 +454,9 @@ const boxToolkitLayer = (thread: BoxThread, defaultThreadEnvMode?: "worktree") =
               : [
                   {
                     id: TurnItemId.make("item:reply"),
-                    runId,
+                    runId:
+                      [...thread.continued.values()].find((target) => target.threadId === threadId)
+                        ?.runId ?? runId,
                     text: reply,
                     type: "assistant_message",
                   },
@@ -971,6 +1012,68 @@ const taskResult = (laptopEnv: Effect.Success<ReturnType<typeof makeLaptop>>, ta
           : undefined,
       ),
     );
+
+it.effect.each(["finish", "stop"] as const)("follows two linked context handoffs to %s", (action) =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const thread = yield* makeBoxThread;
+      const b = yield* serveBox(thread);
+      const offers = yield* SubscriptionRef.make<
+        ReadonlyArray<ProviderContinuationRequests.ProviderContinuationRequest>
+      >([]);
+      const database = yield* SqlitePersistence.layerMemory.pipe(Layer.build);
+      const a = yield* makeLaptop(database, offers);
+      yield* linkTo(a.links, b, "full-access");
+      yield* seedParent(a);
+      yield* Ref.set(
+        thread.afterLaunch,
+        Effect.gen(function* () {
+          const source = yield* Ref.get(thread.launched);
+          if (source === null) return;
+          const next = {
+            threadId: ThreadId.make("box-handoff-1"),
+            runId: RunId.make("box-handoff-run-1"),
+          };
+          const last = {
+            threadId: ThreadId.make("box-handoff-2"),
+            runId: RunId.make("box-handoff-run-2"),
+          };
+          thread.continued.set(source, next);
+          thread.continued.set(next.threadId, last);
+        }),
+      );
+      const task = yield* delegateToBox(a);
+      const completed = yield* taskResult(a, task.taskId).pipe(Effect.forkChild);
+      const reached = yield* Effect.raceFirst(
+        Deferred.await(thread.successorWaiting).pipe(Effect.as(true)),
+        Fiber.await(completed).pipe(Effect.as(false)),
+      );
+      expect(reached).toBe(true);
+      expect(yield* Ref.get(thread.waitedFor)).toEqual([
+        boxRunId,
+        RunId.make("box-handoff-run-1"),
+        RunId.make("box-handoff-run-2"),
+      ]);
+      if (action === "stop") {
+        const cancel = yield* a.call("task_cancel", { taskId: task.taskId });
+        expect(cancel.isError).toBe(false);
+        expect(yield* Ref.get(thread.interrupted)).toBe(3);
+        expect(yield* Fiber.join(completed)).toMatchObject({
+          id: task.taskId,
+          status: "cancelled",
+        });
+      } else {
+        yield* Ref.set(thread.reply, "Final successor result.");
+        yield* Deferred.succeed(thread.finished, undefined);
+        expect(yield* Fiber.join(completed)).toMatchObject({
+          id: task.taskId,
+          status: "completed",
+          result: "Final successor result.",
+        });
+      }
+    }),
+  ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+);
 
 const captureThreadReads = (nativeFetch: typeof globalThis.fetch) => {
   const reads: Array<OrchestratorMcpThreadReadInput> = [];
