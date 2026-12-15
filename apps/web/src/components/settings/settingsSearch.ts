@@ -1201,7 +1201,7 @@ export const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "pull-request-links-open-in-app",
-    title: msg("Open pull requests in Prism"),
+    title: msg("Open pull requests in Relay"),
     to: "/settings/diffs",
     searchTerms: [
       `pr commit links ${SOURCE_CONTROL_HOST_LABELS} browser external click default pull request view panel`,
@@ -1482,8 +1482,8 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("new model context protocol stdio http command url")],
   },
   {
-    id: "mcp-prism-server",
-    title: msg("Prism MCP server"),
+    id: "mcp-relay-server",
+    title: msg("Relay MCP server"),
     to: "/settings/mcp",
     searchTerms: [msg("use in another app claude desktop cursor chatgpt endpoint")],
   },

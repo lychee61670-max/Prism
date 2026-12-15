@@ -295,7 +295,7 @@ describe("makeDeepSeekTextGeneration", () => {
 
       const result = yield* textGen.generateThreadTitle({
         cwd: "/tmp",
-        message: "Add DeepSeek API provider to Prism",
+        message: "Add DeepSeek API provider to Relay",
         modelSelection: {
           instanceId: ProviderInstanceId.make("deepseek"),
           model: "deepseek-chat",

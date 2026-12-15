@@ -3,12 +3,12 @@ import type { Messages } from "./en";
 export const zh: Messages = {
   layout: {
     forkNotice:
-      "Prism 是由 Hylexfonder 独立维护的开源分支。此页面的下载、GitHub 和社区链接目前指向上游 T3 Code，并非 Prism 安装包。",
-    defaultTitle: "Prism",
-    defaultDescription: "Prism：面向零基础新手与创作者的开源 AI 助手工作台。",
+      "Relay 是由 Hylexfonder 独立维护的开源分支。此页面的下载、GitHub 和社区链接目前指向上游 T3 Code，并非 Relay 安装包。",
+    defaultTitle: "Relay",
+    defaultDescription: "Relay：面向零基础新手与创作者的开源 AI 助手工作台。",
     socialImageAlt:
-      "Prism：支持 Claude Code、Codex、Cursor、OpenCode、Grok 和 Antigravity 的开源 AI 工作台。",
-    homeLabel: "Prism 首页",
+      "Relay：支持 Claude Code、Codex、Cursor、OpenCode、Grok 和 Antigravity 的开源 AI 工作台。",
+    homeLabel: "Relay 首页",
     download: "下载",
     starsLabel: "在 GitHub 上为上游 T3 Code 加星标，已有 {stars} 个星标",
     githubStars: "{stars} GitHub 星标",
@@ -19,8 +19,8 @@ export const zh: Messages = {
     security: "安全",
   },
   home: {
-    title: "Prism | 面向所有人的开源 AI 助手工作台",
-    description: "Prism：零基础也能轻松上手的开源 AI 助手工作台。",
+    title: "Relay | 面向所有人的开源 AI 助手工作台",
+    description: "Relay：零基础也能轻松上手的开源 AI 助手工作台。",
     heroTitle: ["零基础也能用的", "开源 AI 助手", "工作台。"],
     heroSub:
       "在同一个清爽界面里使用 Claude Code、Codex、Antigravity、OpenCode、Cursor 和 Grok。自带订阅，通过自然语言描述需求，关键操作提供中文说明。",
@@ -28,14 +28,14 @@ export const zh: Messages = {
     downloadForWindows: "下载 Windows 版",
     downloadForLinux: "下载 Linux 版",
     sourceLink: "查看开源代码",
-    screenshotAlt: "Prism 在同一个对话中协作运行 Claude、Codex、Muse 和 Gemini 助手",
+    screenshotAlt: "Relay 在同一个对话中协作运行 Claude、Codex、Muse 和 Gemini 助手",
     endorsementsTitle: "上游 T3 Code 已有超过 {users} 位用户使用",
     endorsementsSub: "从零基础创作者到资深工程师，都在用它提升效率。",
     endorsementsLabel: "用户评价",
     readPost: "在 X 上阅读 {handle} 的帖子",
     harnessTitle: "用你自己的订阅",
     harnessBody:
-      "Prism 不转售任何额度。直接连接你已有的 Claude Code、Codex、Antigravity、OpenCode、Cursor 或 Grok 账号，我们提供好用的界面与引导，套餐完全归你。",
+      "Relay 不转售任何额度。直接连接你已有的 Claude Code、Codex、Antigravity、OpenCode、Cursor 或 Grok 账号，我们提供好用的界面与引导，套餐完全归你。",
     googleSignIn: "Google 登录",
     harnessPoints: [
       "不加价转售额度，透明可控。",
@@ -43,7 +43,7 @@ export const zh: Messages = {
       "持续接入更多最新 AI 助手。",
     ],
     gitVisualLabel:
-      "Prism 版本管理（Git）示意图：查看修改对比（Diff）、保存版本（Commit）并上传（Push）、发起合并请求（PR）。",
+      "Relay 版本管理（Git）示意图：查看修改对比（Diff）、保存版本（Commit）并上传（Push）、发起合并请求（PR）。",
     prReady: "就绪",
     prCommits: "3 个版本存档",
     viewDiff: "查看修改对比 (Diff)",
@@ -68,14 +68,14 @@ export const zh: Messages = {
     forkOnGithub: "在 GitHub 上 Fork",
     browseSource: "浏览源码",
     ctaTitle: "让 AI 助手真正好用、人人能懂。",
-    ctaSub: "Prism 免费、开源、流畅且对新手友好。安装后连上你的 AI 订阅，立刻开始创作。",
+    ctaSub: "Relay 免费、开源、流畅且对新手友好。安装后连上你的 AI 订阅，立刻开始创作。",
     otherPlatforms: "其他平台",
   },
   download: {
-    title: "下载 Prism：macOS、Windows 和 Linux 版 | Prism",
-    description: "下载适用于 macOS、Windows 或 Linux 的 Prism。Prism 不提供手机或平板远程客户端。",
+    title: "下载 Relay：macOS、Windows 和 Linux 版 | Relay",
+    description: "下载适用于 macOS、Windows 或 Linux 的 Relay。Relay 不提供手机或平板远程客户端。",
     breadcrumb: "下载",
-    heading: "下载 Prism",
+    heading: "下载 Relay",
     channelLabel: "发布通道",
     stable: "稳定版",
     nightly: "抢先体验版 (Nightly)",

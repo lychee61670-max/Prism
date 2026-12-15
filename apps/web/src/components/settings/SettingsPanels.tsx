@@ -2596,7 +2596,7 @@ export function AboutSettingsPanel() {
         <SettingsRow
           {...setting("privacy-policy")}
           description={gt(
-            "Upstream privacy policy. Prism does not send upstream usage analytics or crash reports.",
+            "Upstream privacy policy. Relay does not send upstream usage analytics or crash reports.",
           )}
           control={
             <Button
@@ -2610,7 +2610,7 @@ export function AboutSettingsPanel() {
         />
         <SettingsRow
           {...setting("open-source-licenses")}
-          description={gt("Notices for dependencies, assets, and optional tools used by Prism.")}
+          description={gt("Notices for dependencies, assets, and optional tools used by Relay.")}
           control={
             <Button
               render={<Link to="/settings/open-source-licenses" />}

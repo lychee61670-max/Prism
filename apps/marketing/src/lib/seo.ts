@@ -1,7 +1,7 @@
 import { GITHUB_REPOSITORY_URL } from "./site";
 
 export const SITE_ORIGIN = import.meta.env.PUBLIC_SITE_URL ?? "http://localhost:4173";
-export const SITE_NAME = "Prism";
+export const SITE_NAME = "Relay";
 export const SITE_TAGLINE = "The open-source, beginner-friendly workspace for AI assistants";
 
 export type JsonLd = Record<string, unknown>;

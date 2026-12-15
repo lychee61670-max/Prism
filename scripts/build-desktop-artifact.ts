@@ -2704,8 +2704,8 @@ export function resolvePackageManagerUserAgent(packageManager: string): string {
 
 export function resolveDesktopProductName(version: string): string {
   return resolveDesktopUpdateChannel(version) === "nightly"
-    ? "Prism (Nightly)"
-    : (desktopPackageJson.productName ?? "Prism");
+    ? "Relay (Nightly)"
+    : (desktopPackageJson.productName ?? "Relay");
 }
 
 export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
@@ -2728,7 +2728,7 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
     afterPack: (yield* Path.Path).join(yield* RepoRoot, "scripts/prepare-server-compile-cache.cjs"),
     appId: DESKTOP_APP_ID,
     productName: resolveDesktopProductName(version),
-    artifactName: "Prism-${version}-${arch}.${ext}",
+    artifactName: "Relay-${version}-${arch}.${ext}",
     electronLanguages: [...DESKTOP_ELECTRON_LANGUAGES],
     files: [
       ...DESKTOP_FILE_EXCLUSIONS,
@@ -2782,22 +2782,22 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
         // macOS 26 offers Messages/Mail codes in every text field unless opted out.
         NSAutoFillRequiresTextContentTypeForOneTimeCodeOnMac: true,
         NSLocalNetworkUsageDescription:
-          "Prism connects to devices on your local network for remote environments and commands run by terminals and coding agents.",
-        NSCalendarsUsageDescription: "Commands you run in Prism may need access to your calendars.",
+          "Relay connects to devices on your local network for remote environments and commands run by terminals and coding agents.",
+        NSCalendarsUsageDescription: "Commands you run in Relay may need access to your calendars.",
         NSCalendarsFullAccessUsageDescription:
-          "Commands you run in Prism may need to read and write your calendar events.",
+          "Commands you run in Relay may need to read and write your calendar events.",
         NSCalendarsWriteOnlyAccessUsageDescription:
-          "Commands you run in Prism may need to add events to your calendars.",
+          "Commands you run in Relay may need to add events to your calendars.",
         NSScreenCaptureUsageDescription:
-          "Prism captures the active window when you use the window capture shortcut.",
+          "Relay captures the active window when you use the window capture shortcut.",
         NSCameraUsageDescription:
-          "Prism lets commands run by terminals and coding agents use the camera.",
+          "Relay lets commands run by terminals and coding agents use the camera.",
         NSMicrophoneUsageDescription:
-          "Prism lets commands run by terminals and coding agents use the microphone.",
+          "Relay lets commands run by terminals and coding agents use the microphone.",
         NSAppleEventsUsageDescription:
-          "Prism lets commands run by terminals and coding agents control other apps.",
+          "Relay lets commands run by terminals and coding agents control other apps.",
         NSSpeechRecognitionUsageDescription:
-          "Prism transcribes your dictation on this Mac when you choose Apple Speech.",
+          "Relay transcribes your dictation on this Mac when you choose Apple Speech.",
         // macOS lists an app under Default web browser only when it opens web
         // pages as documents as well as http and https links (see protocols).
         CFBundleDocumentTypes: [
@@ -2811,7 +2811,7 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
       },
       protocols: [
         {
-          name: "Prism",
+          name: "Relay",
           schemes: ["t3code", "t3code-dev"],
         },
         {
@@ -2864,7 +2864,7 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
       maintainer: "Hylexfonder",
       protocols: [
         {
-          name: "Prism",
+          name: "Relay",
           schemes: ["t3code", "t3code-dev"],
         },
       ],
@@ -2879,7 +2879,7 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
     if (buildConfig.publish) {
       buildConfig.appImage = {
         artifactName:
-          updateChannel === "nightly" ? "Prism-Nightly-${arch}.${ext}" : "Prism-${arch}.${ext}",
+          updateChannel === "nightly" ? "Relay-Nightly-${arch}.${ext}" : "Relay-${arch}.${ext}",
       };
     }
     buildConfig.deb = {
@@ -3871,9 +3871,9 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
     private: true,
     packageManager: rootPackageJson.packageManager,
     description:
-      "Prism by Hylexfonder is an open-source, beginner-friendly desktop app for AI assistants. Work with your existing AI subscriptions, review changes with clear guidance, and build projects even without programming experience.",
+      "Relay by Hylexfonder is an open-source, beginner-friendly desktop app for AI assistants. Work with your existing AI subscriptions, review changes with clear guidance, and build projects even without programming experience.",
     license: "MIT",
-    homepage: "https://github.com/lychee61670-max/Prism",
+    homepage: "https://github.com/lychee61670-max/Relay",
     author: "Hylexfonder",
     main: "apps/desktop/dist-electron/boot.cjs",
     build: yield* createBuildConfig(
@@ -4198,7 +4198,7 @@ const buildDesktopArtifactCli = Command.make("build-desktop-artifact", {
     Flag.optional,
   ),
 }).pipe(
-  Command.withDescription("Build a desktop artifact for Prism."),
+  Command.withDescription("Build a desktop artifact for Relay."),
   Command.withHandler((input) => Effect.flatMap(resolveBuildOptions(input), buildDesktopArtifact)),
 );
 

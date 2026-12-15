@@ -45,7 +45,7 @@ import { statusCommand, upCommand } from "./cli/up.ts";
 const layerCliRuntime = Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer);
 
 const connectPublicConfigMissingMessage =
-  "T3 Connect has been removed from Prism. Use direct pairing (`t3 pair`) or SSH instead.";
+  "T3 Connect has been removed from Relay. Use direct pairing (`t3 pair`) or SSH instead.";
 
 class ConnectPublicConfigMissingError extends CliError.UserError {
   override get message() {

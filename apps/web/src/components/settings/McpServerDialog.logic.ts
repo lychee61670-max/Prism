@@ -139,7 +139,7 @@ export function mcpServerFromDraft(
   } else if (name.includes(".")) {
     issues.name = m(msg("Server names cannot contain periods."));
   } else if (RESERVED_MCP_SERVER_NAMES.has(name)) {
-    issues.name = m(msg("That name is reserved by Prism."));
+    issues.name = m(msg("That name is reserved by Relay."));
   } else if (existingNames.has(name) && (mode.mode === "add" || name !== mode.originalName)) {
     issues.name = m(msg("An MCP server with this name already exists."));
   }

@@ -3042,7 +3042,7 @@ export default function ChatView(props: ChatViewProps) {
         : serverConfig === null
           ? gt("Side chats are not ready yet. Try again in a moment.")
           : serverConfig.environment.capabilities.sideChats !== true
-            ? gt("Update this environment's Prism server to use side chats.")
+            ? gt("Update this environment's Relay server to use side chats.")
             : sideChatsOffered && !isServerThread
               ? gt("Side chats start after the first message.")
               : sideChat.available &&
@@ -4006,13 +4006,15 @@ export default function ChatView(props: ChatViewProps) {
                                 onRestoreEditingQueuedAttachment={
                                   queuedRunEdit.restoreEditingAttachment
                                 }
-                              />
-                            )}
-                            {serverProjection !== null && (
-                              <ConversationUsage
-                                projection={serverProjection}
-                                context={activeContextWindow}
-                                hasMoreHistory={serverThreadHistory.hasMoreHistory}
+                                conversationUsage={
+                                  serverProjection !== null ? (
+                                    <ConversationUsage
+                                      projection={serverProjection}
+                                      context={activeContextWindow}
+                                      hasMoreHistory={serverThreadHistory.hasMoreHistory}
+                                    />
+                                  ) : null
+                                }
                               />
                             )}
                           </div>
