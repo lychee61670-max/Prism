@@ -105,18 +105,22 @@ function fieldAcceptsString(
 // also imports. Keyed by that English; text not listed here shows as authored.
 const PACKAGE_FIELD_TEXT: ReadonlyMap<string, string> = new Map([
   ["Binary path", msg("Binary path")],
+  ["Codex binary path", msg("Codex binary path")],
+  ["Base URL", msg("Base URL")],
   ["Local model endpoint", msg("Local model endpoint")],
   ["Local model API format", msg("Local model API format")],
   ["Local model API key", msg("Local model API key")],
   [
-    "OpenAI-compatible base URL for Mac local models (Ollama, LM Studio, MLX-LM). Leave blank for OpenAI.",
+    "OpenAI-compatible base URL for Mac local models (Ollama, LM Studio, MLX-LM). Runs through Codex so files and MCP keep working.",
     msg(
-      "OpenAI-compatible base URL for Mac local models (Ollama, LM Studio, MLX-LM). Leave blank for OpenAI.",
+      "OpenAI-compatible base URL for Mac local models (Ollama, LM Studio, MLX-LM). Runs through Codex so files and MCP keep working.",
     ),
   ],
   [
-    "Wire API used with the local model endpoint. Most local servers use Chat Completions.",
-    msg("Wire API used with the local model endpoint. Most local servers use Chat Completions."),
+    "Wire API used with the local model endpoint (Responses for Ollama/LM Studio, Chat Completions for mlx_lm.server).",
+    msg(
+      "Wire API used with the local model endpoint (Responses for Ollama/LM Studio, Chat Completions for mlx_lm.server).",
+    ),
   ],
   [
     "Optional bearer token for the local model endpoint. Leave blank for Ollama, LM Studio, or MLX-LM.",
@@ -125,6 +129,22 @@ const PACKAGE_FIELD_TEXT: ReadonlyMap<string, string> = new Map([
     ),
   ],
   ["Chat Completions (/v1/chat/completions)", msg("Chat Completions (/v1/chat/completions)")],
+  [
+    "Optional path to the Codex CLI binary used to run local models with files and MCP.",
+    msg("Optional path to the Codex CLI binary used to run local models with files and MCP."),
+  ],
+  [
+    "Additional arguments passed to the underlying Codex CLI.",
+    msg("Additional arguments passed to the underlying Codex CLI."),
+  ],
+  [
+    "DeepSeek API key (or DEEPSEEK_API_KEY in environment). Stored separately on the host.",
+    msg("DeepSeek API key (or DEEPSEEK_API_KEY in environment). Stored separately on the host."),
+  ],
+  [
+    "Leave blank to use https://api.deepseek.com.",
+    msg("Leave blank to use https://api.deepseek.com."),
+  ],
   ["Responses (/v1/responses)", msg("Responses (/v1/responses)")],
   ["CODEX_HOME path", msg("CODEX_HOME path")],
   ["Shadow home path", msg("Shadow home path")],

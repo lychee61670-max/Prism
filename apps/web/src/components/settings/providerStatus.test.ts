@@ -1,5 +1,6 @@
 import { ProviderDriverKind, ProviderInstanceId, type ServerProvider } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
+import { m } from "../../i18n/messages";
 
 import {
   getProviderSummary,
@@ -22,6 +23,32 @@ const provider: ServerProvider = {
 };
 
 describe("getProviderSummary", () => {
+  it("localizes the DeepSeek API key label and status detail before presenting them", () => {
+    const translate = ((message: string) => {
+      const english = m(message);
+      if (english === "API key required") return "需要 API 密钥";
+      if (english === "Add a DeepSeek API key in provider settings or set DEEPSEEK_API_KEY.") {
+        return "请添加 DeepSeek API 密钥";
+      }
+      return english;
+    }) as typeof m;
+    expect(
+      getProviderSummary(
+        {
+          ...provider,
+          driver: ProviderDriverKind.make("deepseek"),
+          status: "warning",
+          auth: { status: "unauthenticated", type: "apiKey", label: "API key required" },
+          message: "Add a DeepSeek API key in provider settings or set DEEPSEEK_API_KEY.",
+        },
+        translate,
+      ),
+    ).toEqual({
+      headline: "Not authenticated · 需要 API 密钥",
+      detail: "请添加 DeepSeek API 密钥",
+    });
+  });
+
   it("does not hide a provider error behind a previous authenticated state", () => {
     expect(
       getProviderSummary({

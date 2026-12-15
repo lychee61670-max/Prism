@@ -6,6 +6,7 @@ import {
   TrimmedString,
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
+import { m } from "../../i18n/messages";
 
 import { providerClients } from "./providerDriverMeta";
 import {
@@ -16,6 +17,22 @@ import {
 } from "./ProviderSettingsForm";
 
 describe("ProviderSettingsForm helpers", () => {
+  it.each([
+    ["local", "localBaseUrl"],
+    ["local", "localWireApi"],
+    ["local", "localApiKey"],
+    ["local", "binaryPath"],
+    ["deepseek", "apiKey"],
+    ["deepseek", "baseUrl"],
+  ])("resolves the description of %s %s through i18n", (driver, key) => {
+    const definition = providerClients.get(ProviderDriverKind.make(driver))!;
+    const resolve = ((message: string) => `localized: ${m(message)}`) as typeof m;
+    const field = deriveProviderSettingsFields(definition, undefined, resolve).find(
+      (field) => field.key === key,
+    );
+    expect(field?.description).toMatch(/^localized: /);
+  });
+
   it("keeps every masked field as a stored secret and offers a reference only where typed so", () => {
     const settingsSchema = makeProviderSettingsSchema({
       token: TrimmedString.pipe(
