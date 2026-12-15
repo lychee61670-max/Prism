@@ -103,6 +103,7 @@ interface BoxThread {
   readonly holdRefill: Ref.Ref<boolean>;
   readonly beforeTail: Ref.Ref<Effect.Effect<void>>;
   readonly launched: Ref.Ref<ThreadId | null>;
+  readonly launchedProject: Ref.Ref<ProjectId | null>;
   /** The link session that launched it, as the box stamps it. */
   readonly linkOrigin: Ref.Ref<{ readonly sessionId: string; readonly label: string } | null>;
   /** The parent the launch names, so the thread there can link back to it. */
@@ -163,6 +164,7 @@ const makeBoxThread = Effect.gen(function* () {
     holdRefill: yield* Ref.make(false),
     beforeTail: yield* Ref.make<Effect.Effect<void>>(Effect.void),
     launched: yield* Ref.make<ThreadId | null>(null),
+    launchedProject: yield* Ref.make<ProjectId | null>(null),
     linkOrigin: yield* Ref.make<{ readonly sessionId: string; readonly label: string } | null>(
       null,
     ),
@@ -543,6 +545,7 @@ const boxToolkitLayer = (thread: BoxThread) => {
       Ref.get(thread.runless).pipe(
         Effect.flatMap((runless) =>
           Ref.set(thread.launched, input.threadId!).pipe(
+            Effect.andThen(Ref.set(thread.launchedProject, input.projectId)),
             Effect.andThen(Ref.set(thread.linkOrigin, input.linkOrigin ?? null)),
             Effect.andThen(Ref.set(thread.delegatedFrom, input.delegatedFrom ?? null)),
             Effect.andThen(Ref.set(thread.message, input.initialMessage?.text ?? null)),
@@ -1346,36 +1349,48 @@ it.effect("a task naming another driver there never runs its model on the parent
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );
 
-it.effect("rejects a different explicit repository but accepts a matching one", () =>
-  Effect.scoped(
-    Effect.gen(function* () {
-      const thread = yield* makeBoxThread;
-      const b = yield* serveBox(thread);
-      const offers = yield* SubscriptionRef.make<
-        ReadonlyArray<ProviderContinuationRequests.ProviderContinuationRequest>
-      >([]);
-      const database = yield* SqlitePersistence.layerMemory.pipe(Layer.build);
-      const a = yield* makeLaptop(database, offers);
-      yield* linkTo(a.links, b, "auto");
-      yield* seedParent(a);
+it.effect(
+  "requires matching repositories for linked worktrees but not explicit shared workspaces",
+  () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const thread = yield* makeBoxThread;
+        const b = yield* serveBox(thread);
+        const offers = yield* SubscriptionRef.make<
+          ReadonlyArray<ProviderContinuationRequests.ProviderContinuationRequest>
+        >([]);
+        const database = yield* SqlitePersistence.layerMemory.pipe(Layer.build);
+        const a = yield* makeLaptop(database, offers);
+        yield* linkTo(a.links, b, "auto");
+        yield* seedParent(a);
 
-      const delegate = (projectId: ProjectId) =>
-        a.call("delegate_task", {
-          task: "Run the suite on the box.",
-          target: { environmentId: box.environmentId, projectId },
+        const delegateWorktree = (projectId: ProjectId) =>
+          a.call("delegate_task", {
+            task: "Run the suite on the box.",
+            target: { environmentId: box.environmentId, projectId },
+            isolation: "worktree",
+          });
+        const otherProject = ProjectId.make("project:box-other-0");
+        const refused = yield* delegateWorktree(otherProject);
+        expect(refused.isError).toBe(true);
+        expect(JSON.stringify(refused.content)).toContain(
+          "could not be verified as the same repository",
+        );
+        expect(yield* Ref.get(thread.launched)).toBeNull();
+
+        const accepted = yield* delegateWorktree(boxProject);
+        expect(accepted.isError).toBe(false);
+        expect(yield* Ref.get(thread.launchedProject)).toBe(boxProject);
+
+        const workspaceTask = yield* a.call("delegate_task", {
+          task: "Use the spreadsheet app on the box to summarize local data.",
+          target: { environmentId: box.environmentId, projectId: otherProject },
         });
-      const refused = yield* delegate(ProjectId.make("project:box-other-0"));
-      expect(refused.isError).toBe(true);
-      expect(JSON.stringify(refused.content)).toContain(
-        "could not be verified as the same repository",
-      );
-      expect(yield* Ref.get(thread.launched)).toBeNull();
-
-      const accepted = yield* delegate(boxProject);
-      expect(accepted.isError).toBe(false);
-      expect(yield* Ref.get(thread.launched)).not.toBeNull();
-    }),
-  ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+        expect(workspaceTask.isError).toBe(false);
+        expect(yield* Ref.get(thread.launchedProject)).toBe(otherProject);
+        expect((yield* Ref.get(thread.launchedWith))?.workspaceStrategy).toEqual({ type: "root" });
+      }),
+    ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );
 
 it.effect("rejects a combined plan prompt that is too long before launching a child", () =>

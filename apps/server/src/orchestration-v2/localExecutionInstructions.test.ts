@@ -15,6 +15,8 @@ it("requires confirmation and reviews isolated attempts before dependent steps",
     'target {"environmentId":"studio","providerInstanceId":"ollama","model":"local-model","driverKind":"local"}',
   );
   expect(instructions).toContain("Do not dispatch until the user confirms");
+  expect(instructions).toContain("omit target.projectId to match it");
+  expect(instructions).toContain("use t3_project_list with the executor's environmentId");
   expect(instructions).toContain("Wait for accepted prerequisite results");
   expect(instructions).toContain("Use 3 attempt(s) per step");
   expect(instructions).toContain("set isolation to worktree");

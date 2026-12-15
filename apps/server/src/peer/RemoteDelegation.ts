@@ -179,7 +179,9 @@ const make = Effect.gen(function* () {
     environmentId: EnvironmentId,
     parentProjectId: ProjectId,
     requested: ProjectId | undefined,
+    worktree: boolean,
   ) {
+    if (requested !== undefined && !worktree) return requested;
     const here = yield* projects.getById(parentProjectId).pipe(
       Effect.map(Option.getOrUndefined),
       Effect.orElseSucceed(() => undefined),
@@ -230,7 +232,7 @@ const make = Effect.gen(function* () {
       code: "invalid_request",
       message:
         matches.length === 0
-          ? `No project there has this repository (${key}). Use t3_project_list with this environmentId to list projects, or bring the repository there with t3_project_clone and t3_project_create.`
+          ? `No project there has this repository (${key}). For work that does not need the repository or a worktree, use t3_project_list with this environmentId and pass target.projectId. Otherwise bring the repository there with t3_project_clone and t3_project_create.`
           : `Several projects there have this repository: ${matches.map((project) => `${project.title} (${project.id})`).join(", ")}. Pass target.projectId.`,
     });
   });
@@ -340,6 +342,7 @@ const make = Effect.gen(function* () {
         target.environmentId,
         parent.thread.projectId,
         target.projectId,
+        input.isolation === "worktree",
       );
       // One key for the launch there and the record here, so a retry finds both.
       // Both are scoped to the provider session, as every key a caller passes is:
