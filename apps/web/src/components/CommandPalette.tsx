@@ -283,6 +283,7 @@ import {
   getComputerUseSearchEnvironmentId,
   settingsForThisPlatform,
   SETTINGS_SECTION_LABELS,
+  supportsComputerUse,
 } from "./settings/settingsSearch";
 import { primaryServerKeybindingsAtom } from "../state/server";
 import { resolveShortcutCommand, threadJumpIndexFromCommand } from "../keybindings";
@@ -1786,6 +1787,26 @@ function OpenCommandPaletteDialog(props: {
       await navigate({ to: "/usage" });
     },
   });
+
+  if (environments.some(supportsComputerUse)) {
+    actionItems.push({
+      kind: "action",
+      value: "action:computer-use",
+      searchTerms: [
+        "computer use",
+        "screenshot",
+        "mouse",
+        "keyboard",
+        "desktop",
+        gt("Computer Use"),
+      ],
+      title: gt("Open Computer Use"),
+      icon: <MonitorIcon className={ITEM_ICON_CLASS} />,
+      run: async () => {
+        await navigate({ to: "/computer-use" });
+      },
+    });
+  }
 
   for (const direction of [1, -1] as const) {
     const title =

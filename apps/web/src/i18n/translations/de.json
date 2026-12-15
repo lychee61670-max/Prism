@@ -12572,5 +12572,11 @@
   "698451a5aa8bc1e1": "Stellt Agent-Sitzungen integrierte MCP-Tools für Windows-Screenshots, Maus, Tastatur und App-Steuerung bereit (funktioniert mit Codex und lokalen Vision-Modellen). Relay muss in einer entsperrten Desktop-Sitzung laufen; führe es als Administrator aus, um Apps mit erhöhten Rechten zu steuern.",
   "5965a3e6fecdfc88": "Windows Computer Use aktivieren",
   "e8c758d3aa31284c": "Computer Use",
-  "74f833da0e76970e": "computer use windows desktop screenshot maus tastatur steuerung automatisierung lokales modell"
+  "74f833da0e76970e": "computer use windows desktop screenshot maus tastatur steuerung automatisierung lokales modell",
+  "f71f4095b6b7a5b4": "Let agents see and control this computer: take screenshots, move the mouse, type, open apps, and wait for the screen to update.",
+  "488a011b461e7659": "Connect a Mac or Windows environment to use Computer Use.",
+  "ba428c8050363abf": "Tools: screenshot, mouse, keyboard, screen info, open apps and links, wait.",
+  "9c89de82182ded9d": "Computer Use now has its own page.",
+  "f50e1afb5c816a80": "Open Computer Use",
+  "a3fdf2a3dcc9e3a3": "Let agents take screenshots and control the mouse and keyboard on your Mac or Windows computer."
 }

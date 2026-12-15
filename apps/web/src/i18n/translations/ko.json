@@ -12514,5 +12514,11 @@
   "698451a5aa8bc1e1": "에이전트 세션에 Windows 스크린샷, 마우스, 키보드, 앱 제어용 내장 MCP 도구를 제공합니다(Codex 및 로컬 비전 모델 지원). Relay는 잠금 해제된 데스크톱 세션에서 실행되어야 하며, 관리자 권한 앱을 제어하려면 관리자 권한으로 실행하세요.",
   "5965a3e6fecdfc88": "Windows Computer Use 활성화",
   "e8c758d3aa31284c": "Computer Use",
-  "74f833da0e76970e": "computer use windows 데스크톱 스크린샷 마우스 키보드 제어 자동화 로컬 모델"
+  "74f833da0e76970e": "computer use windows 데스크톱 스크린샷 마우스 키보드 제어 자동화 로컬 모델",
+  "f71f4095b6b7a5b4": "Let agents see and control this computer: take screenshots, move the mouse, type, open apps, and wait for the screen to update.",
+  "488a011b461e7659": "Connect a Mac or Windows environment to use Computer Use.",
+  "ba428c8050363abf": "Tools: screenshot, mouse, keyboard, screen info, open apps and links, wait.",
+  "9c89de82182ded9d": "Computer Use now has its own page.",
+  "f50e1afb5c816a80": "Open Computer Use",
+  "a3fdf2a3dcc9e3a3": "Let agents take screenshots and control the mouse and keyboard on your Mac or Windows computer."
 }

@@ -1,5 +1,6 @@
 import type { EnvironmentId, McpServerConfig } from "@t3tools/contracts";
-import { PlusIcon, TerminalIcon, GlobeIcon, ExternalLinkIcon, MonitorIcon } from "lucide-react";
+import { PlusIcon, TerminalIcon, GlobeIcon, ExternalLinkIcon } from "lucide-react";
+import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { T, useGT, Var } from "gt-react";
 
@@ -26,7 +27,7 @@ import {
   resolveRemoteOperateAccess,
 } from "./ProviderSettingsPanel.logic";
 import { useSettingsScope } from "./SettingsScopeContext";
-import { useSearchableSetting } from "./settingsSearch";
+import { supportsComputerUse, useSearchableSetting } from "./settingsSearch";
 import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsLayout";
 
 export function McpSettingsPanel() {
@@ -88,12 +89,7 @@ function EnvironmentMcpSettings({
   });
   const readOnly = access.kind !== "editable" || projectScoped;
   const mcpServers = useEnvironmentSettings(environmentId, (settings) => settings.mcpServers);
-  const computerUseEnabled = useEnvironmentSettings(
-    environmentId,
-    (settings) => settings.computerUseEnabled,
-  );
   const updateSettings = useUpdateEnvironmentSettings(environmentId);
-  const platformOs = environment.serverConfig?.environment.platform.os;
   const [dialog, setDialog] = useState<
     null | { readonly mode: "add" } | { readonly mode: "edit"; readonly name: string }
   >(null);
@@ -124,46 +120,15 @@ function EnvironmentMcpSettings({
 
   return (
     <>
-      {(platformOs === "darwin" || platformOs === "windows") && (
+      {supportsComputerUse(environment) && (
         <SettingsSection {...setting("mcp-computer-use")}>
-          {projectScoped ? (
-            <p className="px-4 pt-3 text-xs text-muted-foreground">
-              <T>Environment-wide setting. Select an environment to change it.</T>
-            </p>
-          ) : null}
           <SettingsRow
-            title={
-              <span className="inline-flex items-center gap-2">
-                <MonitorIcon className="size-3.5 text-muted-foreground" aria-hidden />
-                <span>
-                  {platformOs === "windows" ? gt("Windows Computer Use") : gt("Mac Computer Use")}
-                </span>
-                <Badge variant="outline" size="sm">
-                  {platformOs === "windows" ? "Windows" : "macOS"}
-                </Badge>
-              </span>
-            }
-            description={
-              platformOs === "windows"
-                ? gt(
-                    "Expose built-in Windows screenshot, mouse, keyboard, and app-control MCP tools to agent sessions (works with Codex and local vision models). Relay must run in an unlocked desktop session; run it as administrator to control elevated apps.",
-                  )
-                : gt(
-                    "Expose built-in macOS screenshot, mouse, keyboard, and app-control MCP tools to agent sessions (works with Codex and local vision models). Requires Screen Recording and Accessibility permissions in System Settings.",
-                  )
-            }
+            title={gt("Computer Use")}
+            description={gt("Computer Use now has its own page.")}
             control={
-              <Switch
-                size="sm"
-                checked={computerUseEnabled}
-                disabled={readOnly}
-                aria-label={
-                  platformOs === "windows"
-                    ? gt("Enable Windows Computer Use")
-                    : gt("Enable Mac Computer Use")
-                }
-                onCheckedChange={(checked) => updateSettings({ computerUseEnabled: checked })}
-              />
+              <Button size="xs" variant="outline" render={<Link to="/computer-use" />}>
+                {gt("Open Computer Use")}
+              </Button>
             }
           />
         </SettingsSection>

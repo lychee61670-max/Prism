@@ -1625,7 +1625,10 @@ interface ComputerUseSearchEnvironment extends AutoSettlementSearchEnvironment {
   } | null;
 }
 
-function supportsComputerUse({ connection, serverConfig }: ComputerUseSearchEnvironment): boolean {
+export function supportsComputerUse({
+  connection,
+  serverConfig,
+}: ComputerUseSearchEnvironment): boolean {
   return (
     connection.phase === "connected" &&
     serverConfig?.mcpServerSettings === true &&

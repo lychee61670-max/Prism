@@ -12569,5 +12569,11 @@
   "698451a5aa8bc1e1": "Предоставляет сеансам агентов встроенные MCP-инструменты Windows для снимков экрана, мыши, клавиатуры и управления приложениями (работает с Codex и локальными моделями зрения). Relay должен работать в разблокированном сеансе рабочего стола; запустите его от имени администратора, чтобы управлять приложениями с повышенными правами.",
   "5965a3e6fecdfc88": "Включить Windows Computer Use",
   "e8c758d3aa31284c": "Computer Use",
-  "74f833da0e76970e": "computer use windows рабочий стол скриншот мышь клавиатура управление автоматизация локальная модель"
+  "74f833da0e76970e": "computer use windows рабочий стол скриншот мышь клавиатура управление автоматизация локальная модель",
+  "f71f4095b6b7a5b4": "Let agents see and control this computer: take screenshots, move the mouse, type, open apps, and wait for the screen to update.",
+  "488a011b461e7659": "Connect a Mac or Windows environment to use Computer Use.",
+  "ba428c8050363abf": "Tools: screenshot, mouse, keyboard, screen info, open apps and links, wait.",
+  "9c89de82182ded9d": "Computer Use now has its own page.",
+  "f50e1afb5c816a80": "Open Computer Use",
+  "a3fdf2a3dcc9e3a3": "Let agents take screenshots and control the mouse and keyboard on your Mac or Windows computer."
 }

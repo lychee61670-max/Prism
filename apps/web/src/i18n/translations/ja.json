@@ -12516,5 +12516,11 @@
   "698451a5aa8bc1e1": "Windows のスクリーンショット、マウス、キーボード、アプリ操作用の組み込み MCP ツールをエージェントセッションに公開します（Codex とローカルのビジョンモデルに対応）。Relay はロック解除されたデスクトップセッションで実行する必要があります。管理者権限のアプリを操作するには、Relay を管理者として実行してください。",
   "5965a3e6fecdfc88": "Windows Computer Use を有効にする",
   "e8c758d3aa31284c": "Computer Use",
-  "74f833da0e76970e": "computer use windows デスクトップ スクリーンショット マウス キーボード 操作 自動化 ローカルモデル"
+  "74f833da0e76970e": "computer use windows デスクトップ スクリーンショット マウス キーボード 操作 自動化 ローカルモデル",
+  "f71f4095b6b7a5b4": "Let agents see and control this computer: take screenshots, move the mouse, type, open apps, and wait for the screen to update.",
+  "488a011b461e7659": "Connect a Mac or Windows environment to use Computer Use.",
+  "ba428c8050363abf": "Tools: screenshot, mouse, keyboard, screen info, open apps and links, wait.",
+  "9c89de82182ded9d": "Computer Use now has its own page.",
+  "f50e1afb5c816a80": "Open Computer Use",
+  "a3fdf2a3dcc9e3a3": "Let agents take screenshots and control the mouse and keyboard on your Mac or Windows computer."
 }
