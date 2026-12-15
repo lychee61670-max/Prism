@@ -34,7 +34,7 @@ const defaultExec: DesktopScreenshotExec = (file, args) =>
     NodeChildProcess.execFile(
       file,
       [...args],
-      { timeout: COMMAND_TIMEOUT_MS, maxBuffer: 4 * 1024 * 1024 },
+      { timeout: COMMAND_TIMEOUT_MS, maxBuffer: 4 * 1024 * 1024, windowsHide: true },
       (error, stdout, stderr) => {
         if (error) {
           const message = stderr?.trim() || error.message;
