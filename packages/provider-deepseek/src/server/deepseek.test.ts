@@ -262,6 +262,26 @@ describe("checkDeepSeekProviderStatus", () => {
     }),
   );
 
+  it.effect("probes account balances for the official endpoint with an explicit default port", () =>
+    Effect.gen(function* () {
+      const client = HttpClient.make((request) =>
+        Effect.succeed(
+          request.url === "https://api.deepseek.com/user/balance"
+            ? makeJsonResponse(request, 200, {
+                balance_infos: [{ currency: "USD", total_balance: "1.23" }],
+              })
+            : makeJsonResponse(request, 200, { data: [] }),
+        ),
+      );
+      const snapshot = yield* checkDeepSeekProviderStatus(
+        decodeSettings({ apiKey: "sk-test-123", baseUrl: "https://api.deepseek.com:443/v1/" }),
+        {},
+      ).pipe(Effect.provideService(HttpClient.HttpClient, client));
+      expect(snapshot.status).toBe("ready");
+      expect(snapshot.usageLimits?.balances).toEqual([{ currency: "USD", amount: "1.23" }]);
+    }),
+  );
+
   it.effect("keeps model status ready when the balance endpoint fails", () =>
     Effect.gen(function* () {
       const client = HttpClient.make((request) =>

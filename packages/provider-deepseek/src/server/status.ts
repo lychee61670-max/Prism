@@ -139,9 +139,14 @@ export const checkDeepSeekProviderStatus = Effect.fn("checkDeepSeekProviderStatu
     });
   }
 
+  const baseUrl = URL.parse(connection.baseUrl);
   const nativeEndpoint =
-    connection.baseUrl === DEFAULT_DEEPSEEK_BASE_URL ||
-    connection.baseUrl === `${DEFAULT_DEEPSEEK_BASE_URL}/v1`;
+    baseUrl?.origin === DEFAULT_DEEPSEEK_BASE_URL &&
+    (baseUrl.pathname === "/" || baseUrl.pathname === "/v1") &&
+    !baseUrl.username &&
+    !baseUrl.password &&
+    !baseUrl.search &&
+    !baseUrl.hash;
   const [probeOutcome, balances] = yield* Effect.all(
     [
       listDeepSeekModels(connection).pipe(Effect.timeoutOption(API_PROBE_TIMEOUT), Effect.result),
