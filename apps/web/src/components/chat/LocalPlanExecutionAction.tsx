@@ -47,10 +47,12 @@ export function LocalPlanExecutionAction(props: LocalPlanExecutionProps) {
               inFlight.current = true;
               try {
                 await props.onExecute(target);
-                setOpen(false);
-              } finally {
+              } catch (cause) {
                 inFlight.current = false;
+                throw cause;
               }
+              inFlight.current = false;
+              setOpen(false);
             }}
           />
         ) : null}
@@ -110,9 +112,8 @@ export function LocalPlanExecutionForm({
           ? cause.message
           : gt("Could not start local execution."),
       );
-    } finally {
-      setSending(false);
     }
+    setSending(false);
   }
 
   return (
