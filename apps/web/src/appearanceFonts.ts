@@ -289,6 +289,9 @@ export function displayFontFamily(family: string): string {
 }
 
 export function resolveDefaultFamilyLabel(stack: string): string | null {
+  const webFontFamilies = new Set(
+    Array.from(document.fonts, (face) => face.family.replace(/^(['"])(.*)\1$/, "$2").toLowerCase()),
+  );
   for (const raw of stack.split(",")) {
     const family = raw.trim().replace(/^(['"])(.*)\1$/, "$2");
     if (family.length === 0) continue;
@@ -301,7 +304,8 @@ export function resolveDefaultFamilyLabel(stack: string): string | null {
       if (resolved !== null) return resolved;
       continue;
     }
-    if (isFontFamilyAvailable(family)) return family;
+    // A bundled face may not have been used yet; its fallback metrics are not its name.
+    if (webFontFamilies.has(family.toLowerCase()) || isFontFamilyAvailable(family)) return family;
   }
   return null;
 }

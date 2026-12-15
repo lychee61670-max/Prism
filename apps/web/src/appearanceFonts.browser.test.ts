@@ -8,6 +8,7 @@ import {
   applyAppearanceFontVariables,
   DEFAULT_CODE_FONT_STACK,
   DEFAULT_SANS_FONT_STACK,
+  resolveDefaultFamilyLabel,
 } from "./appearanceFonts";
 
 function renderedFontSize(style: (probe: HTMLElement) => void): string {
@@ -33,6 +34,20 @@ const touchComposerFontSize = () =>
   });
 
 describe("applyAppearanceFontVariables", () => {
+  it("labels a declared web font before its first glyph has loaded", () => {
+    const face = new FontFace("Pending Label Test", "url(data:font/woff2;base64,d09GMg==)");
+    document.fonts.add(face);
+    try {
+      expect(face.status).toBe("unloaded");
+      expect(resolveDefaultFamilyLabel('"Pending Label Test", sans-serif')).toBe(
+        "Pending Label Test",
+      );
+      expect(resolveDefaultFamilyLabel(DEFAULT_CODE_FONT_STACK)).toBe("JetBrains Mono Variable");
+    } finally {
+      document.fonts.delete(face);
+    }
+  });
+
   it("loads bundled Latin, Chinese and code fonts without relying on installed system fonts", async () => {
     for (const [family, text] of [
       ["Inter Variable", "Relay"],
@@ -79,7 +94,8 @@ describe("applyAppearanceFontVariables", () => {
     }
   });
 
-  it("widens the numbered-list gutter only when the interface font's marker would clip", () => {
+  it("widens the numbered-list gutter only when the interface font's marker would clip", async () => {
+    await document.fonts.load('14px "JetBrains Mono Variable"', "0. ");
     const root = document.documentElement;
     const style = root.getAttribute("style");
     const gutter = (sans: string) => {
@@ -106,8 +122,8 @@ describe("applyAppearanceFontVariables", () => {
       }
     };
     try {
-      // `0. ` in a 14px monospace font is about 25px, past the 20px default.
-      expect(gutter("monospace")).toBeGreaterThan(24);
+      // Use the bundled face: system monospace metrics vary across operating systems.
+      expect(gutter("JetBrains Mono Variable")).toBeGreaterThan(20);
       expect(gutter("sans-serif")).toBe(20);
     } finally {
       if (style === null) root.removeAttribute("style");
