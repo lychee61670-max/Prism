@@ -89,6 +89,7 @@ import {
   type ThreadId,
   ProviderInteractionMode,
   resolveIdleCompaction,
+  resolveProjectProviderInstanceEnabled,
   RuntimeMode,
 } from "@t3tools/contracts";
 import {
@@ -3865,6 +3866,13 @@ export default function ChatView(props: ChatViewProps) {
                                   key={routeThreadKey}
                                   environmentId={environmentId}
                                   providersByEnvironment={providersByEnvironment}
+                                  projectProviderEnabled={(instanceId) =>
+                                    resolveProjectProviderInstanceEnabled(
+                                      settings,
+                                      activeThreadProjectId ?? null,
+                                      instanceId,
+                                    )
+                                  }
                                   onExecute={runLocalPlan}
                                 />
                               </div>

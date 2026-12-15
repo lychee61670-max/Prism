@@ -56,12 +56,14 @@ describe("local plan execution", () => {
                   [
                     provider(ollama, "Ollama", "qwen-coder"),
                     provider(mlx, "Codex", "gpt", "codex"),
+                    provider(mlx, "Disabled local provider", "disabled-model"),
                   ],
                 ],
                 [peer, [provider(mlx, "MLX-LM", "qwen-coder")]],
                 [other, [provider(mlx, "LM Studio", "qwen-coder")]],
               ])
             }
+            projectProviderEnabled={(instanceId) => instanceId !== mlx}
             onCancel={vi.fn()}
             onExecute={onExecute}
           />
@@ -74,6 +76,9 @@ describe("local plan execution", () => {
 
     await userEvent.click(screen.getByRole("combobox", { name: "Local model" }));
     await expect.element(page.getByRole("option", { name: "Codex · gpt" })).not.toBeInTheDocument();
+    await expect
+      .element(page.getByRole("option", { name: "Disabled local provider · disabled-model" }))
+      .not.toBeInTheDocument();
     await userEvent.click(page.getByRole("option", { name: "Ollama · qwen-coder" }));
     await expect.element(approve).toBeEnabled();
 

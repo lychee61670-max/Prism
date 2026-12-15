@@ -1,4 +1,4 @@
-import type { EnvironmentId, ServerProvider } from "@t3tools/contracts";
+import type { EnvironmentId, ProviderInstanceId, ServerProvider } from "@t3tools/contracts";
 import { T, useGT } from "gt-react";
 import { useRef, useState } from "react";
 
@@ -20,6 +20,7 @@ import { localPlanModels, type LocalPlanTarget } from "./localPlanExecution";
 interface LocalPlanExecutionProps {
   readonly environmentId: EnvironmentId;
   readonly providersByEnvironment: ReadonlyMap<EnvironmentId, ReadonlyArray<ServerProvider>>;
+  readonly projectProviderEnabled: (instanceId: ProviderInstanceId) => boolean;
   readonly onExecute: (target: LocalPlanTarget) => Promise<void>;
 }
 
@@ -72,6 +73,7 @@ export function LocalPlanExecutionForm({
   environmentId,
   links,
   providersByEnvironment,
+  projectProviderEnabled,
   onExecute,
   onCancel,
 }: LocalPlanExecutionProps & {
@@ -93,7 +95,12 @@ export function LocalPlanExecutionForm({
     environments.some(({ value }) => value === selectedEnvironment)
       ? localPlanModels(providersByEnvironment.get(selectedEnvironment) ?? [])
       : []
-  ).map((model) => ({ ...model, value: JSON.stringify([model.providerInstanceId, model.model]) }));
+  )
+    .filter(
+      ({ providerInstanceId }) =>
+        selectedEnvironment !== environmentId || projectProviderEnabled(providerInstanceId),
+    )
+    .map((model) => ({ ...model, value: JSON.stringify([model.providerInstanceId, model.model]) }));
   const selected = models.find(({ value }) => value === selectedModel);
 
   async function execute() {
