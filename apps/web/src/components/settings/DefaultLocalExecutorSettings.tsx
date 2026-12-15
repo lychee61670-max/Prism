@@ -1,9 +1,11 @@
 import { useGT } from "gt-react";
-import { localPlanModels } from "../chat/localPlanExecution";
+import { isDelegationTargetAvailable, localPlanModels } from "../chat/localPlanExecution";
 import { useEnvironmentIdentities, useEnvironmentProviders } from "../../state/environments";
+import { useDelegationPeerNames } from "../../state/peerLinks";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { useSearchableSetting } from "./settingsSearch";
 import { SettingsRow, SettingsSection } from "./settingsLayout";
+import { useSettingsScope } from "./SettingsScopeContext";
 import {
   useScopedSettings,
   useScopedSettingsMixed,
@@ -18,17 +20,26 @@ export function DefaultLocalExecutorSettings() {
   const updateSettings = useUpdateScopedSettings();
   const providers = useEnvironmentProviders();
   const identities = useEnvironmentIdentities();
-  const options = identities.flatMap(({ environmentId, label }) =>
-    localPlanModels(providers.get(environmentId) ?? []).map(({ label: modelLabel, ...model }) => ({
-      target: { environmentId, ...model },
-      label: `${label} · ${modelLabel}`,
-      value: JSON.stringify([environmentId, model.providerInstanceId, model.model]),
-    })),
-  );
+  const { connectedEnvironments } = useSettingsScope();
+  const delegationPeers = useDelegationPeerNames(connectedEnvironments);
+  const options = identities
+    .filter(({ environmentId }) =>
+      isDelegationTargetAvailable(environmentId, connectedEnvironments, delegationPeers),
+    )
+    .flatMap(({ environmentId, label }) =>
+      localPlanModels(providers.get(environmentId) ?? []).map(
+        ({ label: modelLabel, ...model }) => ({
+          target: { environmentId, ...model },
+          label: `${label} · ${modelLabel}`,
+          value: JSON.stringify([environmentId, model.providerInstanceId, model.model]),
+        }),
+      ),
+    );
   const selected =
     executor === null
       ? "off"
       : JSON.stringify([executor.environmentId, executor.providerInstanceId, executor.model]);
+  const selectedAvailable = options.some((item) => item.value === selected);
   return (
     <SettingsSection title={gt("Automatic local execution")}>
       <SettingsRow
@@ -55,7 +66,7 @@ export function DefaultLocalExecutorSettings() {
             </SelectTrigger>
             <SelectPopup>
               <SelectItem value="off">{gt("Off")}</SelectItem>
-              {executor !== null && !options.some((item) => item.value === selected) && (
+              {executor !== null && !selectedAvailable && (
                 <SelectItem value={selected} disabled>
                   {gt("Configured model unavailable")}
                 </SelectItem>
@@ -69,7 +80,7 @@ export function DefaultLocalExecutorSettings() {
           </Select>
         }
       />
-      {executor !== null && !mixed && (
+      {executor !== null && !mixed && selectedAvailable && (
         <SettingsRow
           serverScoped
           settingKeys={["defaultLocalExecutor"]}

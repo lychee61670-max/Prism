@@ -3,12 +3,30 @@ import {
   ProviderDriverKind,
   type EnvironmentId,
   type OrchestratorMcpDelegateTaskInput,
+  type PeerLinkName,
   type ProjectId,
   type ProviderInstanceId,
   type ServerProvider,
 } from "@t3tools/contracts";
 
 const LOCAL_DRIVER = ProviderDriverKind.make("local");
+
+export function isDelegationTargetAvailable(
+  target: EnvironmentId,
+  sources: ReadonlyArray<{ readonly environmentId: EnvironmentId }>,
+  peers: ReadonlyMap<EnvironmentId, ReadonlyArray<PeerLinkName>>,
+): boolean {
+  return (
+    sources.length > 0 &&
+    sources.every(
+      ({ environmentId }) =>
+        environmentId === target ||
+        peers
+          .get(environmentId)
+          ?.some((link) => link.environmentId === target && link.canDelegate === true),
+    )
+  );
+}
 
 export interface LocalPlanTarget {
   readonly environmentId: EnvironmentId;

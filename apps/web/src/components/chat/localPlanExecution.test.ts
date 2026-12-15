@@ -10,12 +10,36 @@ import * as Schema from "effect/Schema";
 import { expect, it } from "vite-plus/test";
 
 import {
+  isDelegationTargetAvailable,
   localPlanExecutionPrompt,
   localPlanModels,
   localPlanRemoteProjects,
 } from "./localPlanExecution";
 
 const decodeDelegateInput = Schema.decodeUnknownSync(OrchestratorMcpDelegateTaskInput);
+
+it("offers a default executor only when every selected server can delegate to it", () => {
+  const first = EnvironmentId.make("first");
+  const second = EnvironmentId.make("second");
+  const peer = EnvironmentId.make("peer");
+  const readOnly = EnvironmentId.make("read-only");
+  const peers = new Map([
+    [first, [{ environmentId: peer, label: "Peer", canDelegate: true }]],
+    [
+      second,
+      [
+        { environmentId: peer, label: "Peer", canDelegate: true },
+        { environmentId: readOnly, label: "Read-only", canDelegate: false },
+      ],
+    ],
+  ]);
+  const sources = [{ environmentId: first }, { environmentId: second }];
+  expect(isDelegationTargetAvailable(peer, sources, peers)).toBe(true);
+  expect(isDelegationTargetAvailable(readOnly, sources.slice(1), peers)).toBe(false);
+  expect(isDelegationTargetAvailable(EnvironmentId.make("unlinked"), sources, peers)).toBe(false);
+  expect(isDelegationTargetAvailable(first, sources, peers)).toBe(false);
+  expect(isDelegationTargetAvailable(first, sources.slice(0, 1), peers)).toBe(true);
+});
 
 it("maps only peers with one matching project for the source repository", () => {
   const source = {
