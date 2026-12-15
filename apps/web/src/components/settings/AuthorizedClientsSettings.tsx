@@ -50,6 +50,7 @@ import {
 } from "../ui/dialog";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { QRCodeSvg } from "../ui/qr-code";
+import { Radio, RadioGroup } from "../ui/radio-group";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { Button } from "../ui/button";
@@ -412,44 +413,28 @@ const PairingLinkListRow = memo(function PairingLinkListRow({
         >
           <div className="min-w-0 flex-1 space-y-3">
             {endpointCopyOptions.length > 1 ? (
-              <div
-                className="space-y-1.5"
-                role="radiogroup"
-                aria-label={gt("Endpoint the pairing QR code and URL use")}
-              >
+              <div className="space-y-1.5">
                 <p className="text-2xs text-muted-foreground/70">
                   <T>Reach this machine via</T>
                 </p>
-                {endpointCopyOptions.map((option) => {
-                  const isSelected = option.id === selectedQrOption?.id;
-                  return (
-                    <button
+                <RadioGroup
+                  aria-label={gt("Endpoint the pairing QR code and URL use")}
+                  value={selectedQrOption?.id ?? null}
+                  onValueChange={setQrEndpointId}
+                >
+                  {endpointCopyOptions.map((option) => (
+                    <label
                       key={option.id}
-                      type="button"
-                      role="radio"
-                      aria-checked={isSelected}
-                      className={cn(
-                        "flex w-full items-baseline gap-2 rounded-lg border px-2.5 py-1.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-                        isSelected
-                          ? "border-foreground/60 bg-muted/30"
-                          : "border-border/50 hover:bg-muted/20",
-                      )}
-                      onClick={() => setQrEndpointId(option.id)}
+                      className="flex cursor-pointer items-center gap-2 rounded-lg border px-2.5 py-1.5 hover:bg-accent/50"
                     >
-                      <span
-                        className={cn(
-                          "text-xs font-medium",
-                          isSelected ? "text-foreground" : "text-muted-foreground",
-                        )}
-                      >
-                        {option.label}
-                      </span>
+                      <Radio value={option.id} aria-label={option.label} />
+                      <span className="text-xs font-medium">{option.label}</span>
                       <span className="min-w-0 truncate text-2xs text-muted-foreground/70">
                         {option.detail}
                       </span>
-                    </button>
-                  );
-                })}
+                    </label>
+                  ))}
+                </RadioGroup>
               </div>
             ) : null}
             <div className="flex items-center gap-2 rounded-lg border border-border/60 bg-muted/30 px-2.5 py-1.5">
