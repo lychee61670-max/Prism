@@ -356,9 +356,10 @@ const make = Effect.gen(function* () {
         {
           projectId,
           title,
-          ...(input.isolation === "worktree"
-            ? { workspaceStrategy: { type: "worktree", baseRef: "HEAD", startFromOrigin: false } }
-            : {}),
+          workspaceStrategy:
+            input.isolation === "worktree"
+              ? { type: "worktree", baseRef: "HEAD", startFromOrigin: false }
+              : { type: "root" },
           modelSelection: { instanceId, model, ...(options === undefined ? {} : { options }) },
           ...(runtimeMode === undefined ? {} : { runtimeMode }),
           ...(interactionMode === undefined ? {} : { interactionMode }),

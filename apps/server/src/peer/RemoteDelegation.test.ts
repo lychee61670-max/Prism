@@ -36,6 +36,7 @@ import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 import * as Tracer from "effect/Tracer";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import { ChildProcessSpawner } from "effect/process";
 import * as TestClock from "effect/testing/TestClock";
 import type * as SqlClient from "effect/sql/SqlClient";
 import { McpSchema, McpServer } from "effect/ai";
@@ -244,8 +245,8 @@ const boxProjects: ReadonlyArray<Project> = [
   },
 ];
 
-const serveBox = (thread: BoxThread) => {
-  return servePeer(box, boxToolkitLayer(thread));
+const serveBox = (thread: BoxThread, defaultThreadEnvMode?: "worktree") => {
+  return servePeer(box, boxToolkitLayer(thread, defaultThreadEnvMode));
 };
 
 const boxRunId = RunId.make("run:box");
@@ -253,7 +254,7 @@ const boxLaterRunId = RunId.make("run:box-later");
 const boxQueuedRunId = RunId.make("run:box-queued");
 const continuationOf = (runId: RunId) => RunId.make(`${runId}:restarted`);
 
-const boxToolkitLayer = (thread: BoxThread) => {
+const boxToolkitLayer = (thread: BoxThread, defaultThreadEnvMode?: "worktree") => {
   const runId = boxRunId;
   const interrupts = new Set<string>();
   const shellOf = (threadId: ThreadId) =>
@@ -599,7 +600,18 @@ const boxToolkitLayer = (thread: BoxThread) => {
     Layer.provide(
       Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({ namedProjectsRoot: "/p" }),
     ),
-    Layer.provide(Layer.mock(GitVcsDriver.GitVcsDriver)({})),
+    Layer.provide(
+      Layer.mock(GitVcsDriver.GitVcsDriver)({
+        execute: () =>
+          Effect.succeed({
+            exitCode: ChildProcessSpawner.ExitCode(0),
+            stdout: "main\n",
+            stderr: "",
+            stdoutTruncated: false,
+            stderrTruncated: false,
+          }),
+      }),
+    ),
     Layer.provide(Layer.mock(SourceControlRepositoryService.SourceControlRepositoryService)({})),
     Layer.provide(
       ServerConfig.layerTest(process.cwd(), { prefix: "t3-remote-delegation-box-" }).pipe(
@@ -631,7 +643,7 @@ const boxToolkitLayer = (thread: BoxThread) => {
     ),
     Layer.provide(Layer.mock(ProjectCloneTracker.ProjectCloneTracker)({})),
     Layer.provide(Layer.mock(SecretRequests.SecretRequests)({})),
-    Layer.provide(ServerSettings.layerTest()),
+    Layer.provide(ServerSettings.layerTest({ defaultThreadEnvMode })),
     Layer.provide(NodeServices.layer),
   );
 };
@@ -1355,7 +1367,7 @@ it.effect(
     Effect.scoped(
       Effect.gen(function* () {
         const thread = yield* makeBoxThread;
-        const b = yield* serveBox(thread);
+        const b = yield* serveBox(thread, "worktree");
         const offers = yield* SubscriptionRef.make<
           ReadonlyArray<ProviderContinuationRequests.ProviderContinuationRequest>
         >([]);
@@ -1382,13 +1394,18 @@ it.effect(
         expect(accepted.isError).toBe(false);
         expect(yield* Ref.get(thread.launchedProject)).toBe(boxProject);
 
-        const workspaceTask = yield* a.call("delegate_task", {
-          task: "Use the spreadsheet app on the box to summarize local data.",
-          target: { environmentId: box.environmentId, projectId: otherProject },
-        });
-        expect(workspaceTask.isError).toBe(false);
-        expect(yield* Ref.get(thread.launchedProject)).toBe(otherProject);
-        expect((yield* Ref.get(thread.launchedWith))?.workspaceStrategy).toEqual({ type: "root" });
+        for (const isolation of [undefined, "shared"] as const) {
+          const workspaceTask = yield* a.call("delegate_task", {
+            task: "Use the spreadsheet app on the box to summarize local data.",
+            target: { environmentId: box.environmentId, projectId: otherProject },
+            ...(isolation === undefined ? {} : { isolation }),
+          });
+          expect(workspaceTask.isError).toBe(false);
+          expect(yield* Ref.get(thread.launchedProject)).toBe(otherProject);
+          expect((yield* Ref.get(thread.launchedWith))?.workspaceStrategy).toEqual({
+            type: "root",
+          });
+        }
       }),
     ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );
