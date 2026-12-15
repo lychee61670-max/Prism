@@ -724,16 +724,16 @@ export function makeProviderSettingsSchema<const Fields extends Schema.Struct.Fi
 }
 
 const CODEX_LOCAL_WIRE_APIS = [
-  { value: "chat", label: "Chat Completions (/v1/chat/completions)" },
   { value: "responses", label: "Responses (/v1/responses)" },
+  { value: "chat", label: "Chat Completions (/v1/chat/completions)" },
 ] as const;
 export const CodexLocalWireApi = Schema.Literals(CODEX_LOCAL_WIRE_APIS.map((item) => item.value));
 export type CodexLocalWireApi = typeof CodexLocalWireApi.Type;
 
 export const CODEX_LOCAL_MODEL_PRESETS = [
-  { id: "ollama", label: "Ollama", baseUrl: "http://127.0.0.1:11434/v1", wireApi: "chat" },
-  { id: "lmstudio", label: "LM Studio", baseUrl: "http://127.0.0.1:1234/v1", wireApi: "chat" },
-  { id: "mlx", label: "MLX-LM", baseUrl: "http://127.0.0.1:8080/v1", wireApi: "chat" },
+  { id: "ollama", label: "Ollama", baseUrl: "http://127.0.0.1:11434/v1", wireApi: "responses" },
+  { id: "lmstudio", label: "LM Studio", baseUrl: "http://127.0.0.1:1234/v1", wireApi: "responses" },
+  { id: "mlx", label: "MLX-LM", baseUrl: "http://127.0.0.1:8080/v1", wireApi: "responses" },
 ] as const;
 
 export const CodexSettings = makeProviderSettingsSchema(
@@ -765,7 +765,7 @@ export const CodexSettings = makeProviderSettingsSchema(
       }),
     ),
     localWireApi: CodexLocalWireApi.pipe(
-      Schema.withDecodingDefault(Effect.succeed("chat" as const)),
+      Schema.withDecodingDefault(Effect.succeed("responses" as const)),
       Schema.annotateKey({
         title: "Local model API format",
         description:

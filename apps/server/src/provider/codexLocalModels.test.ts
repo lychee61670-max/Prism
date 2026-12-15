@@ -29,7 +29,7 @@ describe("codexLocalModels", () => {
     const args = codexLocalModelLaunchArgs(
       {
         localBaseUrl: "http://127.0.0.1:11434/v1/",
-        localWireApi: "chat",
+        localWireApi: "responses",
         localApiKey: "",
       },
       "--search",
@@ -40,7 +40,9 @@ describe("codexLocalModels", () => {
     expect(parsed).toContain(
       `model_providers.${CODEX_LOCAL_MODEL_PROVIDER_ID}.base_url="http://127.0.0.1:11434/v1"`,
     );
-    expect(parsed).toContain(`model_providers.${CODEX_LOCAL_MODEL_PROVIDER_ID}.wire_api="chat"`);
+    expect(parsed).toContain(
+      `model_providers.${CODEX_LOCAL_MODEL_PROVIDER_ID}.wire_api="responses"`,
+    );
     expect(parsed).toContain(
       `model_providers.${CODEX_LOCAL_MODEL_PROVIDER_ID}.requires_openai_auth=false`,
     );

@@ -45,7 +45,7 @@ export function codexLocalModelLaunchArgs(
   const baseUrl = normalizeCodexLocalBaseUrl(config.localBaseUrl);
   if (baseUrl === null) return launchArgs;
 
-  const wireApi = config.localWireApi === "responses" ? "responses" : "chat";
+  const wireApi = config.localWireApi === "chat" ? "chat" : "responses";
   const apiKey = resolveCodexLocalApiKey(config.localApiKey);
   const overrides = [
     `model_provider=${JSON.stringify(CODEX_LOCAL_MODEL_PROVIDER_ID)}`,
