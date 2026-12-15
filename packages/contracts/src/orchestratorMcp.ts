@@ -181,35 +181,48 @@ const OrchestratorMcpPlanStep = Schema.Struct({
   attempts: PositiveInt,
 });
 
+const OrchestratorMcpDelegateTarget = OrchestratorMcpTarget.mapFields((fields) => ({
+  ...fields,
+  providerInstanceId: Schema.optional(ProviderInstanceId),
+  driverKind: Schema.optional(ProviderDriverKind),
+  options: Schema.optional(
+    OrchestratorMcpTargetOptions.annotate({
+      description: "Overrides; [] or {} clears.",
+    }),
+  ),
+  environmentId: Schema.optional(EnvironmentId),
+  projectId: Schema.optional(ProjectId.annotate({ description: "Default: matching repo." })),
+}));
+
 export const OrchestratorMcpDelegateTaskInput = Schema.Struct({
   task: OrchestratorMcpPrompt,
   planStep: Schema.optional(OrchestratorMcpPlanStep),
   // Some providers send the whole target object as JSON text.
   target: Schema.optional(
-    Schema.Union([OrchestratorMcpTarget, Schema.fromJsonString(OrchestratorMcpTarget)]),
+    Schema.Union([
+      OrchestratorMcpDelegateTarget,
+      Schema.fromJsonString(OrchestratorMcpDelegateTarget),
+    ]),
   ),
   title: Schema.optional(OrchestratorMcpTitle),
   role: Schema.optional(OrchestratorMcpTaskRole),
   isolation: Schema.optional(
     Schema.Literals(["shared", "worktree"]).annotate({
-      description:
-        "'shared' (default): parent checkout. 'worktree': new prepared checkout from the parent commit, for a separate checkout or PR per child. Uncommitted edits stay out.",
+      description: "Worktree: parent commit only. Default: shared.",
     }),
   ),
   mode: Schema.optional(
     Schema.Literals(["async", "wait"]).annotate({
-      description:
-        "Default 'async'. 'wait' only if this turn needs the result. A question or approval ends the wait.",
+      description: "Async default; questions/approvals end wait.",
     }),
   ),
   timeoutMs: Schema.optional(Schema.Finite).annotate({
-    description: "Mode 'wait' only. At most 45 s. A timeout does not cancel the child.",
+    description: "Wait ≤45s; child continues.",
   }),
   clientRequestId: Schema.optional(OrchestratorMcpClientRequestId),
   runtimeMode: Schema.optional(
     OrchestratorMcpRuntimeMode.annotate({
-      description:
-        "Omit unless the user asks for a supervised child. Narrow modes pause for human approval, not read-only. Above yours is rejected.",
+      description: "User-requested supervision only.",
     }),
   ),
   interactionMode: Schema.optional(OrchestratorMcpInteractionMode),

@@ -87,8 +87,7 @@ const OrchestratorCapabilitiesTool = Tool.make("orchestrator_capabilities", {
   .annotate(Tool.Idempotent, true);
 
 const DelegateTaskTool = Tool.make("delegate_task", {
-  description:
-    "Start one child agent with a self-contained `task` and optional structured `planStep`. No parent history. For multiple independent attempts, start one child per attempt with `isolation:'worktree'` and distinct request IDs. Keep `taskId` for `task_status` and `task_cancel`. Do not include secrets.",
+  description: "Start a child without chat history. Self-contained task, no secrets. Save taskId.",
   parameters: OrchestratorMcpDelegateTaskInput,
   success: OrchestratorMcpDelegateTaskResult,
   failure: OrchestratorMcpFailure,
