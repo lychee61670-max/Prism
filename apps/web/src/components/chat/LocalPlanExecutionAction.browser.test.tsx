@@ -1,5 +1,6 @@
 import {
   EnvironmentId,
+  ProjectId,
   ProviderDriverKind,
   ProviderInstanceId,
   type ServerProvider,
@@ -16,6 +17,8 @@ const home = EnvironmentId.make("home");
 const peer = EnvironmentId.make("peer");
 const other = EnvironmentId.make("not-linked");
 const readOnly = EnvironmentId.make("read-only");
+const missingProject = EnvironmentId.make("missing-project");
+const peerProject = ProjectId.make("peer-project");
 const ollama = ProviderInstanceId.make("ollama");
 const mlx = ProviderInstanceId.make("mlx");
 
@@ -62,6 +65,12 @@ describe("local plan execution", () => {
                 access: "read-only",
                 status: "reachable",
               },
+              {
+                environmentId: missingProject,
+                label: "No matching project",
+                access: "approval-required",
+                status: "reachable",
+              },
             ]}
             providersByEnvironment={
               new Map([
@@ -79,6 +88,13 @@ describe("local plan execution", () => {
               ])
             }
             projectProviderEnabled={(instanceId) => instanceId !== mlx}
+            remoteProjects={
+              new Map([
+                [peer, peerProject],
+                [readOnly, peerProject],
+              ])
+            }
+            remoteProviderEnabled={() => true}
             onCancel={vi.fn()}
             onExecute={onExecute}
           />
@@ -101,6 +117,9 @@ describe("local plan execution", () => {
     await expect
       .element(page.getByRole("option", { name: "Read-only Mac" }))
       .not.toBeInTheDocument();
+    await expect
+      .element(page.getByRole("option", { name: "No matching project" }))
+      .not.toBeInTheDocument();
     await vi.waitFor(() => expect(page.getByRole("option").elements()).toHaveLength(2));
     await userEvent.click(page.getByRole("option", { name: "Studio Mac" }));
     await expect.element(approve).toBeDisabled();
@@ -109,6 +128,7 @@ describe("local plan execution", () => {
     await userEvent.click(approve);
     expect(onExecute).toHaveBeenCalledExactlyOnceWith({
       environmentId: peer,
+      projectId: peerProject,
       providerInstanceId: mlx,
       model: "qwen-coder",
     });

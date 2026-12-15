@@ -3865,6 +3865,7 @@ export default function ChatView(props: ChatViewProps) {
                                 <LocalPlanExecutionAction
                                   key={routeThreadKey}
                                   environmentId={environmentId}
+                                  project={activeProject}
                                   providersByEnvironment={providersByEnvironment}
                                   projectProviderEnabled={(instanceId) =>
                                     resolveProjectProviderInstanceEnabled(

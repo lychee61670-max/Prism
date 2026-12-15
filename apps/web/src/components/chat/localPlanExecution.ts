@@ -3,6 +3,7 @@ import {
   ProviderDriverKind,
   type EnvironmentId,
   type OrchestratorMcpDelegateTaskInput,
+  type ProjectId,
   type ProviderInstanceId,
   type ServerProvider,
 } from "@t3tools/contracts";
@@ -11,8 +12,35 @@ const LOCAL_DRIVER = ProviderDriverKind.make("local");
 
 export interface LocalPlanTarget {
   readonly environmentId: EnvironmentId;
+  readonly projectId?: ProjectId;
   readonly providerInstanceId: ProviderInstanceId;
   readonly model: string;
+}
+
+interface LocalPlanProject {
+  readonly environmentId: EnvironmentId;
+  readonly id: ProjectId;
+  readonly repositoryIdentity?: { readonly canonicalKey: string } | null;
+}
+
+export function localPlanRemoteProjects(
+  source: LocalPlanProject | null,
+  projects: ReadonlyArray<LocalPlanProject>,
+): ReadonlyMap<EnvironmentId, ProjectId> {
+  const key = source?.repositoryIdentity?.canonicalKey;
+  const matches = new Map<EnvironmentId, ProjectId | null>();
+  if (key === undefined) return new Map();
+  for (const project of projects) {
+    if (
+      project.environmentId === source?.environmentId ||
+      project.repositoryIdentity?.canonicalKey !== key
+    )
+      continue;
+    matches.set(project.environmentId, matches.has(project.environmentId) ? null : project.id);
+  }
+  return new Map(
+    [...matches].flatMap(([environmentId, id]) => (id === null ? [] : [[environmentId, id]])),
+  );
 }
 
 export function localPlanModels(providers: ReadonlyArray<ServerProvider>) {

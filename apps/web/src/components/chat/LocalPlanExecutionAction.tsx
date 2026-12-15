@@ -1,8 +1,11 @@
 import { useAtomValue } from "@effect/atom-react";
 import {
   AuthAccessReadScope,
+  resolveProjectProviderInstanceEnabled,
   type EnvironmentId,
+  type OrchestrationProjectShell,
   type PeerLinkSummary,
+  type ProjectId,
   type ProviderInstanceId,
   type ServerProvider,
 } from "@t3tools/contracts";
@@ -10,6 +13,7 @@ import { T, useGT } from "gt-react";
 import { useRef, useState } from "react";
 
 import { useEnvironmentIdentities } from "../../state/environments";
+import { useProjects, useServerConfigs } from "../../state/entities";
 import { offersLinkedEnvironmentsAtom, peerLinkEnvironment } from "../../state/peerLinks";
 import { useEnvironmentQuery } from "../../state/query";
 import { useEnvironmentScope } from "../../state/session";
@@ -25,7 +29,11 @@ import {
   DialogTrigger,
 } from "../ui/dialog";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
-import { localPlanModels, type LocalPlanTarget } from "./localPlanExecution";
+import {
+  localPlanModels,
+  localPlanRemoteProjects,
+  type LocalPlanTarget,
+} from "./localPlanExecution";
 
 interface LocalPlanExecutionProps {
   readonly environmentId: EnvironmentId;
@@ -36,7 +44,15 @@ interface LocalPlanExecutionProps {
 
 type LocalPlanLink = Pick<PeerLinkSummary, "environmentId" | "label" | "access" | "status">;
 
-export function LocalPlanExecutionAction(props: LocalPlanExecutionProps) {
+type LocalPlanExecutionActionProps = LocalPlanExecutionProps & {
+  readonly project:
+    | (Pick<OrchestrationProjectShell, "id" | "repositoryIdentity"> & {
+        readonly environmentId: EnvironmentId;
+      })
+    | null;
+};
+
+export function LocalPlanExecutionAction(props: LocalPlanExecutionActionProps) {
   const [open, setOpen] = useState(false);
   const inFlight = useRef(false);
 
@@ -75,12 +91,14 @@ export function LocalPlanExecutionAction(props: LocalPlanExecutionProps) {
 }
 
 function LinkedPlanExecutionForm(
-  props: LocalPlanExecutionProps & { readonly onCancel: () => void },
+  props: LocalPlanExecutionActionProps & { readonly onCancel: () => void },
 ) {
   const environmentId = props.environmentId;
   const offered = useAtomValue(offersLinkedEnvironmentsAtom(environmentId));
   const canReadAccess = useEnvironmentScope(environmentId, AuthAccessReadScope);
   const identities = useEnvironmentIdentities();
+  const projects = useProjects();
+  const configs = useServerConfigs();
   const links = useEnvironmentQuery(
     offered && canReadAccess ? peerLinkEnvironment.list({ environmentId, input: {} }) : null,
   );
@@ -88,6 +106,14 @@ function LinkedPlanExecutionForm(
   return (
     <LocalPlanExecutionForm
       {...props}
+      remoteProjects={localPlanRemoteProjects(props.project, projects)}
+      remoteProviderEnabled={(environmentId, projectId, instanceId) => {
+        const settings = configs.get(environmentId)?.settings;
+        return (
+          settings !== undefined &&
+          resolveProjectProviderInstanceEnabled(settings, projectId, instanceId)
+        );
+      }}
       links={(links.data?.links ?? []).map((link) => ({
         ...link,
         label: names.get(link.environmentId) ?? link.label,
@@ -101,10 +127,18 @@ export function LocalPlanExecutionForm({
   links,
   providersByEnvironment,
   projectProviderEnabled,
+  remoteProjects,
+  remoteProviderEnabled,
   onExecute,
   onCancel,
 }: LocalPlanExecutionProps & {
   readonly links: ReadonlyArray<LocalPlanLink>;
+  readonly remoteProjects: ReadonlyMap<EnvironmentId, ProjectId>;
+  readonly remoteProviderEnabled: (
+    environmentId: EnvironmentId,
+    projectId: ProjectId,
+    instanceId: ProviderInstanceId,
+  ) => boolean;
   readonly onCancel: () => void;
 }) {
   const gt = useGT();
@@ -119,18 +153,22 @@ export function LocalPlanExecutionForm({
         (link) =>
           link.environmentId !== environmentId &&
           link.access !== "read-only" &&
-          link.status !== "expired",
+          link.status !== "expired" &&
+          remoteProjects.has(link.environmentId),
       )
       .map(({ environmentId: value, label }) => ({ value, label })),
   ];
+  const remoteProjectId = remoteProjects.get(selectedEnvironment);
   const models = (
     environments.some(({ value }) => value === selectedEnvironment)
       ? localPlanModels(providersByEnvironment.get(selectedEnvironment) ?? [])
       : []
   )
-    .filter(
-      ({ providerInstanceId }) =>
-        selectedEnvironment !== environmentId || projectProviderEnabled(providerInstanceId),
+    .filter(({ providerInstanceId }) =>
+      selectedEnvironment === environmentId
+        ? projectProviderEnabled(providerInstanceId)
+        : remoteProjectId !== undefined &&
+          remoteProviderEnabled(selectedEnvironment, remoteProjectId, providerInstanceId),
     )
     .map((model) => ({ ...model, value: JSON.stringify([model.providerInstanceId, model.model]) }));
   const selected = models.find(({ value }) => value === selectedModel);
@@ -142,6 +180,7 @@ export function LocalPlanExecutionForm({
     try {
       await onExecute({
         environmentId: selectedEnvironment,
+        ...(remoteProjectId === undefined ? {} : { projectId: remoteProjectId }),
         providerInstanceId: selected.providerInstanceId,
         model: selected.model,
       });
