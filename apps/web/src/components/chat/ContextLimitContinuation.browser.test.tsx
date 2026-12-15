@@ -1,8 +1,10 @@
 import { EnvironmentId, RunId, ThreadId } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
+import { GTProvider } from "gt-react";
 import { expect, it, vi } from "vite-plus/test";
 
 import { render } from "../../../test/render";
+import zh from "../../i18n/translations/zh.json";
 
 const useThreadRelationshipShells = vi.hoisted(() => vi.fn());
 vi.mock("../../state/entities", () => ({ useThreadRelationshipShells }));
@@ -41,4 +43,22 @@ it("offers the automatic continuation above the source composer, not a regular f
   );
   await screen.getByRole("button", { name: "Open Chat (continued)", exact: true }).click();
   expect(onOpenThread).toHaveBeenCalledExactlyOnceWith(continuation.id);
+
+  await screen.rerender(
+    <GTProvider
+      locale="zh"
+      translations={{
+        zh: {
+          e027e0afea246717: zh.e027e0afea246717,
+          ce591b4de647ecda: zh.ce591b4de647ecda,
+        },
+      }}
+    >
+      <ContextLimitContinuation
+        threadRef={{ environmentId: EnvironmentId.make("local"), threadId }}
+        onOpenThread={onOpenThread}
+      />
+    </GTProvider>,
+  );
+  await expect.element(screen.getByText("打开对话", { exact: true })).toBeVisible();
 });

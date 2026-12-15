@@ -28,7 +28,7 @@ export function ContextLimitContinuation(props: {
   return (
     <TimelineSystemDivider
       icon={ArrowRightIcon}
-      label={gt("Open chat")}
+      label={gt("Open chat", { $context: "verb, opens the automatic continuation chat" })}
       detail={continuation.title}
       actionLabel={gt("Open {title}", { title: continuation.title })}
       onAction={() => props.onOpenThread(continuation.id)}
