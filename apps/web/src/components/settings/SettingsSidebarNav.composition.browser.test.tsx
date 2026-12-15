@@ -1,6 +1,7 @@
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
+import "~/index.css";
 import { act, render } from "../../../test/render";
 import { SidebarProvider } from "../ui/sidebar";
 import { SettingsSidebarNav } from "./SettingsSidebarNav";
@@ -14,6 +15,7 @@ vi.mock("./useAvailableSettingsSearchItems", () => ({
 }));
 
 it("ignores composing keys in the search", async () => {
+  await page.viewport(1280, 800);
   await using screen = await render(
     <SidebarProvider defaultOpen>
       <SettingsSidebarNav pathname="/settings/general" />
@@ -53,6 +55,21 @@ function renderNav() {
     { router: "/settings/general" },
   );
 }
+
+it("clears the compact search and returns focus to the combobox", async () => {
+  await page.viewport(390, 800);
+  await using _screen = await renderNav();
+  await page.getByRole("button", { name: "Search settings" }).click();
+  const search = page.getByRole("combobox", { name: "Search settings" });
+  await expect.element(search).toHaveFocus();
+  await search.fill("theme");
+  await expect.element(search).toHaveAttribute("aria-expanded", "true");
+
+  await page.getByRole("button", { name: "Clear settings search" }).click();
+  await expect.element(search).toHaveValue("");
+  await expect.element(search).toHaveFocus();
+  await expect.element(search).toHaveAttribute("aria-expanded", "false");
+});
 
 it("opens search from the physical Slash and F keys on non-US layouts", async () => {
   await using _screen = await renderNav();
