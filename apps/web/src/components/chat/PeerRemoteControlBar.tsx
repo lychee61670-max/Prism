@@ -1,4 +1,8 @@
-import { type EnvironmentId, resolveEnvironmentMachineKind } from "@t3tools/contracts";
+import {
+  AuthProvidersManageScope,
+  type EnvironmentId,
+  resolveEnvironmentMachineKind,
+} from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { T, Var, useGT } from "gt-react";
 import {
@@ -42,6 +46,7 @@ import {
   useEnvironments,
   usePrimaryEnvironmentId,
 } from "~/state/environments";
+import { useEnvironmentScope } from "~/state/session";
 
 function formatPlatformTag(environment: EnvironmentPresentation, gt: ReturnType<typeof useGT>) {
   const os = environment.serverConfig?.environment.platform.os;
@@ -77,6 +82,7 @@ export function PeerRemoteControlBar({
     activeEnvironmentId,
     (settings) => settings.computerUseEnabled,
   );
+  const canManageProviders = useEnvironmentScope(activeEnvironmentId, AuthProvidersManageScope);
   const updateSettings = useUpdateEnvironmentSettings(activeEnvironmentId);
 
   // Only show the peer remote control strip when another Relay machine is paired
@@ -90,7 +96,9 @@ export function PeerRemoteControlBar({
   const canBrowseFiles =
     activeEnvironment !== null && environmentSupportsFilesystemList(activeEnvironment);
   const canUseComputerUse =
-    activeEnvironment !== null && environmentSupportsComputerUse(activeEnvironment);
+    canManageProviders &&
+    activeEnvironment !== null &&
+    environmentSupportsComputerUse(activeEnvironment);
 
   const activeLabel = activeEnvironment?.label ?? gt("This device");
   const activePhase = activeEnvironment?.connection.phase ?? "offline";
