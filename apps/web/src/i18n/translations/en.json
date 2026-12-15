@@ -3650,9 +3650,7 @@
   "a2e59f0aa24f024f": "Tokens: {value}",
   "75cbb8ddac8560ec": "Turns: {count}",
   "0561b072d17fdd41": "Loaded history only",
-  "c3eadb1e70143d65": "Context is the current model's reported memory usage. Token totals count reported model work across this conversation; cached input is already included.",
   "039b36c9ee589f68": "Input: {input} · Output: {output} · Cache reads: {cached} · Other: {other}",
-  "5223f085130ff5b2": "Turns count started requests, including interrupted or failed requests, and exclude queued or rewound requests.",
   "4753cd9fe27e203f": "Some usage is unavailable or earlier history is not loaded. Totals are lower bounds, not billing figures.",
   "0469747f4bb9caac": "{additions} additions, {deletions} deletions",
   "a0e0e2640219f1b0": "Choose a project",
@@ -12398,7 +12396,7 @@
     "This environment has no run with that link.",
     " ",
     {
-      "t": "button",
+      "t": "InlineButton",
       "i": 1,
       "c": "Back to the runs"
     }
@@ -12407,7 +12405,7 @@
     "A workflow ties agents, code, schedules and questions to you into one run that survives restarts. Write one under",
     " ",
     {
-      "t": "button",
+      "t": "InlineButton",
       "i": 1,
       "c": "Definitions"
     },
