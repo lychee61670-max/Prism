@@ -8,6 +8,8 @@ import { UNKNOWN_SOURCE_CONTROL_CLIENT } from "@t3tools/client-runtime/source-co
 import * as Schema from "effect/Schema";
 import { decodeMsg } from "gt-react";
 
+import german from "../../i18n/translations/de.json";
+import english from "../../i18n/translations/en.json";
 import {
   filterAvailableSettingsSearchItems,
   getSettingsSearchTargetScope,
@@ -133,6 +135,17 @@ describe("searchSettings", () => {
         .slice(0, 2)
         .map((item) => item.id),
     ).toEqual(["network-access", "connections-environment"]);
+  });
+
+  it("finds Environments by the German pairing keyword", () => {
+    const key = "3e48a5fec2ccd77b";
+    const translate = (message: string) => {
+      const source = decodeMsg(message);
+      return source === english[key] ? german[key] : source;
+    };
+    expect(
+      searchSettings("koppeln", SETTINGS_SEARCH_ITEMS, translate).map((item) => item.id),
+    ).toContain("connections-environment");
   });
 
   it("hides desktop-only settings from browser search", () => {
