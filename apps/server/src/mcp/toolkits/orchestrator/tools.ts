@@ -87,7 +87,7 @@ const OrchestratorCapabilitiesTool = Tool.make("orchestrator_capabilities", {
   .annotate(Tool.Idempotent, true);
 
 const DelegateTaskTool = Tool.make("delegate_task", {
-  description: "Start a child without chat history. Self-contained task, no secrets. Save taskId.",
+  description: "Start a child. Self-contained task, no secrets. Save taskId.",
   parameters: OrchestratorMcpDelegateTaskInput,
   success: OrchestratorMcpDelegateTaskResult,
   failure: OrchestratorMcpFailure,
