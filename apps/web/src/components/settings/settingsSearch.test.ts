@@ -12,6 +12,7 @@ import {
   filterAvailableSettingsSearchItems,
   getSettingsSearchTargetScope,
   getThreadAutoSettlementSearchAvailability,
+  hasComputerUseInSettingsScope,
   isSettingsSearchScopeAvailable,
   movedSettingsPath,
   searchSettings,
@@ -21,6 +22,7 @@ import {
   sourceControlHostSettingsSearchId,
   type SettingsSearchItem,
 } from "./settingsSearch";
+import { resolveSettingsScope } from "./settingsScope";
 
 const ITEMS: ReadonlyArray<SettingsSearchItem> = [
   {
@@ -185,6 +187,37 @@ describe("searchSettings", () => {
     });
     expect(available.some((item) => item.id === "mcp-computer-use")).toBe(supported);
   });
+
+  it.each([
+    { machine: "linux", primary: "mac", supported: false },
+    { machine: "mac", primary: "linux", supported: true },
+    { machine: undefined, primary: "linux", supported: false },
+    { machine: undefined, primary: "mac", supported: true },
+    { machine: "offline-mac", primary: "mac", supported: false },
+    { machine: "old-mac", primary: "mac", supported: false },
+  ])(
+    "follows the MCP page's host selection ($machine, primary $primary)",
+    ({ machine, primary, supported }) => {
+      const environments = (
+        [
+          { id: "linux", os: "linux", phase: "connected", mcpServerSettings: true },
+          { id: "mac", os: "darwin", phase: "connected", mcpServerSettings: true },
+          { id: "offline-mac", os: "darwin", phase: "offline", mcpServerSettings: true },
+          { id: "old-mac", os: "darwin", phase: "connected", mcpServerSettings: false },
+        ] as const
+      ).map(({ id, os, phase, mcpServerSettings }) => ({
+        environmentId: EnvironmentId.make(id),
+        label: id,
+        connection: { phase },
+        serverConfig: { environment: { platform: { os } }, mcpServerSettings },
+      }));
+      const search = { machine };
+      const scope = resolveSettingsScope(search, [], environments);
+      expect(
+        hasComputerUseInSettingsScope(search, scope, environments, EnvironmentId.make(primary)),
+      ).toBe(supported);
+    },
+  );
 
   it("finds linked environments on a remote host without local maintenance access", () => {
     const availability = {

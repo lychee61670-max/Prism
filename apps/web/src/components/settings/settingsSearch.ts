@@ -15,7 +15,8 @@ import { TYPOGRAPHY_ADVANCED_STORAGE_KEY } from "../../appearanceFonts";
 import { writeLocalStorageValue } from "../../hooks/useLocalStorage";
 import type { MessageResolver } from "../../i18n/messages";
 import { commandLabel } from "./KeybindingsSettings.logic";
-import type { ResolvedSettingsScope } from "./settingsScope";
+import type { ResolvedSettingsScope, SettingsScopeSearch } from "./settingsScope";
+import { selectSingleEnvironmentScope } from "./settingsScopeAxis";
 
 export type SettingsPath =
   | "/settings/projects"
@@ -1610,6 +1611,34 @@ interface AutoSettlementSearchEnvironment {
   readonly environmentId: EnvironmentId;
   readonly connection: { readonly phase: EnvironmentConnectionPhase };
   readonly serverConfig: object | null;
+}
+
+interface ComputerUseSearchEnvironment extends AutoSettlementSearchEnvironment {
+  readonly serverConfig: {
+    readonly mcpServerSettings?: boolean;
+    readonly environment: { readonly platform: { readonly os: string } };
+  } | null;
+}
+
+export function hasComputerUseInSettingsScope(
+  search: SettingsScopeSearch,
+  scope: ResolvedSettingsScope,
+  environments: readonly ComputerUseSearchEnvironment[],
+  primaryEnvironmentId: EnvironmentId | null,
+): boolean {
+  if (scope.kind === "unavailable") return false;
+  const { machine } = selectSingleEnvironmentScope(
+    search,
+    scope,
+    environments,
+    primaryEnvironmentId,
+  );
+  const selected = environments.find((environment) => environment.environmentId === machine);
+  return (
+    selected?.connection.phase === "connected" &&
+    selected.serverConfig?.mcpServerSettings === true &&
+    selected.serverConfig.environment.platform.os === "darwin"
+  );
 }
 
 export function getThreadAutoSettlementSearchAvailability(

@@ -11,8 +11,10 @@ import { useEnvironmentQuery } from "~/state/query";
 import { useEnvironmentScope } from "~/state/session";
 import { isWslSettingsRowVisible } from "./ConnectionsSettings.logic";
 import { isProviderSettingsEnvironmentAvailable } from "./ProviderSettingsPanel.logic";
+import { useSettingsScope } from "./SettingsScopeContext";
 import {
   filterAvailableSettingsSearchItems,
+  hasComputerUseInSettingsScope,
   getThreadAutoSettlementSearchAvailability,
 } from "./settingsSearch";
 
@@ -26,6 +28,8 @@ export function useHasSecretProvidersEnvironment() {
 
 export function useAvailableSettingsSearchItems() {
   const { environments } = useEnvironments();
+  const { search, scope } = useSettingsScope();
+  const primaryEnvironmentId = usePrimaryEnvironmentId();
   // Explicit booleans keep flags out of the filter cache so environment updates do not rebuild the list.
   const hasEnvironment =
     environments.some((environment) => environment.serverConfig !== null) === true;
@@ -56,15 +60,8 @@ export function useAvailableSettingsSearchItems() {
         environment.serverConfig.managedPolicy?.limits?.providers?.allowedDrivers === undefined,
     ) === true;
   const hasSecretProvidersEnvironment = useHasSecretProvidersEnvironment();
-  const hasComputerUseEnvironment = environments.some(
-    ({ connection, serverConfig }) =>
-      connection.phase === "connected" &&
-      serverConfig?.mcpServerSettings === true &&
-      serverConfig.environment.platform.os === "darwin",
-  );
   const hasThreadAutoSettlement =
     getThreadAutoSettlementSearchAvailability(environments).eligibleEnvironmentIds.length > 0;
-  const primaryEnvironmentId = usePrimaryEnvironmentId();
   const canMaintain = useEnvironmentScope(primaryEnvironmentId, AuthEnvironmentMaintainScope);
   const hasPeerLinkHost = usePeerLinkHosts().length > 0;
   const localEnvironmentDisabled = isLocalEnvironmentDisabled() === true;
@@ -88,7 +85,12 @@ export function useAvailableSettingsSearchItems() {
     hasPeerLinkHost,
     hasFastWorktreeCheckoutEnvironment,
     hasAgentFeedbackEnvironment,
-    hasComputerUseEnvironment,
+    hasComputerUseEnvironment: hasComputerUseInSettingsScope(
+      search,
+      scope,
+      environments,
+      primaryEnvironmentId,
+    ),
     hasTextGeneratorsEnvironment,
     hasPrimaryEnvironment: primaryEnvironmentId !== null,
     hasSecretProvidersEnvironment,
