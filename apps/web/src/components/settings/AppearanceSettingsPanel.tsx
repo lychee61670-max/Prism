@@ -47,14 +47,13 @@ const ENVIRONMENT_IDENTIFICATION_LABELS: Record<EnvironmentIdentificationMode, s
   none: msg("None"),
 };
 
-// The default "artwork" follows the running channel, so it is labeled as that channel's art,
-// or as "None" on Latest. The other channel's art is offered as a fixed choice.
+// Default artwork is the blueprint, except on Nightly which uses the night sky.
 function environmentIdentificationOptions(
   stageVariant: SidebarStageBackdropVariant | null,
 ): ReadonlyArray<readonly [EnvironmentIdentificationMode, string]> {
   if (stageVariant === "dev") {
     return [
-      ["artwork", msg("Dev artwork")],
+      ["artwork", msg("Artwork")],
       ["nightly-artwork", msg("Nightly artwork")],
       ["pill", msg("Version pill")],
       ["none", msg("None")],
@@ -131,7 +130,7 @@ export function AppearanceSettingsPanel() {
       ? gt("Only built-in themes show artwork, so this theme shows the version pill.")
       : gt("Only built-in themes show artwork.")
     : environmentStageVariant
-      ? gt("Choose how Dev and Nightly environments are identified.")
+      ? gt("Choose the artwork or version label shown in the sidebar header.")
       : gt("Show Dev or Nightly artwork in the sidebar header.");
   const glassOpacityRatio =
     (settings.glassOpacity - MIN_GLASS_OPACITY) / (MAX_GLASS_OPACITY - MIN_GLASS_OPACITY);

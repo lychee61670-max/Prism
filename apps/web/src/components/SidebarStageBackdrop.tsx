@@ -20,8 +20,8 @@ export function resolveSidebarStageBackdropVariant(
   if (mode !== "artwork") return null;
   const normalized = stageLabel.trim().toLowerCase();
   if (normalized === "nightly") return "nightly";
-  if (normalized === "dev") return "dev";
-  return null;
+  // Release builds use the same blueprint as development builds on every desktop platform.
+  return "dev";
 }
 
 export function resolveEnvironmentIdentificationPillLabel(

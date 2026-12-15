@@ -170,11 +170,11 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
    default stacks are mirrored in `appearanceFonts.ts`. */
 @theme {
   --font-sans:
-    -apple-system, BlinkMacSystemFont, "Inter Variable", "Segoe UI", "Microsoft YaHei UI",
-    "PingFang SC", system-ui, sans-serif;
+    "Inter Variable", "Noto Sans SC Variable", -apple-system, BlinkMacSystemFont, "Segoe UI",
+    "Microsoft YaHei UI", "PingFang SC", system-ui, sans-serif;
   --font-mono:
-    "SF Mono", "SFMono-Regular", Menlo, "Cascadia Mono", Consolas, "Liberation Mono", ui-monospace,
-    monospace;
+    "JetBrains Mono Variable", "Noto Sans SC Variable", "SF Mono", "SFMono-Regular", Menlo,
+    "Cascadia Mono", Consolas, "Liberation Mono", ui-monospace, monospace;
 }
 
 @theme inline {

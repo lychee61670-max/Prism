@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vite-plus/test";
 
+import "@fontsource-variable/inter";
+import "@fontsource-variable/noto-sans-sc/index.css";
+import "@fontsource-variable/jetbrains-mono/index.css";
 import "~/index.css";
-import { applyAppearanceFontVariables } from "./appearanceFonts";
+import {
+  applyAppearanceFontVariables,
+  DEFAULT_CODE_FONT_STACK,
+  DEFAULT_SANS_FONT_STACK,
+} from "./appearanceFonts";
 
 function renderedFontSize(style: (probe: HTMLElement) => void): string {
   const probe = document.createElement("div");
@@ -26,6 +33,25 @@ const touchComposerFontSize = () =>
   });
 
 describe("applyAppearanceFontVariables", () => {
+  it("loads bundled Latin, Chinese and code fonts without relying on installed system fonts", async () => {
+    for (const [family, text] of [
+      ["Inter Variable", "Relay"],
+      ["Noto Sans SC Variable", "蓝图设置新建对话"],
+      ["JetBrains Mono Variable", "const relay = 1;"],
+    ]) {
+      const faces = await document.fonts.load(`14px "${family}"`, text);
+      expect(faces.length).toBeGreaterThan(0);
+      expect(faces.every((face) => face.status === "loaded")).toBe(true);
+    }
+    const rootStyle = getComputedStyle(document.documentElement);
+    expect(rootStyle.getPropertyValue("--font-sans").replace(/\s+/g, " ").trim()).toBe(
+      DEFAULT_SANS_FONT_STACK,
+    );
+    expect(rootStyle.getPropertyValue("--font-mono").replace(/\s+/g, " ").trim()).toBe(
+      DEFAULT_CODE_FONT_STACK,
+    );
+  });
+
   it("sizes the composer from the interface size until fonts are set separately", () => {
     const root = document.documentElement;
     const style = root.getAttribute("style");
