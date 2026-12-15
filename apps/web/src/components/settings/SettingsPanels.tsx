@@ -43,7 +43,6 @@ import {
   HOSTED_APP_CHANNEL_LABEL,
 } from "../../branding";
 import { AboutVersionTitle } from "./AboutVersionTitle";
-import { openBeginnerGuide } from "../beginner/beginnerGuideBus";
 import { CliCommandSettingsRow } from "./CliCommandSettingsRow";
 import {
   canCheckForUpdate,
@@ -534,9 +533,6 @@ export function useSettingsRestore(onRestored?: () => void) {
       ? [gt("Environment identification")]
       : []),
     ...(settings.language !== DEFAULT_UNIFIED_SETTINGS.language ? [gt("Language")] : []),
-    ...(settings.showBeginnerHints !== DEFAULT_UNIFIED_SETTINGS.showBeginnerHints
-      ? [gt("Beginner guides & pre-action explanations")]
-      : []),
     ...(settings.timestampFormat !== DEFAULT_UNIFIED_SETTINGS.timestampFormat
       ? [gt("Time format")]
       : []),
@@ -724,7 +720,6 @@ export function useSettingsRestore(onRestored?: () => void) {
       effortDisplay: DEFAULT_UNIFIED_SETTINGS.effortDisplay,
       mathRenderingEnabled: DEFAULT_UNIFIED_SETTINGS.mathRenderingEnabled,
       language: DEFAULT_UNIFIED_SETTINGS.language,
-      showBeginnerHints: DEFAULT_UNIFIED_SETTINGS.showBeginnerHints,
       timestampFormat: DEFAULT_UNIFIED_SETTINGS.timestampFormat,
       notificationMode: DEFAULT_UNIFIED_SETTINGS.notificationMode,
       inAppNotificationsEnabled: DEFAULT_UNIFIED_SETTINGS.inAppNotificationsEnabled,
@@ -1187,46 +1182,6 @@ export function GeneralSettingsPanel() {
                 ))}
               </SelectPopup>
             </Select>
-          }
-        />
-        <SettingsRow
-          {...setting("beginner-hints")}
-          description={
-            <T>
-              Show zero-coding starter templates on the home screen and plain-language explanations
-              before Git, branch, and workspace actions.
-            </T>
-          }
-          resetAction={
-            settings.showBeginnerHints !== DEFAULT_UNIFIED_SETTINGS.showBeginnerHints ? (
-              <SettingResetButton
-                ariaLabel={gt("Reset beginner guides to default")}
-                onClick={() =>
-                  updateSettings({
-                    showBeginnerHints: DEFAULT_UNIFIED_SETTINGS.showBeginnerHints,
-                  })
-                }
-              />
-            ) : null
-          }
-          control={
-            <div className="flex items-center gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="xs"
-                onClick={() => openBeginnerGuide("start")}
-              >
-                <T>Open guide</T>
-              </Button>
-              <Switch
-                aria-label={gt("Beginner guides & pre-action explanations")}
-                checked={settings.showBeginnerHints}
-                onCheckedChange={(checked) =>
-                  updateSettings({ showBeginnerHints: Boolean(checked) })
-                }
-              />
-            </div>
           }
         />
         <SettingsRow

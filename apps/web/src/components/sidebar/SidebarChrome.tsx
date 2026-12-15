@@ -1,7 +1,6 @@
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
-  BookOpenIcon,
   ChartNoAxesColumnIcon,
   MonitorIcon,
   SettingsIcon,
@@ -12,7 +11,7 @@ import { memo } from "react";
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 
 import { useAtomValue } from "@effect/atom-react";
-import { useClientSettings, useEnvironmentIdentificationMode } from "../../hooks/useSettings";
+import { useEnvironmentIdentificationMode } from "../../hooks/useSettings";
 import { shortcutLabelForCommand } from "../../keybindings";
 import {
   navigateHistory,
@@ -51,7 +50,6 @@ import { SidebarThreadUndoNotice } from "./SidebarThreadUndoNotice";
 import { SidebarProviderUpdatePill } from "./SidebarProviderUpdatePill";
 import { SidebarUpdateArchitectureWarning, SidebarUpdatePill } from "./SidebarUpdatePill";
 import { PullRequestGlyph } from "~/components/pullRequest/pullRequestIcons";
-import { openBeginnerGuide } from "../beginner/beginnerGuideBus";
 import {
   environmentSupportsDesktopScreenshot,
   environmentSupportsFilesystemList,
@@ -217,12 +215,10 @@ function SidebarBrandMark({ onBackdrop }: { onBackdrop: boolean }) {
 function SidebarUtilityItem({
   icon,
   label,
-  hint,
   onClick,
 }: {
   icon: ReactNode;
   label: string;
-  hint?: string | undefined;
   onClick: () => void;
 }) {
   return (
@@ -235,10 +231,7 @@ function SidebarUtilityItem({
             </SidebarMenuButton>
           }
         />
-        <TooltipPopup side="top" className={hint ? "max-w-64 whitespace-normal" : undefined}>
-          <span className="block font-medium">{label}</span>
-          {hint ? <span className="mt-0.5 block text-2xs opacity-80">{hint}</span> : null}
-        </TooltipPopup>
+        <TooltipPopup side="top">{label}</TooltipPopup>
       </Tooltip>
     </SidebarMenuItem>
   );
@@ -258,7 +251,6 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
   const remoteHostToolsSupported = environments.some(
     (env) => environmentSupportsDesktopScreenshot(env) || environmentSupportsFilesystemList(env),
   );
-  const showBeginnerHints = useClientSettings((settings) => settings.showBeginnerHints);
   const closeMobileSidebar = () => {
     if (isMobile) {
       setOpenMobile(false);
@@ -285,11 +277,6 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
       setOpenMobile(false);
     }
     void navigate({ to: "/usage" });
-  };
-
-  const handleBeginnerGuideClick = () => {
-    closeMobileSidebar();
-    openBeginnerGuide("start");
   };
 
   const handleRemoteHostToolsClick = () => {
@@ -324,11 +311,6 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
             <SidebarUtilityItem
               icon={<PullRequestGlyph.pullRequest />}
               label={gt("Pull requests")}
-              hint={
-                showBeginnerHints
-                  ? gt("Review & merge requests (PR) waiting to be merged into the main version.")
-                  : undefined
-              }
               onClick={handlePullRequestsClick}
             />
           ) : null}
@@ -336,48 +318,21 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
             <SidebarUtilityItem
               icon={<IssueGlyph.issue />}
               label={gt("Issues", { $context: "sidebar link to the list of issues" })}
-              hint={
-                showBeginnerHints
-                  ? gt("Task and bug tracker linked to your online repository.")
-                  : undefined
-              }
               onClick={handleIssuesClick}
             />
           ) : null}
           <SidebarUtilityItem
             icon={<ChartNoAxesColumnIcon />}
             label={gt("Usage")}
-            hint={
-              showBeginnerHints
-                ? gt("View AI model token usage and subscription quotas.")
-                : undefined
-            }
             onClick={handleUsageClick}
           />
           {remoteHostToolsSupported ? (
             <SidebarUtilityItem
               icon={<MonitorIcon />}
               label={gt("Mac Desktop & System Folders")}
-              hint={
-                showBeginnerHints
-                  ? gt(
-                      "Capture a screenshot of your connected Mac desktop or browse its system folders.",
-                    )
-                  : undefined
-              }
               onClick={handleRemoteHostToolsClick}
             />
           ) : null}
-          <SidebarUtilityItem
-            icon={<BookOpenIcon />}
-            label={gt("Beginner feature guide")}
-            hint={
-              showBeginnerHints
-                ? gt("Plain-language guide to Git, branches, worktrees, PRs, and permissions.")
-                : undefined
-            }
-            onClick={handleBeginnerGuideClick}
-          />
         </>
       )}
       <SidebarThreadUndoNotice />

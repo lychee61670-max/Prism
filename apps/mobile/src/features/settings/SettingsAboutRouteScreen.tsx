@@ -143,18 +143,6 @@ function AppSettingsSection() {
         <Text className="text-lg text-foreground-muted">Hylexfonder</Text>
       </View>
       <SettingsRow
-        icon="questionmark.bubble"
-        label={gt("Beginner feature guide")}
-        onPress={() =>
-          Dialog.alert(
-            gt("Relay beginner guide"),
-            gt(
-              "• Git: tracks committed versions, not every file save.\n• Branch: a line of saved versions. Switching can change files in the current folder.\n• Worktree: a separate folder for a branch, sharing Git history. It is not a security sandbox.\n• Commit: saves included changes in local history without uploading.\n• Push / Pull: uploads commits or downloads newer ones.\n• Pull request (PR): proposes merging a branch. The target changes when merged.\n• Supervised mode: asks for actions requiring approval. Read-only or previously allowed actions may proceed without a prompt; provider behavior varies.",
-            ),
-          )
-        }
-      />
-      <SettingsRow
         icon="internaldrive"
         label={gt("Client Storage")}
         target="SettingsClientStorage"
