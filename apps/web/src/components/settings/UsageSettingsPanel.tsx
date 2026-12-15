@@ -1,4 +1,5 @@
 import type { ServerProvider } from "@t3tools/contracts";
+import { normalizeProviderAccentColor } from "@t3tools/client-runtime/state/provider-instance-display";
 import { formatAccountBalances, remainingPercent } from "@t3tools/shared/usageLimits";
 import { limitsNotice } from "@t3tools/shared/usageLimitsCopy";
 import { useGT, useMessages } from "gt-react";
@@ -8,6 +9,7 @@ import { usePrimarySettings } from "../../hooks/useSettings";
 import { useEnvironmentProviders } from "../../state/environments";
 import { formatUpcomingTimestamp } from "../../timestampFormat";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
+import { barColor, UsageQuotaTrack } from "../usage/UsageQuotaTrack";
 import { providerClients } from "./providerDriverMeta";
 import { useSettingsScope } from "./SettingsScopeContext";
 import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsLayout";
@@ -33,38 +35,59 @@ function ProviderUsageRows({ provider }: { readonly provider: ServerProvider }) 
       : gt("Usage data unavailable.");
   if (notice || !limits) return <SettingsRow title={notice} />;
 
+  const color = normalizeProviderAccentColor(provider.accentColor) ?? barColor(driver);
   return (
     <>
-      {limits.windows.map((window) => (
-        <SettingsRow
-          key={window.id}
-          title={
-            driver === "codex" && window.kind === "session" && window.windowDurationMins === 300
-              ? gt("5-hour quota")
-              : driver === "codex" && window.kind === "weekly"
-                ? gt("Weekly quota")
-                : window.label
-          }
-          description={
-            window.resetsAt && Date.parse(window.resetsAt) > now
-              ? gt("Resets {resetsAt}", {
-                  resetsAt: formatUpcomingTimestamp(
-                    window.resetsAt,
-                    timestampFormat,
-                    now,
-                    undefined,
-                    m,
-                  ),
-                })
-              : undefined
-          }
-          control={
-            <span className="text-sm font-medium tabular-nums">
-              {gt("{remaining}% left", { remaining: remainingPercent(window) })}
-            </span>
-          }
-        />
-      ))}
+      {limits.windows.map((window) => {
+        const label =
+          driver === "codex" && window.kind === "session" && window.windowDurationMins === 300
+            ? gt("5-hour quota")
+            : driver === "codex" && window.kind === "weekly"
+              ? gt("Weekly quota")
+              : window.label;
+        const remaining = remainingPercent(window);
+        const valueText = gt("{remaining}% left", { remaining });
+        return (
+          <SettingsRow
+            key={window.id}
+            title={label}
+            description={
+              window.resetsAt && Date.parse(window.resetsAt) > now
+                ? gt("Resets {resetsAt}", {
+                    resetsAt: formatUpcomingTimestamp(
+                      window.resetsAt,
+                      timestampFormat,
+                      now,
+                      undefined,
+                      m,
+                    ),
+                  })
+                : undefined
+            }
+            control={
+              <div className="flex w-full items-center gap-3">
+                <div
+                  className="w-40 min-w-0"
+                  role="meter"
+                  aria-label={label}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={remaining}
+                  aria-valuetext={valueText}
+                >
+                  <UsageQuotaTrack remaining={remaining} color={color} />
+                </div>
+                <span
+                  aria-hidden
+                  className="min-w-[5rem] shrink-0 text-end text-sm font-medium tabular-nums"
+                >
+                  {valueText}
+                </span>
+              </div>
+            }
+          />
+        );
+      })}
       {limits.balances ? (
         <SettingsRow
           title={gt("Account balance")}
