@@ -50,8 +50,18 @@ describe("local plan execution", () => {
           <LocalPlanExecutionForm
             environmentId={home}
             links={[
-              { environmentId: peer, label: "Studio Mac", access: "approval-required", status: "reachable" },
-              { environmentId: readOnly, label: "Read-only Mac", access: "read-only", status: "reachable" },
+              {
+                environmentId: peer,
+                label: "Studio Mac",
+                access: "approval-required",
+                status: "reachable",
+              },
+              {
+                environmentId: readOnly,
+                label: "Read-only Mac",
+                access: "read-only",
+                status: "reachable",
+              },
             ]}
             providersByEnvironment={
               new Map([
@@ -88,7 +98,9 @@ describe("local plan execution", () => {
     await expect.element(approve).toBeEnabled();
 
     await userEvent.click(screen.getByRole("combobox", { name: "Execution machine" }));
-    await expect.element(page.getByRole("option", { name: "Read-only Mac" })).not.toBeInTheDocument();
+    await expect
+      .element(page.getByRole("option", { name: "Read-only Mac" }))
+      .not.toBeInTheDocument();
     await vi.waitFor(() => expect(page.getByRole("option").elements()).toHaveLength(2));
     await userEvent.click(page.getByRole("option", { name: "Studio Mac" }));
     await expect.element(approve).toBeDisabled();
