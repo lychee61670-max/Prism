@@ -230,6 +230,8 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   desktopScreenshot: Schema.optionalKey(Schema.Boolean),
   /** Server supports `filesystem.listDirectory` for browsing host directories. */
   filesystemListDirectory: Schema.optionalKey(Schema.Boolean),
+  /** Server supports Computer Use desktop control (macOS and Windows hosts). */
+  computerUse: Schema.optionalKey(Schema.Boolean),
 });
 export type ExecutionEnvironmentCapabilities = typeof ExecutionEnvironmentCapabilities.Type;
 

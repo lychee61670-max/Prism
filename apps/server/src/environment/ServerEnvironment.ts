@@ -1,5 +1,6 @@
 import {
   EnvironmentId,
+  isComputerUsePlatform,
   ORCHESTRATION_PROTOCOL_VERSION,
   PROVIDER_SEND_TURN_MAX_FILE_BYTES,
   type ExecutionEnvironmentDescriptor,
@@ -243,6 +244,7 @@ export const make = Effect.gen(function* () {
       settledWorktreeCleanup: true,
       worktreesDirectory: true,
       ...(hostPlatform === "darwin" ? { fastWorktreeCheckout: true, desktopScreenshot: true } : {}),
+      ...(isComputerUsePlatform(hostPlatform) ? { computerUse: true } : {}),
       filesystemListDirectory: true,
       threadAutoSettlementScope: true,
       threadRestartContinuation: true,
