@@ -3,7 +3,6 @@ import {
   ArrowRightIcon,
   BookOpenIcon,
   ChartNoAxesColumnIcon,
-  ListTreeIcon,
   SettingsIcon,
 } from "lucide-react";
 import type { ReactNode } from "react";
@@ -274,11 +273,6 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
     void navigate({ to: "/usage" });
   };
 
-  const handleTaskSplitClick = () => {
-    closeMobileSidebar();
-    void navigate({ to: "/task-split" });
-  };
-
   const handleBeginnerGuideClick = () => {
     closeMobileSidebar();
     openBeginnerGuide("start");
@@ -306,16 +300,6 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
             icon={<SettingsIcon />}
             label={gt("Settings")}
             onClick={handleSettingsClick}
-          />
-          <SidebarUtilityItem
-            icon={<ListTreeIcon />}
-            label={gt("Task splitter")}
-            hint={
-              showBeginnerHints
-                ? gt("Split an assignment into sections and run different models in parallel.")
-                : undefined
-            }
-            onClick={handleTaskSplitClick}
           />
           {pullRequestsSupported ? (
             <SidebarUtilityItem

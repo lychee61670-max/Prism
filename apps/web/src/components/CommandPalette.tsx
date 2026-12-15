@@ -85,7 +85,6 @@ import {
   SquarePenIcon,
   TextSearchIcon,
   UserPlusIcon,
-  ListTreeIcon,
   WorkflowIcon,
 } from "lucide-react";
 import { openThreadFind } from "./chat/threadFindStore";
@@ -1767,26 +1766,6 @@ function OpenCommandPaletteDialog(props: {
       },
     });
   }
-
-  actionItems.push({
-    kind: "action",
-    value: "action:task-split",
-    searchTerms: [
-      "task",
-      "split",
-      "splitter",
-      "homework",
-      "assignment",
-      "sections",
-      "parallel",
-      "models",
-    ],
-    title: gt("Open task splitter"),
-    icon: <ListTreeIcon className={ITEM_ICON_CLASS} />,
-    run: async () => {
-      await navigate({ to: "/task-split" });
-    },
-  });
 
   actionItems.push({
     kind: "action",
