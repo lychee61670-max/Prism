@@ -6,6 +6,7 @@ import { openBeginnerGuide } from "./beginner/beginnerGuideBus";
 import { openRemoteHostTools } from "./remoteHost/remoteHostToolsBus";
 import { threadPullRequestLinkMode } from "@t3tools/client-runtime/thread-pull-request-compatibility";
 import { visibleThreadPullRequests } from "@t3tools/shared/threadPullRequests";
+import { threadDisplayTitle } from "@t3tools/client-runtime/operations";
 
 import {
   scopedThreadKey,
@@ -1510,7 +1511,11 @@ function OpenCommandPaletteDialog(props: {
         activeThreadReferenceCopyTarget.kind === "pull-request"
           ? gt("Copy PR link")
           : gt("Copy thread"),
-      description: activeThreadReferenceCopyTarget.description,
+      description:
+        activeThreadReferenceCopyTarget.kind === "thread" && activeThread
+          ? threadDisplayTitle(activeThread, messages) ||
+            activeThreadReferenceCopyTarget.description
+          : activeThreadReferenceCopyTarget.description,
       icon: <LinkIcon className={ITEM_ICON_CLASS} />,
       shortcutCommand: "thread.copyReference",
       run: copyActiveThreadReference,
