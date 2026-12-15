@@ -53,6 +53,7 @@ import {
   threadWithHistory,
   threadWithQuestion,
   type FakeDriver,
+  type FakeThread,
 } from "../../test/fakeEnvironment";
 import { act, fakeTimers, render } from "../../test/render";
 
@@ -1127,11 +1128,11 @@ it("opening Settings without a page event closes the composer model picker and p
 });
 
 it("uses the localized continuation title in the composer textbox label", async () => {
-  const thread = {
+  const thread: FakeThread = {
     ...threadWithHistory("continuation", 1),
     title: "深蓝演示 (continued)",
     forkedFrom: {
-      type: "run" as const,
+      type: "run",
       threadId: ThreadId.make("source-thread"),
       runId: RunId.make("source-run"),
       contextLimit: true,
