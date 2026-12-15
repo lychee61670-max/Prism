@@ -35,7 +35,7 @@ export function ConversationUsage({
     <Tooltip>
       <TooltipTrigger
         render={<div tabIndex={0} />}
-        className="mx-2 mb-1 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 rounded px-1 py-1 text-center text-2xs text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+        className="mx-2 mb-0.5 flex flex-wrap items-center justify-center gap-x-3 gap-y-0.5 rounded px-1 pt-0 pb-1 text-center text-2xs leading-tight text-muted-foreground/75 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
       >
         <span>{gt("Context: {value}", { value: contextValue })}</span>
         <span className="tabular-nums">{gt("Tokens: {value}", { value: tokens })}</span>
