@@ -75,8 +75,11 @@ it("shows meters for remaining quota, but not for account balances", async () =>
   await expect.element(session).toHaveAttribute("aria-valuenow", "72");
   await expect.element(session).toHaveAttribute("aria-valuetext", "72% left");
   await expect
-    .element(screen.getByRole("meter", { name: "Weekly quota" }))
-    .toHaveAttribute("aria-valuenow", "0");
+    .element(session.getByTestId("quota-arc"))
+    .toHaveAttribute("stroke-dasharray", "72 100");
+  const weekly = screen.getByRole("meter", { name: "Weekly quota" });
+  await expect.element(weekly).toHaveAttribute("aria-valuenow", "0");
+  await expect.element(weekly.getByTestId("quota-arc")).not.toBeInTheDocument();
   await expect.element(screen.getByText("CNY 12.34")).toBeVisible();
   await expect
     .element(screen.getByRole("meter", { name: "Account balance" }))

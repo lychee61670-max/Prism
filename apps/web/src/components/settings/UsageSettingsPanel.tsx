@@ -1,5 +1,4 @@
 import type { ServerProvider } from "@t3tools/contracts";
-import { normalizeProviderAccentColor } from "@t3tools/client-runtime/state/provider-instance-display";
 import { formatAccountBalances, remainingPercent } from "@t3tools/shared/usageLimits";
 import { limitsNotice } from "@t3tools/shared/usageLimitsCopy";
 import { useGT, useMessages } from "gt-react";
@@ -9,7 +8,6 @@ import { usePrimarySettings } from "../../hooks/useSettings";
 import { useEnvironmentProviders } from "../../state/environments";
 import { formatUpcomingTimestamp } from "../../timestampFormat";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
-import { barColor, UsageQuotaTrack } from "../usage/UsageQuotaTrack";
 import { providerClients } from "./providerDriverMeta";
 import { useSettingsScope } from "./SettingsScopeContext";
 import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsLayout";
@@ -35,7 +33,6 @@ function ProviderUsageRows({ provider }: { readonly provider: ServerProvider }) 
       : gt("Usage data unavailable.");
   if (notice || !limits) return <SettingsRow title={notice} />;
 
-  const color = normalizeProviderAccentColor(provider.accentColor) ?? barColor(driver);
   return (
     <>
       {limits.windows.map((window) => {
@@ -65,9 +62,9 @@ function ProviderUsageRows({ provider }: { readonly provider: ServerProvider }) 
                 : undefined
             }
             control={
-              <div className="flex w-full items-center gap-3">
+              <div className="flex items-center gap-2.5">
                 <div
-                  className="w-40 min-w-0"
+                  className="shrink-0"
                   role="meter"
                   aria-label={label}
                   aria-valuemin={0}
@@ -75,11 +72,26 @@ function ProviderUsageRows({ provider }: { readonly provider: ServerProvider }) 
                   aria-valuenow={remaining}
                   aria-valuetext={valueText}
                 >
-                  <UsageQuotaTrack remaining={remaining} color={color} />
+                  <svg aria-hidden viewBox="0 0 24 24" className="size-6 -rotate-90" fill="none">
+                    <circle cx="12" cy="12" r="9" strokeWidth="2" className="stroke-border" />
+                    {remaining > 0 ? (
+                      <circle
+                        data-testid="quota-arc"
+                        cx="12"
+                        cy="12"
+                        r="9"
+                        pathLength="100"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeDasharray={`${remaining} 100`}
+                        className="stroke-muted-foreground/65"
+                      />
+                    ) : null}
+                  </svg>
                 </div>
                 <span
                   aria-hidden
-                  className="min-w-[5rem] shrink-0 text-end text-sm font-medium tabular-nums"
+                  className="min-w-[5rem] text-end text-sm font-medium tabular-nums"
                 >
                   {valueText}
                 </span>
