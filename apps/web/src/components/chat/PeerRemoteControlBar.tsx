@@ -75,8 +75,7 @@ export function PeerRemoteControlBar({
 
   const activeEnvironment =
     environments.find((environment) => environment.environmentId === activeEnvironmentId) ?? null;
-  const isControllingRemote =
-    primaryEnvironmentId !== null && activeEnvironmentId !== primaryEnvironmentId;
+  const isControllingRemote = activeEnvironmentId !== primaryEnvironmentId;
 
   const computerUseEnabled = useEnvironmentSettings(
     activeEnvironmentId,
