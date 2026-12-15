@@ -65,6 +65,7 @@ import {
 } from "./ProviderSettingsForm";
 import { ProviderModelsSection } from "./ProviderModelsSection";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
+import { providerSettingsDisplayName } from "./providerDriverMeta";
 import { ProviderAccentColorPicker } from "./ProviderAccentColorPicker";
 import { RedactedSensitiveText } from "./RedactedSensitiveText";
 import { SettingResetButton, SettingsRow, SettingsSection } from "./settingsLayout";
@@ -855,8 +856,18 @@ export function ProviderInstanceCard({
       ? onInstallRecommended
       : onRunUpdate;
   const urlAuthAction = liveProvider?.auth.action;
-  const displayName =
-    instance.displayName?.trim() || driverOption?.label || String(instance.driver);
+  const driverLabel = providerSettingsDisplayName(
+    instance.driver,
+    undefined,
+    driverOption?.label || String(instance.driver),
+    m,
+  );
+  const displayName = providerSettingsDisplayName(
+    instance.driver,
+    instance.displayName,
+    driverLabel,
+    m,
+  );
   const accentColor = normalizeProviderAccentColor(instance.accentColor);
   const managedPolicy = useManagedPolicy(environmentId);
   const instanceLocks = managedInstanceLocks(managedPolicy, instance.driver, m);
@@ -1383,7 +1394,9 @@ export function ProviderInstanceCard({
                 className="min-w-0 flex-1 @min-[32rem]/settings-row:w-56"
                 value={instance.displayName ?? ""}
                 onCommit={updateDisplayName}
-                placeholder={driverOption?.label ?? gt("Instance label")}
+                placeholder={
+                  driverOption || instance.driver === "local" ? driverLabel : gt("Instance label")
+                }
                 spellCheck={false}
               />
             </div>

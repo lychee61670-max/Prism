@@ -153,6 +153,10 @@ export function resolveChatCanvasModel({
     topInset: detailsCardTopInset,
   });
   const detailsCardMode: ThreadPanelPresentation = detailsCardPlacement ? "inline" : "popover";
+  const bannerInsetEnd = Math.max(
+    layout.chat.insetEnd,
+    detailsCardInlineOpen && detailsCardPlacement ? container.width - detailsCardPlacement.x : 0,
+  );
   return {
     container,
     lane,
@@ -161,5 +165,6 @@ export function resolveChatCanvasModel({
     preferredDetailsCard,
     detailsCardPlacement,
     detailsCardMode,
+    bannerInsetEnd,
   };
 }

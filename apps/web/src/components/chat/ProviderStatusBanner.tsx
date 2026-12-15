@@ -112,7 +112,31 @@ export function getProviderStatusMessage(
   ) {
     return status.compatibilityAdvisory.message;
   }
-  if (status.message) return status.message;
+  if (status.message) {
+    if (status.driver === "codex" && !status.installed && status.status === "error") {
+      const startupFailure =
+        /^Could not start Codex CLI \(`(.+?)`\)\. Check Settings → Providers → Codex → Binary path on the server\. (Installing ChatGPT or Codex desktop may not add codex to PATH\.|Make sure the configured executable exists and can be run\.)$/.exec(
+          status.message,
+        );
+      if (startupFailure?.[1]) {
+        const binary = startupFailure[1];
+        return binary === "codex"
+          ? resolve(
+              msg(
+                "Could not start Codex CLI ({binary}). Check the server's Codex binary path in Settings → Agent Providers. Installing ChatGPT or Codex desktop may not add codex to PATH.",
+                { binary },
+              ),
+            )
+          : resolve(
+              msg(
+                "Could not start Codex CLI ({binary}). Check the server's Codex binary path in Settings → Agent Providers and make sure the configured executable can be run.",
+                { binary },
+              ),
+            );
+      }
+    }
+    return status.message;
+  }
   const providerName = status.displayName?.trim() || formatProviderDriverKindLabel(status.driver);
   if (!status.installed && hasProviderSetup(status)) {
     return resolve(
