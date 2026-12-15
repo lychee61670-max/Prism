@@ -283,7 +283,7 @@ export const LocalModelsDriver: ProviderDriver<LocalModelsSettings, LocalModelsD
         checkedAt: new Date().toISOString(),
         message: settings.enabled
           ? "Checking local model endpoint..."
-          : "Local Models is disabled in Prism settings.",
+          : "Local Models is disabled in Relay settings.",
         models: customModelsToServerModels(settings.customModels, new Set()),
         slashCommands: [],
         skills: [],
@@ -300,7 +300,7 @@ export const LocalModelsDriver: ProviderDriver<LocalModelsSettings, LocalModelsD
           status: "disabled",
           auth: { status: "unknown" },
           checkedAt,
-          message: "Local Models is disabled in Prism settings.",
+          message: "Local Models is disabled in Relay settings.",
           models: [],
           slashCommands: [],
           skills: [],

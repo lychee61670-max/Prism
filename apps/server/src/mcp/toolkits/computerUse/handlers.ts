@@ -15,7 +15,7 @@ const requireComputerUseAccess = Effect.gen(function* () {
     return yield* new ComputerUseToolError({
       code: "disabled",
       message:
-        "Computer Use is disabled. Enable 'Mac Computer Use' in Prism Settings -> MCP Servers to allow agents to view and control your Mac.",
+        "Computer Use is disabled. Enable 'Mac Computer Use' in Relay Settings -> MCP Servers to allow agents to view and control your Mac.",
     });
   }
   return scope;

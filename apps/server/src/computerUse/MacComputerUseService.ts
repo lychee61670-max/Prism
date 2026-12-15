@@ -457,10 +457,10 @@ if (!$.AXIsProcessTrusted()) {
 `;
 
 const ACCESSIBILITY_DENIED_MESSAGE =
-  "macOS Accessibility permission is required to control mouse and keyboard. Grant permission to Prism (or your terminal) in System Settings -> Privacy & Security -> Accessibility.";
+  "macOS Accessibility permission is required to control mouse and keyboard. Grant permission to Relay (or your terminal) in System Settings -> Privacy & Security -> Accessibility.";
 
 const SCREEN_RECORDING_DENIED_MESSAGE =
-  "macOS Screen Recording permission is required to capture screenshots. Grant permission to Prism (or your terminal) in System Settings -> Privacy & Security -> Screen Recording.";
+  "macOS Screen Recording permission is required to capture screenshots. Grant permission to Relay (or your terminal) in System Settings -> Privacy & Security -> Screen Recording.";
 
 export const makeMacComputerUseService = (): ComputerUseServiceShape => {
   const lastScreenshots = new Map<string, LastScreenshotBounds>();
