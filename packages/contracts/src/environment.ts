@@ -226,6 +226,10 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   issueLinkedThreads: Schema.optionalKey(Schema.Boolean),
   /** Keeps more than one account per standalone issue tracker; older servers keep one. */
   issueTrackerAccounts: Schema.optionalKey(Schema.Boolean),
+  /** Server supports `server.captureDesktopScreenshot` (macOS hosts). */
+  desktopScreenshot: Schema.optionalKey(Schema.Boolean),
+  /** Server supports `filesystem.listDirectory` for browsing host directories. */
+  filesystemListDirectory: Schema.optionalKey(Schema.Boolean),
 });
 export type ExecutionEnvironmentCapabilities = typeof ExecutionEnvironmentCapabilities.Type;
 

@@ -11,10 +11,14 @@ import * as Path from "effect/Path";
 import * as RcMap from "effect/RcMap";
 import * as Schema from "effect/Schema";
 
-import type {
-  FilesystemBrowseInput,
-  FilesystemBrowseResult,
-  ProjectEntry,
+import {
+  FilesystemListDirectoryError,
+  type FilesystemBrowseInput,
+  type FilesystemBrowseResult,
+  type FilesystemListDirectoryEntry,
+  type FilesystemListDirectoryInput,
+  type FilesystemListDirectoryResult,
+  type ProjectEntry,
   ProjectListEntriesInput,
   ProjectListEntriesResult,
   ProjectListIgnoredFilesInput,
@@ -102,6 +106,9 @@ export class WorkspaceEntries extends Context.Service<
     readonly browse: (
       input: FilesystemBrowseInput,
     ) => Effect.Effect<FilesystemBrowseResult, WorkspaceEntriesBrowseError>;
+    readonly listDirectory: (
+      input: FilesystemListDirectoryInput,
+    ) => Effect.Effect<FilesystemListDirectoryResult, FilesystemListDirectoryError>;
     readonly list: (
       input: ProjectListEntriesInput,
     ) => Effect.Effect<ProjectListEntriesResult, WorkspaceEntriesError>;
@@ -310,6 +317,135 @@ export const make = Effect.gen(function* () {
       };
     },
   );
+
+  const LIST_DIRECTORY_MAX_ENTRIES = 500;
+  const LIST_DIRECTORY_STAT_CONCURRENCY = 16;
+
+  const listDirectory: WorkspaceEntries["Service"]["listDirectory"] = Effect.fn(
+    "WorkspaceEntries.listDirectory",
+  )(function* (input) {
+    const homePath = yield* HostProcess.HomeDirectory;
+    const requested = input.path?.trim();
+    const resolvedPath =
+      !requested || requested === "~"
+        ? path.resolve(homePath)
+        : path.resolve(expandHomePath(requested, homePath));
+
+    const targetStat = yield* Effect.tryPromise({
+      try: () => NodeFSP.stat(resolvedPath),
+      catch: (cause) => {
+        const code = (cause as NodeJS.ErrnoException | undefined)?.code;
+        const failure =
+          code === "ENOENT"
+            ? "path_not_found"
+            : code === "EACCES" || code === "EPERM"
+              ? "permission_denied"
+              : "read_directory_failed";
+        return new FilesystemListDirectoryError({
+          path: resolvedPath,
+          failure,
+          cause,
+        });
+      },
+    });
+
+    if (!targetStat.isDirectory()) {
+      return yield* new FilesystemListDirectoryError({
+        path: resolvedPath,
+        failure: "not_a_directory",
+        message: `'${resolvedPath}' is not a directory.`,
+      });
+    }
+
+    const dirents = yield* Effect.tryPromise({
+      try: () => NodeFSP.readdir(resolvedPath, { withFileTypes: true }),
+      catch: (cause) => {
+        const code = (cause as NodeJS.ErrnoException | undefined)?.code;
+        const failure =
+          code === "ENOENT"
+            ? "path_not_found"
+            : code === "EACCES" || code === "EPERM"
+              ? "permission_denied"
+              : "read_directory_failed";
+        return new FilesystemListDirectoryError({
+          path: resolvedPath,
+          failure,
+          cause,
+        });
+      },
+    });
+
+    const includeHidden = input.includeHidden === true;
+    const rawEntries = dirents
+      .filter((dirent) => includeHidden || !dirent.name.startsWith("."))
+      .map((dirent) => {
+        const kind: FilesystemListDirectoryEntry["kind"] = dirent.isDirectory()
+          ? "directory"
+          : dirent.isFile()
+            ? "file"
+            : dirent.isSymbolicLink()
+              ? "symlink"
+              : "other";
+        return {
+          name: dirent.name,
+          fullPath: path.join(resolvedPath, dirent.name),
+          kind,
+        };
+      });
+
+    rawEntries.sort((left, right) => {
+      const leftRank = left.kind === "directory" ? 0 : 1;
+      const rightRank = right.kind === "directory" ? 0 : 1;
+      if (leftRank !== rightRank) return leftRank - rightRank;
+      return left.name.localeCompare(right.name, undefined, { numeric: true, sensitivity: "base" });
+    });
+
+    const truncated = rawEntries.length > LIST_DIRECTORY_MAX_ENTRIES;
+    const capped = truncated ? rawEntries.slice(0, LIST_DIRECTORY_MAX_ENTRIES) : rawEntries;
+
+    const entries = yield* Effect.forEach(
+      capped,
+      (entry) =>
+        Effect.promise(async (): Promise<FilesystemListDirectoryEntry> => {
+          try {
+            const stats =
+              entry.kind === "symlink"
+                ? await NodeFSP.stat(entry.fullPath).catch(() => NodeFSP.lstat(entry.fullPath))
+                : await NodeFSP.lstat(entry.fullPath);
+            const resolvedKind: FilesystemListDirectoryEntry["kind"] =
+              entry.kind === "symlink" && stats.isDirectory() ? "directory" : entry.kind;
+            return {
+              name: entry.name,
+              fullPath: entry.fullPath,
+              kind: resolvedKind,
+              ...(stats.isFile() ? { size: stats.size } : {}),
+              modifiedAt: stats.mtime.toISOString(),
+            };
+          } catch {
+            return entry;
+          }
+        }),
+      { concurrency: LIST_DIRECTORY_STAT_CONCURRENCY },
+    );
+
+    entries.sort((left, right) => {
+      const leftRank = left.kind === "directory" ? 0 : 1;
+      const rightRank = right.kind === "directory" ? 0 : 1;
+      if (leftRank !== rightRank) return leftRank - rightRank;
+      return left.name.localeCompare(right.name, undefined, { numeric: true, sensitivity: "base" });
+    });
+
+    const parentCandidate = path.dirname(resolvedPath);
+    const parentPath = parentCandidate === resolvedPath ? null : parentCandidate;
+
+    return {
+      path: resolvedPath,
+      parentPath,
+      homePath: path.resolve(homePath),
+      entries,
+      truncated,
+    };
+  });
 
   const search: WorkspaceEntries["Service"]["search"] = Effect.fn("WorkspaceEntries.search")(
     function* (input) {
@@ -653,7 +789,15 @@ export const make = Effect.gen(function* () {
     };
   });
 
-  return WorkspaceEntries.of({ browse, list, listIgnoredFiles, refresh, search, searchContents });
+  return WorkspaceEntries.of({
+    browse,
+    list,
+    listDirectory,
+    listIgnoredFiles,
+    refresh,
+    search,
+    searchContents,
+  });
 });
 
 export const layer = Layer.effect(WorkspaceEntries, make).pipe(

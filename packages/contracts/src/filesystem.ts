@@ -89,3 +89,73 @@ export class FilesystemBrowseError extends Schema.TaggedError<FilesystemBrowseEr
     } as any);
   }
 }
+
+export const FilesystemListDirectoryInput = Schema.Struct({
+  /** Host path to list (defaults to the host home directory when omitted). */
+  path: Schema.optional(
+    TrimmedNonEmptyString.check(Schema.isMaxLength(FILESYSTEM_PATH_MAX_LENGTH)),
+  ),
+  includeHidden: Schema.optional(Schema.Boolean),
+});
+export type FilesystemListDirectoryInput = typeof FilesystemListDirectoryInput.Type;
+
+export const FilesystemListDirectoryEntryKind = Schema.Literals([
+  "directory",
+  "file",
+  "symlink",
+  "other",
+]);
+export type FilesystemListDirectoryEntryKind = typeof FilesystemListDirectoryEntryKind.Type;
+
+export const FilesystemListDirectoryEntry = Schema.Struct({
+  name: TrimmedNonEmptyString,
+  fullPath: TrimmedNonEmptyString,
+  kind: FilesystemListDirectoryEntryKind,
+  size: Schema.optionalKey(NonNegativeInt),
+  modifiedAt: Schema.optionalKey(TrimmedNonEmptyString),
+});
+export type FilesystemListDirectoryEntry = typeof FilesystemListDirectoryEntry.Type;
+
+export const FilesystemListDirectoryResult = Schema.Struct({
+  path: TrimmedNonEmptyString,
+  parentPath: Schema.NullOr(TrimmedNonEmptyString),
+  homePath: TrimmedNonEmptyString,
+  entries: Schema.Array(FilesystemListDirectoryEntry),
+  truncated: Schema.Boolean,
+});
+export type FilesystemListDirectoryResult = typeof FilesystemListDirectoryResult.Type;
+
+export const FilesystemListDirectoryFailure = Schema.Literals([
+  "path_not_found",
+  "not_a_directory",
+  "permission_denied",
+  "read_directory_failed",
+]);
+export type FilesystemListDirectoryFailure = typeof FilesystemListDirectoryFailure.Type;
+
+export class FilesystemListDirectoryError extends Schema.TaggedError<FilesystemListDirectoryError>()(
+  "FilesystemListDirectoryError",
+  {
+    path: Schema.optional(TrimmedNonEmptyString),
+    failure: Schema.optional(FilesystemListDirectoryFailure),
+    message: TrimmedNonEmptyString,
+    cause: Schema.optional(Schema.Defect()),
+  },
+) {
+  // @effect-diagnostics-next-line overriddenSchemaConstructor:off
+  constructor(props: {
+    readonly path?: string | undefined;
+    readonly failure: FilesystemListDirectoryFailure;
+    readonly message?: string;
+    readonly cause?: unknown;
+  }) {
+    const target = props.path ? `'${props.path}'` : "host directory";
+    super({
+      ...props,
+      message:
+        decodedFilesystemBrowseErrorMessage(props) ??
+        props.message ??
+        `Failed to list directory ${target}.`,
+    } as any);
+  }
+}

@@ -2038,5 +2038,13 @@ export function createServerEnvironmentAtoms<R, E>(
         key: ({ environmentId }) => environmentId,
       },
     }),
+    captureDesktopScreenshot: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:capture-desktop-screenshot",
+      tag: WS_METHODS.serverCaptureDesktopScreenshot,
+      concurrency: {
+        mode: "singleFlight",
+        key: ({ environmentId }) => environmentId,
+      },
+    }),
   };
 }

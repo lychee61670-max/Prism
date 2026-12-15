@@ -3,6 +3,7 @@ import { decodeMsg, msg, T, useGT, useMessages, Var } from "gt-react";
 import { m, type MessageResolver } from "../i18n/messages";
 import { ThreadContextDragGhost } from "./chat/ThreadContextDragGhost";
 import { openBeginnerGuide } from "./beginner/beginnerGuideBus";
+import { openRemoteHostTools } from "./remoteHost/remoteHostToolsBus";
 import { threadPullRequestLinkMode } from "@t3tools/client-runtime/thread-pull-request-compatibility";
 import { visibleThreadPullRequests } from "@t3tools/shared/threadPullRequests";
 
@@ -64,6 +65,7 @@ import {
   ArrowLeftIcon,
   BookOpenIcon,
   BugIcon,
+  CameraIcon,
   ChartNoAxesColumnIcon,
   CheckIcon,
   ChevronRightIcon,
@@ -1817,6 +1819,40 @@ function OpenCommandPaletteDialog(props: {
     icon: <BookOpenIcon className={ITEM_ICON_CLASS} />,
     run: async () => {
       openBeginnerGuide("start");
+    },
+  });
+
+  actionItems.push({
+    kind: "action",
+    value: "action:remote-host-screenshot",
+    searchTerms: ["mac", "desktop", "screenshot", "screen", "capture", "桌面", "截图", "屏幕"],
+    title: gt("Capture Mac desktop screenshot"),
+    description: gt("Take a single screenshot of a connected Mac desktop"),
+    icon: <CameraIcon className={ITEM_ICON_CLASS} />,
+    run: async () => {
+      openRemoteHostTools({ tab: "screenshot" });
+    },
+  });
+
+  actionItems.push({
+    kind: "action",
+    value: "action:remote-host-files",
+    searchTerms: [
+      "mac",
+      "files",
+      "folders",
+      "directory",
+      "system",
+      "browse",
+      "目录",
+      "文件夹",
+      "系统目录",
+    ],
+    title: gt("Browse Mac system folders"),
+    description: gt("Inspect directories and files on a connected Mac"),
+    icon: <FolderIcon className={ITEM_ICON_CLASS} />,
+    run: async () => {
+      openRemoteHostTools({ tab: "files" });
     },
   });
 
