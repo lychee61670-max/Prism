@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 
-import { resolveCloudPublicConfig } from "./publicConfig";
+import { hasCloudPublicConfig, resolveCloudPublicConfig } from "./publicConfig";
 
 vi.mock("expo-constants", () => ({
   default: {
@@ -11,25 +11,31 @@ vi.mock("expo-constants", () => ({
 }));
 
 describe("resolveCloudPublicConfig", () => {
-  it("rejects an insecure relay URL", () => {
+  it("disables Clerk and relay configuration while preserving observability settings", () => {
     expect(
       resolveCloudPublicConfig({
         clerk: { publishableKey: "pk_test_example", jwtTemplate: "t3-relay" },
-        relay: { url: "http://relay.example.test" },
+        relay: { url: "https://relay.example.test" },
+        observability: {
+          tracesUrl: "https://otel.example.test/v1/traces",
+          tracesDataset: "mobile",
+          tracesToken: "tok",
+        },
       }),
     ).toEqual({
       clerk: {
-        publishableKey: "pk_test_example",
-        jwtTemplate: "t3-relay",
+        publishableKey: null,
+        jwtTemplate: null,
       },
       relay: {
         url: null,
       },
       observability: {
-        tracesUrl: null,
-        tracesDataset: null,
-        tracesToken: null,
+        tracesUrl: "https://otel.example.test/v1/traces",
+        tracesDataset: "mobile",
+        tracesToken: "tok",
       },
     });
+    expect(hasCloudPublicConfig()).toBe(false);
   });
 });
