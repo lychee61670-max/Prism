@@ -63,7 +63,9 @@ const TEXT_GENERATION_FALLBACK_DRIVERS = Object.keys(DEFAULT_TEXT_GENERATION_MOD
   (driver) => ProviderDriverKind.make(driver),
 );
 
-/** Configured instances come after every default instance, so they only win when no default qualifies. */
+const DEEPSEEK_DRIVER = ProviderDriverKind.make("deepseek");
+
+/** Preserve default-before-configured priority, with DeepSeek as the last fallback. */
 export function fallbackTextGenerationModelSelection(
   providerInstances: ServerSettings["providerInstances"],
   isEnabled: (instanceId: ProviderInstanceId, driver: ProviderDriverKind, model: string) => boolean,
@@ -85,9 +87,18 @@ export function fallbackTextGenerationModelSelection(
     ...TEXT_GENERATION_FALLBACK_DRIVERS.map(defaultInstanceIdForDriver),
     ...Object.keys(providerInstances).map((instanceId) => ProviderInstanceId.make(instanceId)),
   ]);
+  const primaryCandidates: Array<{ instanceId: ProviderInstanceId; driver: ProviderDriverKind }> =
+    [];
+  const deepSeekCandidates: typeof primaryCandidates = [];
   for (const instanceId of candidates) {
     const driver = providerInstances[instanceId]?.driver ?? ProviderDriverKind.make(instanceId);
     if (!TEXT_GENERATION_FALLBACK_DRIVERS.includes(driver)) continue;
+    (driver === DEEPSEEK_DRIVER ? deepSeekCandidates : primaryCandidates).push({
+      instanceId,
+      driver,
+    });
+  }
+  for (const { instanceId, driver } of [...primaryCandidates, ...deepSeekCandidates]) {
     const model = DEFAULT_TEXT_GENERATION_MODEL_BY_PROVIDER[driver];
     if (model === undefined) continue;
     for (const selection of selectionsFor(instanceId, model)) {

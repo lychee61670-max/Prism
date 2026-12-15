@@ -104,6 +104,20 @@ describe("fallbackTextGenerationModelSelection", () => {
     );
     expect(fallback?.instanceId).toBe(configured);
   });
+
+  it("prefers a configured Codex instance to DeepSeek when built-in Codex is disabled", () => {
+    const codexWork = ProviderInstanceId.make("codex_work");
+    const deepseek = ProviderInstanceId.make("deepseek");
+    expect(
+      fallbackTextGenerationModelSelection(
+        { [codexWork]: { driver: ProviderDriverKind.make("codex") } },
+        (instanceId) => instanceId === deepseek || instanceId === codexWork,
+      ),
+    ).toEqual({
+      instanceId: codexWork,
+      model: DEFAULT_SERVER_SETTINGS.textGenerationModelSelection.model,
+    });
+  });
 });
 
 describe("serverSettings helpers", () => {

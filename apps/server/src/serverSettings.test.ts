@@ -814,6 +814,27 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
     }).pipe(Effect.provide(layerServerSettings())),
   );
 
+  it.effect("keeps text generation on a secondary Codex instance before enabled DeepSeek", () =>
+    Effect.gen(function* () {
+      const serverSettings = yield* ServerSettingsModule.ServerSettingsService;
+      const codex = ProviderInstanceId.make("codex");
+      const codexWork = ProviderInstanceId.make("codex_work");
+      const deepseek = ProviderInstanceId.make("deepseek");
+      const codexDriver = ProviderDriverKind.make("codex");
+      const next = yield* serverSettings.updateSettings({
+        providerInstances: {
+          [codex]: { driver: codexDriver, enabled: false },
+          [deepseek]: { driver: ProviderDriverKind.make("deepseek"), enabled: true },
+          [codexWork]: { driver: codexDriver, enabled: true },
+        },
+      });
+      assert.deepEqual(next.textGenerationModelSelection, {
+        instanceId: codexWork,
+        model: DEFAULT_SERVER_SETTINGS.textGenerationModelSelection.model,
+      });
+    }).pipe(Effect.provide(layerServerSettings())),
+  );
+
   // A backend behind a custom model may refuse the built-in default.
   it.effect("falls back to the thread default when it is a custom model on that instance", () =>
     Effect.gen(function* () {
