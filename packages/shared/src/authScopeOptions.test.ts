@@ -1,6 +1,18 @@
+import { AuthRelayConfigureScope, AuthRelayWriteScope } from "@t3tools/contracts";
+import { mFallback } from "gt-i18n";
 import { describe, expect, it } from "vite-plus/test";
 
-import { sessionPermissionsUnavailableMessage } from "./authScopeOptions.ts";
+import { AUTH_SCOPE_OPTIONS, sessionPermissionsUnavailableMessage } from "./authScopeOptions.ts";
+
+describe("relay permissions", () => {
+  it.each([AuthRelayWriteScope, AuthRelayConfigureScope])(
+    "names the Relay tunnel in %s",
+    (scope) => {
+      const option = AUTH_SCOPE_OPTIONS.find((entry) => entry.scope === scope);
+      expect(mFallback(option?.description ?? "")).toContain("the Relay tunnel");
+    },
+  );
+});
 
 describe("sessionPermissionsUnavailableMessage", () => {
   it("asks to connect when the environment is disconnected", () => {
