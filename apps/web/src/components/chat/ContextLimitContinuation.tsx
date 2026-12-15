@@ -2,9 +2,10 @@ import type { ScopedThreadRef, ThreadId } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import { useGT } from "gt-react";
 import { ArrowRightIcon } from "lucide-react";
-import { useEffect, useEffectEvent, useRef } from "react";
+import { use, useEffect, useEffectEvent, useRef } from "react";
 
 import { useThreadRelationshipShells } from "../../state/entities";
+import { BackgroundThreadContext } from "./backgroundThread";
 import { TimelineSystemDivider } from "./TimelineSystemDivider";
 
 export function ContextLimitContinuation(props: {
@@ -13,6 +14,8 @@ export function ContextLimitContinuation(props: {
   readonly autoOpen?: boolean;
 }) {
   const gt = useGT();
+  const backgroundThread = use(BackgroundThreadContext);
+  const autoOpen = props.autoOpen && !backgroundThread;
   const shells = useThreadRelationshipShells(props.threadRef);
   const continuation = shells
     .filter(
@@ -38,7 +41,7 @@ export function ContextLimitContinuation(props: {
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- syncs the active route when its continuation arrives
   useEffect(() => {
     const previous = latest.current;
-    if (!props.autoOpen) {
+    if (!autoOpen) {
       latest.current = undefined;
     } else if (previous?.environmentId !== environmentId || previous.threadId !== threadId) {
       latest.current = { environmentId, threadId, createdAt: continuationCreatedAt };
@@ -50,7 +53,7 @@ export function ContextLimitContinuation(props: {
       latest.current = { environmentId, threadId, createdAt: continuationCreatedAt };
       openContinuation(continuationId);
     }
-  }, [continuationCreatedAt, continuationId, environmentId, props.autoOpen, threadId]);
+  }, [autoOpen, continuationCreatedAt, continuationId, environmentId, threadId]);
   if (!continuation) return null;
   return (
     <TimelineSystemDivider

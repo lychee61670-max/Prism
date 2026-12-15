@@ -10,6 +10,7 @@ const useThreadRelationshipShells = vi.hoisted(() => vi.fn());
 vi.mock("../../state/entities", () => ({ useThreadRelationshipShells }));
 
 import { ContextLimitContinuation } from "./ContextLimitContinuation";
+import { BackgroundThreadContext } from "./backgroundThread";
 
 it("offers the automatic continuation above the source composer, not a regular fork", async () => {
   const threadId = ThreadId.make("source");
@@ -101,4 +102,37 @@ it("opens a newly arrived continuation only while its source is active", async (
   expect(onOpenThread).toHaveBeenCalledExactlyOnceWith(next.id);
   await screen.rerender(banner(source));
   expect(onOpenThread).toHaveBeenCalledTimes(1);
+});
+
+it("keeps Settings or Usage open if the background chat rolls over", async () => {
+  const threadRef = {
+    environmentId: EnvironmentId.make("local"),
+    threadId: ThreadId.make("source"),
+  };
+  const continuation = {
+    id: ThreadId.make("continuation"),
+    title: "Chat (continued)",
+    archivedAt: null,
+    deletedAt: null,
+    createdAt: DateTime.makeUnsafe("2026-01-01T00:00:00Z"),
+    forkedFrom: { type: "run", threadId: threadRef.threadId, contextLimit: true },
+  };
+  const onOpenThread = vi.fn();
+  const chat = (background: boolean) => (
+    <BackgroundThreadContext value={background}>
+      <ContextLimitContinuation threadRef={threadRef} autoOpen onOpenThread={onOpenThread} />
+    </BackgroundThreadContext>
+  );
+
+  useThreadRelationshipShells.mockReturnValue([]);
+  await using screen = await render(chat(false));
+  await screen.rerender(chat(true));
+  useThreadRelationshipShells.mockReturnValue([continuation]);
+  await screen.rerender(chat(true));
+  expect(onOpenThread).not.toHaveBeenCalled();
+
+  await screen.rerender(chat(false));
+  expect(onOpenThread).not.toHaveBeenCalled();
+  await screen.getByRole("button").click();
+  expect(onOpenThread).toHaveBeenCalledExactlyOnceWith(continuation.id);
 });
