@@ -20,7 +20,7 @@ export interface LocalPlanTarget {
 interface LocalPlanProject {
   readonly environmentId: EnvironmentId;
   readonly id: ProjectId;
-  readonly repositoryIdentity?: { readonly canonicalKey: string } | null;
+  readonly repositoryIdentity?: { readonly canonicalKey: string } | null | undefined;
 }
 
 export function localPlanRemoteProjects(
