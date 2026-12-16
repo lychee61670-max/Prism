@@ -1,5 +1,6 @@
 import { createChildThreadApprovalsAtom } from "@t3tools/client-runtime/state/thread-requests";
 import { useAtomValue } from "@effect/atom-react";
+import { useEffect } from "react";
 import { enabledEnvironmentIds } from "@t3tools/client-runtime/state/connections";
 import { arrayElementsEqual } from "@t3tools/client-runtime/state/entities";
 import {
@@ -20,6 +21,7 @@ import { environmentCatalog } from "../connection/catalog";
 import { connectionAtomRuntime } from "../connection/runtime";
 import { serverEnvironment } from "./server";
 import { environmentShell } from "./shell";
+import { appAtomRegistry } from "../rpc/atomRegistry";
 
 export const threadFamilies = createThreadFamilyAtoms(
   connectionAtomRuntime,
@@ -55,6 +57,15 @@ export function useEnvironmentThread(
   environmentId: EnvironmentId | null,
   threadId: ThreadId | null,
 ): EnvironmentThreadState {
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- mounts the open task's persisted family for shell-only views without subscribing to child details
+  useEffect(() => {
+    if (environmentId === null || threadId === null) return;
+    const subagents = Atom.map(
+      environmentThreadDetails.quietThreadAtom({ environmentId, threadId }),
+      (thread) => thread?.projection.subagents ?? [],
+    );
+    return threadFamilies.mountHistory(appAtomRegistry, environmentId, threadId, subagents);
+  }, [environmentId, threadId]);
   const result = useAtomValue(
     environmentId !== null && threadId !== null
       ? environmentThreads.stateAtom(environmentId, threadId)
