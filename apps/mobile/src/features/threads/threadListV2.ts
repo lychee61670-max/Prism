@@ -783,10 +783,26 @@ export function buildThreadListV2Items(
   let nextSnoozeWakeAt: string | null = null;
   const queuedThreadKeys = input.queuedThreadKeys?.size ? input.queuedThreadKeys : undefined;
   const taskGroups = input.taskGroups ?? groupTaskSessions(input.threads).byThreadKey;
-  const listedThreads = input.threads.filter(
+  const candidates =
+    query.length > 0
+      ? Array.from(
+          new Map(
+            input.threads.flatMap((thread) =>
+              (taskGroups.get(taskSessionKey(thread))?.sessions ?? [{ thread }]).map(
+                ({ thread: session }) => [taskSessionKey(session), session] as const,
+              ),
+            ),
+          ).values(),
+        )
+      : input.threads;
+  const listedThreads = candidates.filter(
     (thread) =>
       thread.archivedAt === null &&
-      isListedThreadLineage(thread.lineage) &&
+      (isListedThreadLineage(thread.lineage) ||
+        (query.length > 0 &&
+          (taskGroups.get(taskSessionKey(thread))?.sessions.length ?? 0) > 1 &&
+          thread.lineage.sideChat !== true &&
+          thread.lineage.workflowStep !== true)) &&
       (query.length > 0 ||
         taskSessionKey(taskGroups.get(taskSessionKey(thread))?.representative ?? thread) ===
           taskSessionKey(thread)) &&
