@@ -1,6 +1,7 @@
 import {
   ProviderDriverKind,
   type ModelSelection,
+  type OrchestrationV2ConversationMessage,
   type OrchestrationV2ExecutionNode,
   type OrchestrationV2ProviderCapabilities,
   type OrchestrationV2ProviderFailure,
@@ -18,9 +19,11 @@ import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
+import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
+import { McpClient, McpProtocol } from "effect/ai";
 import * as HttpClient from "effect/http/HttpClient";
 
 import {
@@ -30,6 +33,7 @@ import {
 import { makeProviderFailure } from "@t3tools/provider-core/server/failure";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import { mergeProviderInstanceEnvironment } from "@t3tools/provider-core/server/instanceEnvironment";
+import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import { turnScopedSelectionTransition } from "@t3tools/provider-core/server/selectionTransition";
 import { DeepSeekSettings } from "../settings.ts";
@@ -38,6 +42,7 @@ import {
   resolveDeepSeekConnection,
   streamDeepSeekChat,
   type DeepSeekChatMessage,
+  type DeepSeekToolCall,
   type DeepSeekUsage,
 } from "./client.ts";
 import { DEFAULT_DEEPSEEK_MODEL, getDeepSeekModelContextWindow } from "./models.ts";
@@ -45,8 +50,16 @@ import { DEFAULT_DEEPSEEK_MODEL, getDeepSeekModelContextWindow } from "./models.
 export const DEEPSEEK_PROVIDER = ProviderDriverKind.make("deepseek");
 const DEFAULT_DEEPSEEK_SETTINGS = Schema.decodeSync(DeepSeekSettings)({});
 const STREAM_FLUSH_INTERVAL_MS = 50;
+const MAX_TOOL_ROUNDS = 8;
+const decodeToolArguments = Schema.decodeUnknownOption(
+  Schema.fromJsonString(Schema.Record(Schema.String, Schema.Json)),
+);
+const encodeToolResult = Schema.encodeUnknownEffect(Schema.fromJsonString(Schema.Unknown));
 
-export type DeepSeekAdapterV2DriverEnv = HttpClient.HttpClient | IdAllocator.IdAllocatorV2;
+export type DeepSeekAdapterV2DriverEnv =
+  | HttpClient.HttpClient
+  | IdAllocator.IdAllocatorV2
+  | McpProviderSessions.McpProviderSessions;
 
 const DeepSeekProviderCapabilitiesV2 = {
   runtimePolicy: { enforcement: "client-boundary" },
@@ -85,11 +98,11 @@ const DeepSeekProviderCapabilitiesV2 = {
     emitsMessageCompleted: true,
   },
   tools: {
-    exposesToolItemIds: false,
-    emitsToolStarted: false,
-    emitsToolCompleted: false,
-    emitsToolOutput: false,
-    supportsMcpTools: false,
+    exposesToolItemIds: true,
+    emitsToolStarted: true,
+    emitsToolCompleted: true,
+    emitsToolOutput: true,
+    supportsMcpTools: true,
     supportsDynamicToolCallbacks: false,
   },
   approvals: {
@@ -144,6 +157,7 @@ const DeepSeekProviderCapabilitiesV2 = {
 interface DeepSeekThreadState {
   providerThread: OrchestrationV2ProviderThread;
   history: DeepSeekChatMessage[];
+  messages: Map<OrchestrationV2ConversationMessage["id"], OrchestrationV2ConversationMessage>;
   activeTurn: ActiveDeepSeekTurn | null;
 }
 
@@ -209,6 +223,21 @@ function toTurnTokenUsage(
   };
 }
 
+function addUsage(total: DeepSeekUsage | undefined, current: DeepSeekUsage): DeepSeekUsage {
+  if (!total) return current;
+  return {
+    promptTokens: total.promptTokens + current.promptTokens,
+    completionTokens: total.completionTokens + current.completionTokens,
+    totalTokens: total.totalTokens + current.totalTokens,
+    ...(total.cachedPromptTokens !== undefined || current.cachedPromptTokens !== undefined
+      ? { cachedPromptTokens: (total.cachedPromptTokens ?? 0) + (current.cachedPromptTokens ?? 0) }
+      : {}),
+    ...(total.reasoningTokens !== undefined || current.reasoningTokens !== undefined
+      ? { reasoningTokens: (total.reasoningTokens ?? 0) + (current.reasoningTokens ?? 0) }
+      : {}),
+  };
+}
+
 function toProviderFailure(error: DeepSeekApiError): OrchestrationV2ProviderFailure {
   const isAuth = error.status === 401 || error.status === 403;
   const isRateLimit = error.status === 429;
@@ -237,6 +266,7 @@ const makeDeepSeekAdapterV2 = Effect.fn("DeepSeekAdapterV2.create")(function* (
 > {
   const httpClient = yield* HttpClient.HttpClient;
   const idAllocator = yield* IdAllocator.IdAllocatorV2;
+  const mcpSessions = yield* McpProviderSessions.McpProviderSessions;
   const processEnv = yield* mergeProviderInstanceEnvironment(input.environment);
   const settings = { ...DEFAULT_DEEPSEEK_SETTINGS, ...input.config, enabled: input.enabled };
 
@@ -399,6 +429,7 @@ const makeDeepSeekAdapterV2 = Effect.fn("DeepSeekAdapterV2.create")(function* (
         const restored: DeepSeekThreadState = {
           providerThread: ensureInput.existingProviderThread,
           history: [],
+          messages: new Map(),
           activeTurn: null,
         };
         threads.set(restored.providerThread.id, restored);
@@ -432,6 +463,7 @@ const makeDeepSeekAdapterV2 = Effect.fn("DeepSeekAdapterV2.create")(function* (
       threads.set(providerThreadId, {
         providerThread,
         history: [],
+        messages: new Map(),
         activeTurn: null,
       });
       yield* emit({
@@ -462,31 +494,51 @@ const makeDeepSeekAdapterV2 = Effect.fn("DeepSeekAdapterV2.create")(function* (
 
     const injectHistory: NonNullable<
       ProviderAdapter.ProviderAdapterV2SessionRuntime["injectHistory"]
-    > = (historyInput) =>
-      Effect.sync(() => {
-        let state = threads.get(historyInput.providerThread.id);
-        if (!state) {
-          state = {
-            providerThread: historyInput.providerThread,
-            history: [],
-            activeTurn: null,
-          };
-          threads.set(historyInput.providerThread.id, state);
+    > = Effect.fn("DeepSeekAdapterV2.injectHistory")(function* (historyInput) {
+      let state = threads.get(historyInput.providerThread.id);
+      if (!state) {
+        state = {
+          providerThread: historyInput.providerThread,
+          history: [],
+          messages: new Map(),
+          activeTurn: null,
+        };
+        threads.set(historyInput.providerThread.id, state);
+      }
+      const injected: DeepSeekChatMessage[] = [];
+      const now = yield* DateTime.now;
+      state.messages.clear();
+      for (const message of historyInput.messages) {
+        const text = message.text.trim();
+        if (!text) continue;
+        if (message.role === "user" || message.role === "assistant") {
+          injected.push({ role: message.role, content: text });
+          const id = idAllocator.derive.messageFromProviderItem({
+            driver: DEEPSEEK_PROVIDER,
+            nativeItemId: `history:${state.providerThread.id}:${message.itemId}`,
+          });
+          state.messages.set(id, {
+            id,
+            threadId: state.providerThread.appThreadId ?? message.threadId,
+            runId: message.runId,
+            nodeId: null,
+            role: message.role,
+            text: message.text,
+            attachments: [],
+            streaming: false,
+            createdBy: message.role === "user" ? "user" : "agent",
+            creationSource: "provider",
+            createdAt: now,
+            updatedAt: now,
+          });
         }
-        const injected: DeepSeekChatMessage[] = [];
-        for (const message of historyInput.messages) {
-          const text = message.text.trim();
-          if (!text) continue;
-          if (message.role === "user" || message.role === "assistant") {
-            injected.push({ role: message.role, content: text });
-          }
-        }
-        if (injected.length === 0 && historyInput.context.trim().length > 0) {
-          injected.push({ role: "system", content: historyInput.context.trim() });
-        }
-        state.history = injected;
-        return true;
-      });
+      }
+      if (injected.length === 0 && historyInput.context.trim().length > 0) {
+        injected.push({ role: "system", content: historyInput.context.trim() });
+      }
+      state.history = injected;
+      return true;
+    });
 
     const startTurn: ProviderAdapter.ProviderAdapterV2SessionRuntime["startTurn"] = Effect.fn(
       "DeepSeekAdapterV2.startTurn",
@@ -496,6 +548,7 @@ const makeDeepSeekAdapterV2 = Effect.fn("DeepSeekAdapterV2.create")(function* (
         state = {
           providerThread: turnInput.providerThread,
           history: [],
+          messages: new Map(),
           activeTurn: null,
         };
         threads.set(turnInput.providerThread.id, state);
@@ -551,6 +604,19 @@ const makeDeepSeekAdapterV2 = Effect.fn("DeepSeekAdapterV2.create")(function* (
       });
 
       const userText = turnInput.message.text;
+      const { messageId, ...userMessage } = turnInput.message;
+      state.messages.set(messageId, {
+        ...userMessage,
+        id: messageId,
+        threadId: turnInput.threadId,
+        runId: turnInput.runId,
+        nodeId: turnInput.rootNodeId,
+        role: "user",
+        text: userText.slice(turnInput.inlineContextLength ?? 0),
+        streaming: false,
+        createdAt: startedAt,
+        updatedAt: startedAt,
+      });
       const systemParts = (turnInput.appContext ?? [])
         .map((entry) => entry.text.trim())
         .filter((text) => text.length > 0);
@@ -580,6 +646,7 @@ const makeDeepSeekAdapterV2 = Effect.fn("DeepSeekAdapterV2.create")(function* (
         let assistantStartedAt: DateTime.Utc | null = null;
         let reportedModel = model;
         let lastUsage: DeepSeekUsage | undefined;
+        let totalUsage: DeepSeekUsage | undefined;
         let lastFlushMs = 0;
 
         const emitReasoning = Effect.fnUntraced(function* (streaming: boolean) {
@@ -635,26 +702,28 @@ const makeDeepSeekAdapterV2 = Effect.fn("DeepSeekAdapterV2.create")(function* (
               streaming,
             },
           });
+          const message = {
+            id: assistantMessageId,
+            threadId: turnInput.threadId,
+            runId: turnInput.runId,
+            nodeId: idAllocator.derive.nodeFromProviderItem({
+              driver: DEEPSEEK_PROVIDER,
+              nativeItemId: assistantNativeId,
+            }),
+            role: "assistant",
+            text: assistantText,
+            attachments: [],
+            streaming,
+            createdBy: "agent",
+            creationSource: "provider",
+            createdAt: assistantStartedAt,
+            updatedAt: emittedAt,
+          } satisfies OrchestrationV2ConversationMessage;
+          state.messages.set(message.id, message);
           yield* emit({
             type: "message.updated",
             driver: DEEPSEEK_PROVIDER,
-            message: {
-              id: assistantMessageId,
-              threadId: turnInput.threadId,
-              runId: turnInput.runId,
-              nodeId: idAllocator.derive.nodeFromProviderItem({
-                driver: DEEPSEEK_PROVIDER,
-                nativeItemId: assistantNativeId,
-              }),
-              role: "assistant",
-              text: assistantText,
-              attachments: [],
-              streaming,
-              createdBy: "agent",
-              creationSource: "provider",
-              createdAt: assistantStartedAt,
-              updatedAt: emittedAt,
-            },
+            message,
           });
         });
 
@@ -679,7 +748,7 @@ const makeDeepSeekAdapterV2 = Effect.fn("DeepSeekAdapterV2.create")(function* (
           }
 
           const tokenUsage = toTokenUsage(lastUsage, reportedModel, completedAt);
-          const turnTokenUsage = toTurnTokenUsage(lastUsage, reportedModel);
+          const turnTokenUsage = toTurnTokenUsage(totalUsage ?? lastUsage, reportedModel);
           const finalStatus = interrupted
             ? "interrupted"
             : failure !== null
@@ -782,6 +851,7 @@ const makeDeepSeekAdapterV2 = Effect.fn("DeepSeekAdapterV2.create")(function* (
           }
           const nowMs = yield* Clock.currentTimeMillis;
           if (delta.reasoningContent) {
+            reasoningCompleted = false;
             if (reasoningStartedAt === null) {
               reasoningStartedAt = yield* DateTime.now;
             }
@@ -807,12 +877,173 @@ const makeDeepSeekAdapterV2 = Effect.fn("DeepSeekAdapterV2.create")(function* (
           }
         });
 
-        const streamResult = yield* streamDeepSeekChat({
-          connection,
-          model,
-          messages,
-          onDelta,
-        }).pipe(
+        const runChat = Effect.gen(function* () {
+          const config = yield* mcpSessions.read(turnInput.threadId);
+          const mcp =
+            config?.providerInstanceId === input.instanceId
+              ? yield* Effect.gen(function* () {
+                  const transport = yield* McpClient.http({
+                    url: config.endpoint,
+                    protocol: McpProtocol.v2026_07_28,
+                    headers: {
+                      authorization: config.authorizationHeader,
+                    },
+                  });
+                  const client = yield* McpClient.make({
+                    name: "relay-deepseek",
+                    version: "1.0.0",
+                    timeout: Duration.seconds(5),
+                  }).pipe(Effect.provideService(McpClient.Transport, transport));
+                  const tools = yield* client.listTools();
+                  return { client, tools };
+                }).pipe(Effect.orElseSucceed(() => undefined))
+              : undefined;
+          const tools = new Map(
+            mcp?.tools
+              .filter(({ name }) => /^[a-zA-Z0-9_-]{1,64}$/u.test(name))
+              .map((tool) => [tool.name, tool]),
+          );
+          const definitions = Array.from(tools.values(), (tool) => ({
+            type: "function" as const,
+            function: {
+              name: tool.name,
+              description: tool.description,
+              parameters: tool.inputSchema,
+            },
+          }));
+
+          for (let round = 0; ; round++) {
+            let content = "";
+            let reasoning = "";
+            let usage: DeepSeekUsage | undefined;
+            let finishReason: string | null | undefined;
+            const calls = new Map<number, { id: string; name: string; arguments: string }>();
+
+            yield* streamDeepSeekChat({
+              connection,
+              model,
+              messages,
+              tools: definitions,
+              onDelta: Effect.fnUntraced(function* (delta) {
+                content += delta.content ?? "";
+                reasoning += delta.reasoningContent ?? "";
+                if (delta.finishReason) finishReason = delta.finishReason;
+                if (delta.usage) usage = delta.usage;
+                for (const part of delta.toolCalls ?? []) {
+                  const call = calls.get(part.index) ?? { id: "", name: "", arguments: "" };
+                  call.id += part.id ?? "";
+                  call.name += part.function?.name ?? "";
+                  call.arguments += part.function?.arguments ?? "";
+                  calls.set(part.index, call);
+                }
+                yield* onDelta(delta);
+              }),
+            });
+            if (usage) totalUsage = addUsage(totalUsage, usage);
+            if (calls.size === 0 && finishReason !== "tool_calls") return;
+            if (calls.size === 0 || finishReason !== "tool_calls") {
+              return yield* new DeepSeekApiError({
+                detail: "DeepSeek returned an incomplete tool call.",
+                status: 200,
+              });
+            }
+            if (round >= MAX_TOOL_ROUNDS) {
+              return yield* new DeepSeekApiError({
+                detail: "DeepSeek exceeded the tool call round limit.",
+                status: 200,
+              });
+            }
+            const toolCalls: DeepSeekToolCall[] = [];
+            const ids = new Set<string>();
+            for (const [, call] of Array.from(calls.entries()).sort(([a], [b]) => a - b)) {
+              if (!call.id || !/^[a-zA-Z0-9_-]{1,64}$/u.test(call.name) || ids.has(call.id)) {
+                return yield* new DeepSeekApiError({
+                  detail: "DeepSeek returned an invalid tool call.",
+                  status: 200,
+                });
+              }
+              ids.add(call.id);
+              toolCalls.push({
+                id: call.id,
+                type: "function",
+                function: { name: call.name, arguments: call.arguments },
+              });
+            }
+            messages.push({
+              role: "assistant",
+              content: content || null,
+              ...(reasoning ? { reasoning_content: reasoning } : {}),
+              tool_calls: toolCalls,
+            });
+            for (const call of toolCalls) {
+              const tool = tools.get(call.function.name);
+              const args = decodeToolArguments(call.function.arguments);
+              const nativeId = `tool:${providerTurnId}:${round}:${call.id}`;
+              const toolStartedAt = yield* DateTime.now;
+              const publishTool = Effect.fnUntraced(function* (
+                status: "running" | "completed" | "failed" | "interrupted",
+                output?: unknown,
+              ) {
+                const updatedAt = yield* DateTime.now;
+                const completedAt = status === "running" ? null : updatedAt;
+                yield* emitItemNode(
+                  activeTurn,
+                  nativeId,
+                  "tool_call",
+                  status,
+                  toolStartedAt,
+                  completedAt,
+                );
+                yield* emit({
+                  type: "turn_item.updated",
+                  driver: DEEPSEEK_PROVIDER,
+                  turnItem: {
+                    ...baseItemFields(activeTurn, nativeId, toolStartedAt, updatedAt),
+                    type: "dynamic_tool",
+                    title: call.function.name,
+                    toolName: call.function.name,
+                    input: Option.getOrElse(args, () => call.function.arguments),
+                    status,
+                    completedAt,
+                    ...(output === undefined ? {} : { output }),
+                  },
+                });
+              });
+              const result = yield* Effect.uninterruptibleMask((restore) =>
+                Effect.gen(function* () {
+                  yield* publishTool("running");
+                  const result =
+                    tool && mcp && Option.isSome(args)
+                      ? yield* restore(mcp.client.callTool({ tool, arguments: args.value })).pipe(
+                          Effect.onInterrupt(() => publishTool("interrupted")),
+                          Effect.orElseSucceed(() => ({
+                            isError: true,
+                            content: "MCP tool call failed.",
+                          })),
+                        )
+                      : {
+                          isError: true,
+                          content: !tool
+                            ? "Tool is not available."
+                            : "Tool arguments must be a JSON object.",
+                        };
+                  yield* publishTool(result.isError ? "failed" : "completed", result);
+                  return result;
+                }),
+              );
+              messages.push({
+                role: "tool",
+                tool_call_id: call.id,
+                content: yield* encodeToolResult(result).pipe(
+                  Effect.orElseSucceed(() => "MCP tool result could not be encoded."),
+                ),
+              });
+            }
+          }
+        });
+
+        const streamResult = yield* runChat.pipe(
+          Effect.scoped,
           Effect.provideService(HttpClient.HttpClient, httpClient),
           Effect.onInterrupt(() =>
             Effect.gen(function* () {
@@ -822,10 +1053,6 @@ const makeDeepSeekAdapterV2 = Effect.fn("DeepSeekAdapterV2.create")(function* (
           ),
           Effect.result,
         );
-
-        if (activeTurn.interrupted) {
-          return;
-        }
 
         if (streamResult._tag === "Failure") {
           yield* finishTurn(toProviderFailure(streamResult.failure));
@@ -872,11 +1099,13 @@ const makeDeepSeekAdapterV2 = Effect.fn("DeepSeekAdapterV2.create")(function* (
 
     const readThreadSnapshot: ProviderAdapter.ProviderAdapterV2SessionRuntime["readThreadSnapshot"] =
       (readInput) =>
-        Effect.succeed({
-          providerThread:
-            threads.get(readInput.providerThread.id)?.providerThread ?? readInput.providerThread,
-          messages: [],
-          runtimeRequests: [],
+        Effect.sync(() => {
+          const state = threads.get(readInput.providerThread.id);
+          return {
+            providerThread: state?.providerThread ?? readInput.providerThread,
+            messages: state ? Array.from(state.messages.values()) : [],
+            runtimeRequests: [],
+          };
         });
 
     const rollbackThread: ProviderAdapter.ProviderAdapterV2SessionRuntime["rollbackThread"] = (

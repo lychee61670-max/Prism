@@ -1,4 +1,5 @@
 import {
+  EnvironmentId,
   MessageId,
   NodeId,
   ProjectId,
@@ -13,6 +14,7 @@ import {
   type OrchestrationV2AppThread,
 } from "@t3tools/contracts";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
+import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import { describe, expect, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -308,19 +310,59 @@ describe("makeDeepSeekTextGeneration", () => {
 });
 
 describe("DeepSeekAdapterV2Driver", () => {
-  it.effect("streams reasoning + assistant text, reports usage, and retains history", () =>
+  it.effect("continues after streamed tool calls and retains conversation messages", () =>
     Effect.gen(function* () {
       const capturedBodies: unknown[] = [];
+      const toolInvocations: unknown[] = [];
+      const instanceId = ProviderInstanceId.make("deepseek");
       const client = HttpClient.make((request) => {
-        if (request.body._tag === "Uint8Array") {
-          capturedBodies.push(JSON.parse(new TextDecoder().decode(request.body.body)));
+        const body =
+          request.body._tag === "Uint8Array"
+            ? JSON.parse(new TextDecoder().decode(request.body.body))
+            : undefined;
+        const method = request.headers["mcp-method"];
+        if (method) {
+          expect(request.headers.authorization).toBe("Bearer test-mcp-token");
+          if (method === "tools/call") toolInvocations.push(body.params.arguments);
+          const result =
+            method === "server/discover"
+              ? {
+                  supportedVersions: ["2026-07-28"],
+                  capabilities: { tools: {} },
+                  ttlMs: 0,
+                  cacheScope: "private",
+                }
+              : method === "tools/list"
+                ? {
+                    ttlMs: 0,
+                    cacheScope: "private",
+                    tools: [
+                      {
+                        name: "lookup",
+                        description: "Look up a fixture",
+                        inputSchema: { type: "object", properties: { query: { type: "string" } } },
+                      },
+                    ],
+                  }
+                : { resultType: "complete", content: [{ type: "text", text: "fixture result" }] };
+          return Effect.succeed(
+            makeJsonResponse(request, 200, { jsonrpc: "2.0", id: body.id, result }),
+          );
+        }
+        expect(request.headers.authorization).toBe("Bearer sk-stream");
+        capturedBodies.push(body);
+        if (capturedBodies.length === 1) {
+          return Effect.succeed(
+            makeSseResponse(request, [
+              'data: {"choices":[{"delta":{"reasoning_content":"Thinking step 1."}}]}\n\n',
+              'data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"call-1","type":"function","function":{"name":"lookup","arguments":"{\\"query\\":"}}]}}]}\n\n',
+              'data: {"choices":[{"delta":{"tool_calls":[{"index":0,"function":{"arguments":"\\"test\\"}"}}]},"finish_reason":"tool_calls"}]}\n\n',
+              "data: [DONE]\n\n",
+            ]),
+          );
         }
         return Effect.succeed(
           makeSseResponse(request, [
-            `data: ${JSON.stringify({
-              model: "deepseek-reasoner",
-              choices: [{ delta: { reasoning_content: "Thinking step 1." }, finish_reason: null }],
-            })}\n\n`,
             `data: ${JSON.stringify({
               model: "deepseek-reasoner",
               choices: [{ delta: { content: "Hello " }, finish_reason: null }],
@@ -346,8 +388,20 @@ describe("DeepSeekAdapterV2Driver", () => {
         IdAllocator.layer,
       );
 
+      const now = yield* DateTime.now;
+      const appThread = makeMockAppThread(now);
+      const mcpSessions = yield* McpProviderSessions.McpProviderSessions;
+      yield* mcpSessions.set({
+        environmentId: EnvironmentId.make("test-environment"),
+        threadId: appThread.id,
+        providerSessionId: "mcp-session",
+        providerInstanceId: instanceId,
+        endpoint: "http://localhost/mcp",
+        authorizationHeader: "Bearer test-mcp-token",
+        browserToolsAvailable: false,
+      });
       const adapter = yield* DeepSeekAdapterV2Driver.create({
-        instanceId: ProviderInstanceId.make("deepseek"),
+        instanceId,
         displayName: "DeepSeek",
         accentColor: undefined,
         environment: [],
@@ -355,8 +409,6 @@ describe("DeepSeekAdapterV2Driver", () => {
         config: decodeSettings({ apiKey: "sk-stream" }),
       }).pipe(Effect.provide(envLayer));
 
-      const now = yield* DateTime.now;
-      const appThread = makeMockAppThread(now);
       const session = yield* adapter.openSession({
         threadId: appThread.id,
         providerSessionId: ProviderSessionId.make("session-1"),
@@ -500,17 +552,57 @@ describe("DeepSeekAdapterV2Driver", () => {
       });
       expect(terminal?.type === "turn.terminal" ? terminal.status : undefined).toBe("completed");
 
-      expect(capturedBodies).toHaveLength(1);
+      expect(toolInvocations).toEqual([{ query: "test" }]);
+      expect(
+        events.flatMap((event) =>
+          event.type === "turn_item.updated" && event.turnItem.type === "dynamic_tool"
+            ? [event.turnItem.status]
+            : [],
+        ),
+      ).toEqual(["running", "completed"]);
+      expect(capturedBodies).toHaveLength(2);
       expect(capturedBodies[0]).toMatchObject({
         model: "deepseek-reasoner",
         stream: true,
+        tools: [{ type: "function", function: { name: "lookup" } }],
         messages: [
           { role: "user", content: "Earlier question" },
           { role: "assistant", content: "Earlier answer" },
           { role: "user", content: "Say hello" },
         ],
       });
-    }).pipe(Effect.scoped),
+      expect(capturedBodies[1]).toMatchObject({
+        messages: [
+          { role: "user", content: "Earlier question" },
+          { role: "assistant", content: "Earlier answer" },
+          { role: "user", content: "Say hello" },
+          {
+            role: "assistant",
+            content: null,
+            reasoning_content: "Thinking step 1.",
+            tool_calls: [
+              { id: "call-1", function: { name: "lookup", arguments: '{"query":"test"}' } },
+            ],
+          },
+          {
+            role: "tool",
+            tool_call_id: "call-1",
+            content: expect.stringContaining("fixture result"),
+          },
+        ],
+      });
+      const snapshot = yield* session.readThreadSnapshot({ providerThread });
+      expect(snapshot.messages.map(({ role, text }) => [role, text])).toEqual([
+        ["user", "Earlier question"],
+        ["assistant", "Earlier answer"],
+        ["user", "Say hello"],
+        ["assistant", "Hello from DeepSeek!"],
+      ]);
+      expect(snapshot.messages[2]?.id).toBe("msg-1");
+      expect(snapshot.messages.at(-1)).toEqual(
+        lastMessage?.type === "message.updated" && lastMessage.message,
+      );
+    }).pipe(Effect.scoped, Effect.provide(McpProviderSessions.layer)),
   );
 
   it.effect("emits failed terminal event on HTTP 401", () =>
@@ -522,6 +614,7 @@ describe("DeepSeekAdapterV2Driver", () => {
       const envLayer = Layer.mergeAll(
         Layer.succeed(HttpClient.HttpClient, client),
         IdAllocator.layer,
+        McpProviderSessions.layer,
       );
 
       const adapter = yield* DeepSeekAdapterV2Driver.create({
@@ -606,9 +699,10 @@ describe("DeepSeekAdapterV2Driver", () => {
           apiCalls += 1;
           return Effect.succeed(makeJsonResponse(request, 200, {}));
         });
-        const envLayer = Layer.merge(
+        const envLayer = Layer.mergeAll(
           IdAllocator.layer,
           Layer.succeed(HttpClient.HttpClient, httpClient),
+          McpProviderSessions.layer,
         );
 
         const adapter = yield* DeepSeekAdapterV2Driver.create({
