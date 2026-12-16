@@ -7,6 +7,9 @@ import * as DateTime from "effect/DateTime";
 
 import type { ThreadStructure } from "./models.ts";
 
+export { groupTaskSessions, taskSessionKey, taskSessionLabel } from "./taskSessions.ts";
+export type { TaskSession, TaskSessionGroup } from "./taskSessions.ts";
+
 export type ThreadRelationshipKind = "parent" | "fork" | "subagent" | "transfer";
 
 export interface ThreadRelationshipNode {

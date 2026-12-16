@@ -22,7 +22,6 @@ import { Button } from "../ui/button";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
-import { ProjectFavicon } from "../ProjectFavicon";
 
 import { msg, T, useGT, useMessages } from "gt-react";
 import { threadDisplayTitle } from "@t3tools/client-runtime/operations";
@@ -345,12 +344,12 @@ export function ArchivedThreadsPanel() {
           />
         </SettingsSection>
       ) : (
-        archivedGroups.map(({ key, project, title, firstRow, threads: projectThreads }, index) => (
+        archivedGroups.map(({ key, title, firstRow, threads: projectThreads }, index) => (
           <SettingsSection
             key={key}
             id={index === 0 ? searchableSetting("archive").id : undefined}
             title={title}
-            icon={<ProjectFavicon project={project} />}
+            icon={null}
           >
             {Array.from(
               { length: Math.ceil(projectThreads.length / ARCHIVED_ROW_CHUNK_SIZE) },

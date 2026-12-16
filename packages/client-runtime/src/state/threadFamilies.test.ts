@@ -4,6 +4,7 @@ import {
   OrchestrationV2GetShellSnapshotError,
   ThreadId,
   type OrchestrationV2ShellSnapshot,
+  type OrchestrationV2Subagent,
   type OrchestrationV2ThreadFamily,
   type OrchestrationV2ThreadShell,
 } from "@t3tools/contracts";
@@ -118,14 +119,18 @@ describe("createThreadFamilyAtoms", () => {
     registry.dispose();
   });
 
-  it.effect("reads a family per shell generation and retries a failed read", () =>
+  it.effect("loads persisted children and refreshes pruned family rows", () =>
     Effect.gen(function* () {
       const replies =
         yield* Queue.unbounded<
           Effect.Effect<OrchestrationV2ThreadFamily, OrchestrationV2GetShellSnapshotError>
         >();
+      let reads = 0;
       const client = {
-        [ORCHESTRATION_V2_WS_METHODS.getThreadFamily]: () => Effect.flatten(Queue.take(replies)),
+        [ORCHESTRATION_V2_WS_METHODS.getThreadFamily]: () => {
+          reads += 1;
+          return Effect.flatten(Queue.take(replies));
+        },
       } as unknown as WsRpcProtocolClient;
       const session = {
         client,
@@ -198,13 +203,22 @@ describe("createThreadFamilyAtoms", () => {
         Effect.tap(() => Effect.yieldNow),
       );
       registry.mount(families.snapshotAtom(TARGET.environmentId));
-      families.mount(registry, TARGET.environmentId, parent.id);
+      const history = Atom.make<
+        ReadonlyArray<Pick<OrchestrationV2Subagent, "childThreadId" | "status">>
+      >([]);
+      const releaseHistory = families.mountHistory(
+        registry,
+        TARGET.environmentId,
+        parent.id,
+        history,
+      );
 
       // A cached shell from before this session's first snapshot reads nothing.
       expect(threadFamilyRead(registry.get(family))).toBe("pending");
       expect(yield* Queue.size(replies)).toBe(0);
 
       registry.set(shellState, AsyncResult.success(shellAt(1)));
+      registry.set(history, [{ childThreadId: child.id, status: "completed" }]);
       yield* Queue.offer(replies, Effect.succeed({ snapshotSequence: 3, threads: [child] }));
       yield* settle;
       expect(threadFamilyRead(registry.get(family))).toBe("settled");
@@ -229,6 +243,43 @@ describe("createThreadFamilyAtoms", () => {
       yield* settle;
       expect(threadFamilyRead(registry.get(family))).toBe("settled");
       expect(mergedIds()).toEqual(["parent", "idle-child"]);
+
+      // A later completed child is absent from the shell and the already-cached family.
+      const later = row("later-completed-child");
+      const children = [
+        { childThreadId: child.id, status: "completed" },
+        { childThreadId: later.id, status: "completed" },
+      ] as const;
+      registry.set(history, children);
+      yield* Queue.offer(replies, Effect.succeed({ snapshotSequence: 6, threads: [child, later] }));
+      yield* settle;
+      expect(mergedIds()).toEqual(["parent", "idle-child", "later-completed-child"]);
+
+      // Pruning can arrive after that read. Its sequence requires a fresh family, not a ghost row.
+      // A child view has no subagent history of its own, but still keeps its siblings visible.
+      registry.set(history, []);
+      registry.set(
+        shellState,
+        AsyncResult.success({
+          ...shellAt(2),
+          removedAt: new Map([[later.id, 7]]),
+        }),
+      );
+      yield* Queue.offer(replies, Effect.succeed({ snapshotSequence: 7, threads: [child, later] }));
+      yield* settle;
+      expect(mergedIds()).toEqual(["parent", "idle-child", "later-completed-child"]);
+
+      // A genuinely deleted child remains in parent history but must not cause a retry loop.
+      registry.set(history, [
+        ...children,
+        { childThreadId: ThreadId.make("deleted-child"), status: "completed" },
+      ]);
+      yield* Queue.offer(replies, Effect.succeed({ snapshotSequence: 7, threads: [child, later] }));
+      yield* settle;
+      expect(threadFamilyRead(registry.get(family))).toBe("settled");
+      expect(reads).toBe(6);
+      releaseHistory();
+      expect(mergedIds()).toEqual(["parent"]);
     }),
   );
 });

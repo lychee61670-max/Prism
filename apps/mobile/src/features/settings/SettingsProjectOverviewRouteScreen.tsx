@@ -3,7 +3,7 @@ import { T, useGT } from "gt-react-native";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import { AppText as Text, AppTextInput } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
-import { ProjectFavicon } from "../../components/ProjectFavicon";
+
 import * as Dialog from "../../components/ui/Dialog";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts";
 import { planProjectRemoval } from "@t3tools/client-runtime/state/projects";
@@ -327,14 +327,6 @@ function ProjectOverviewContent(props: {
   return (
     <>
       <View className="flex-row items-center gap-4 px-2">
-        <ProjectFavicon
-          environmentId={representative.environmentId}
-          projectTitle={representative.title}
-          workspaceRoot={representative.workspaceRoot}
-          faviconPath={representative.faviconPath}
-          projectIcon={representative.projectIcon}
-          size={48}
-        />
         <View className="min-w-0 flex-1">
           <Text className="text-xl font-t3-semibold text-foreground" numberOfLines={2}>
             {displayName}

@@ -1,4 +1,5 @@
 import {
+  PROVIDER_DISPLAY_NAMES,
   type EnvironmentId,
   type ProviderInstanceId,
   type ServerProvider,
@@ -101,6 +102,18 @@ export function hasProviderSetup(status: ServerProvider): boolean {
   );
 }
 
+export function getProviderStatusDisplayName(
+  status: ServerProvider,
+  resolve: MessageResolver = m,
+): string {
+  const name = status.displayName?.trim();
+  const driverLabel = formatProviderDriverKindLabel(status.driver);
+  return status.driver === "local" &&
+    (!name || name === PROVIDER_DISPLAY_NAMES[status.driver] || name === driverLabel)
+    ? resolve(msg("Local models"))
+    : name || driverLabel;
+}
+
 /** Components pass `useMessages()` so the message follows a language switch. */
 export function getProviderStatusMessage(
   status: ServerProvider,
@@ -115,11 +128,11 @@ export function getProviderStatusMessage(
   }
   const message = localizeProviderStatusMessage(status, resolve);
   if (message) return message;
-  const providerName = status.displayName?.trim() || formatProviderDriverKindLabel(status.driver);
+  const providerName = getProviderStatusDisplayName(status, resolve);
   if (!status.installed && hasProviderSetup(status)) {
     return resolve(
       msg("Open provider setup to install {provider} on this environment.", {
-        provider: formatProviderDriverKindLabel(status.driver),
+        provider: providerName,
       }),
     );
   }
@@ -174,7 +187,7 @@ export const ProviderStatusBanner = memo(function ProviderStatusBanner({
     return null;
   }
 
-  const providerName = status.displayName?.trim() || formatProviderDriverKindLabel(status.driver);
+  const providerName = getProviderStatusDisplayName(status, messages);
   const isUnauthenticated = status.status === "error" && status.auth.status === "unauthenticated";
   const incompatible = getIncompatibleVersion(status);
   const title = isUnauthenticated

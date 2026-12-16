@@ -11,6 +11,7 @@ import { tickTextContent } from "~/lib/tickTextContent";
 import type { ProviderInstanceEntry } from "../../providerInstances";
 import { Button } from "../ui/button";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
+import { SessionModelLogo } from "./SessionModelLogo";
 import {
   ReadOnlyComposerBar,
   ReadOnlyComposerLead,
@@ -20,6 +21,7 @@ import {
 export function ProviderSubagentBar(props: {
   readonly provider: ProviderInstanceEntry | null;
   readonly showInstanceBadge: boolean;
+  readonly model: string;
   readonly modelLabel: string;
   readonly effortLabel: string | null;
   readonly status: ProviderSubagentStatus | null;
@@ -61,7 +63,9 @@ export function ProviderSubagentBar(props: {
       }
     >
       <ReadOnlyComposerLead>
-        {props.provider ? (
+        {props.provider?.driverKind === "local" ? (
+          <SessionModelLogo model={props.model} className="size-4" />
+        ) : props.provider ? (
           <ProviderInstanceIcon
             driverKind={props.provider.driverKind}
             displayName={props.provider.displayName}

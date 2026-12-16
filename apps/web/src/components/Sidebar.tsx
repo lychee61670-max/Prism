@@ -1,4 +1,9 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import {
+  groupTaskSessions,
+  taskSessionKey,
+} from "@t3tools/client-runtime/state/thread-relationships";
+import { SidebarTaskSessions } from "./sidebar/SidebarTaskSessions";
 import { msg, T, useGT, useMessages } from "gt-react";
 import { m } from "../i18n/messages";
 import { attachSidebarTree } from "../lib/sidebarTree";
@@ -68,14 +73,7 @@ import {
   type OlderSettledScope,
 } from "@t3tools/client-runtime/state/threads";
 
-import {
-  CheckIcon,
-  ChevronDownIcon,
-  FolderIcon,
-  FolderPlusIcon,
-  PlusIcon,
-  SettingsIcon,
-} from "lucide-react";
+import { CheckIcon, ChevronDownIcon, FolderPlusIcon, PlusIcon, SettingsIcon } from "lucide-react";
 import {
   useEffect,
   useLayoutEffect,
@@ -232,8 +230,9 @@ import {
   snoozeWakeLabel,
   type SnoozePreset,
 } from "./Sidebar.snooze";
-import { ProjectFavicon } from "./ProjectFavicon";
+
 import { deriveProviderEntriesByEnvironment } from "../providerInstances";
+import { useRightPanelStore } from "../rightPanelStore";
 import { useStableCallback } from "../hooks/useStableCallback";
 import {
   resolveSidebarRouteReveal,
@@ -584,13 +583,14 @@ function useSidebarThreads(input: {
     ...partition,
     threads,
     workingShelfEnabled,
-    searchableThreads: [
-      ...pinnedThreads,
-      ...activeThreads,
-      ...workingThreads,
-      ...snoozedThreads,
-      ...settledThreads,
-    ],
+    searchableThreads: filterSidebarV2VisibleThreads(
+      threads,
+      scopedProjectKeys,
+      delegatedUnderParent,
+      {
+        includeTaskSessions: true,
+      },
+    ),
     settledVisibleCount,
     settledCount,
     olderSettledShelf,
@@ -868,19 +868,6 @@ function useSidebarLookups() {
   };
 }
 
-function ProjectScopeRowIcon(props: { isSelected: boolean; children: ReactNode }) {
-  return (
-    <span className="relative flex shrink-0">
-      {props.children}
-      {props.isSelected ? (
-        <span className="pointer-events-none absolute -right-1 -bottom-1 grid size-3 place-items-center rounded-full bg-primary ring-2 ring-popover">
-          <CheckIcon className="size-2 text-primary-foreground" strokeWidth={4} aria-hidden />
-        </span>
-      ) : null}
-    </span>
-  );
-}
-
 function canOperateThreads(
   threads: ReadonlyArray<Pick<SidebarThreadSummary, "environmentId">>,
 ): boolean {
@@ -1124,6 +1111,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           ),
         );
   const threads = useQuietThreadShells();
+  const taskSessionGroups = groupTaskSessions(threads);
   const promotingDraftThreadKeys = usePromotingDraftThreadKeys();
   const listedThreads =
     promotingDraftThreadKeys.length === 0
@@ -1133,10 +1121,16 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             ? asLaunchingThread(thread)
             : thread,
         );
+  const routeTaskGroup =
+    routeThreadRef === null
+      ? undefined
+      : taskSessionGroups.byThreadKey.get(scopedThreadKey(routeThreadRef));
   const routeRowThreadKey =
     routeThreadRef === null
       ? null
-      : scopedThreadKey(resolveListedAncestorThreadRef(routeThreadRef, threads));
+      : routeTaskGroup && routeTaskGroup.sessions.length > 1
+        ? taskSessionKey(routeTaskGroup.representative)
+        : scopedThreadKey(resolveListedAncestorThreadRef(routeThreadRef, threads));
   const isSearchingThreads = threadSearchQuery.trim().length > 0;
   // The open draft's first send names its thread in place; a finalized draft reached by
   // navigation resolves through its redirect instead, and still reveals.
@@ -2686,7 +2680,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         // Search results also reach threads in collapsed shelves, which are not rendered rows.
         const thread =
           threadByKeyRef.current.get(threadKey) ??
-          searchableThreads.find((candidate) => threadShellKey(candidate) === threadKey);
+          searchableThreads.find((candidate) => threadShellKey(candidate) === threadKey) ??
+          readThreadShell(threadRef);
         if (!thread) return;
         const threadWorkspacePath =
           thread.worktreePath ??
@@ -2697,8 +2692,13 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           serverConfigs.get(thread.environmentId)?.environment.capabilities
             .threadAutoSettleOptOut === true;
         const isRegeneratingTitle = thread.titleRegeneration != null;
-        const isSettled = settledThreadKeysRef.current.has(threadKey);
-        const isSnoozed = snoozedThreadKeysRef.current.has(threadKey);
+        const section = resolveSidebarThreadSection({
+          snoozed: configLoaded && effectiveSnoozed(thread, { now: new Date().toISOString() }),
+          settled: configLoaded && thread.settledOverride === "settled",
+          pinned: thread.pinnedAt != null,
+        });
+        const isSettled = section === "settled";
+        const isSnoozed = section === "snoozed";
         const isPinned = thread.pinnedAt != null;
         const snoozePresets = resolveSnoozePresets(
           new Date(),
@@ -3127,6 +3127,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                   <ComboboxTrigger
                     render={
                       <SidebarHeaderIconButton
+                        size="sm"
+                        className="w-auto"
                         label={
                           scopedProjectGroups.length > 0
                             ? gt("Projects: {projects}", {
@@ -3139,28 +3141,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                       />
                     }
                   >
-                    {scopedProjectGroups.length > 1 ? (
-                      <span className="flex shrink-0">
-                        {scopedProjectGroups.slice(0, 2).map((project, index) => (
-                          <span
-                            key={project.projectKey}
-                            className={
-                              index === 0
-                                ? "flex"
-                                : "-ml-1 flex rounded-[25%] bg-sidebar ring-2 ring-sidebar"
-                            }
-                          >
-                            <ProjectFavicon project={project} className="size-3.5" />
-                          </span>
-                        ))}
-                      </span>
-                    ) : scopedProjectGroups[0] ? (
-                      <span className="flex shrink-0">
-                        <ProjectFavicon project={scopedProjectGroups[0]} className="size-4" />
-                      </span>
-                    ) : (
-                      <FolderIcon className="size-4" />
-                    )}
+                    {gt("Projects")}
                   </ComboboxTrigger>
                   {/* Refocusing the trigger after a pointer close shows its focus ring and opens its tooltip. */}
                   <ComboboxPopup
@@ -3247,13 +3228,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               if (project) handleProjectSettings(event, project);
                             }}
                           >
-                            <ProjectScopeRowIcon isSelected={isSelected}>
-                              {project ? (
-                                <ProjectFavicon project={project} className="size-4 shrink-0" />
-                              ) : (
-                                <FolderIcon className="size-4 shrink-0" />
-                              )}
-                            </ProjectScopeRowIcon>
+                            <span className="flex size-4 shrink-0 items-center justify-center">
+                              {isSelected ? <CheckIcon className="size-3.5" aria-hidden /> : null}
+                            </span>
                             <span className="min-w-0 truncate text-sm">{item.label}</span>
                             {project && showProjectEnvironments ? (
                               <ProjectEnvironmentBadge
@@ -3520,6 +3497,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           : isCard
                             ? "card"
                             : "slim";
+                        const taskGroup = taskSessionGroups.byThreadKey.get(threadKey);
                         return (
                           <SortableThreadRow
                             key={threadKey}
@@ -3531,6 +3509,26 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               optimisticDrop !== null
                             }
                             thread={thread}
+                            taskSessions={
+                              taskGroup ? (
+                                <SidebarTaskSessions
+                                  group={taskGroup}
+                                  routeThreadKey={routeThreadKey}
+                                  providers={providerEntriesByEnvironment}
+                                  onOpen={navigateToThread}
+                                  onShowDetails={async (ref) => {
+                                    await navigateToThread(ref);
+                                    const panel = useRightPanelStore.getState();
+                                    panel.setThreadPanelOpen(ref, "inline", true);
+                                    panel.setThreadPanelOpen(ref, "popover", true);
+                                  }}
+                                  onFileDropThreads={handleThreadFileDrop}
+                                  onContextMenu={(ref, position, source) =>
+                                    handleThreadContextMenu(ref, position, source, true)
+                                  }
+                                />
+                              ) : undefined
+                            }
                             variant={rowVariant}
                             navigationParent={
                               folderRow ??

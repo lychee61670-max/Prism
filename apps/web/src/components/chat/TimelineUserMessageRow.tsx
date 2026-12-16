@@ -37,7 +37,6 @@ import {
   DownloadIcon,
   EyeIcon,
   type LucideIcon,
-  MessagesSquareIcon,
   Redo2Icon,
   PencilIcon,
   LinkIcon,
@@ -402,7 +401,7 @@ export function useScheduledTaskTitle(
 }
 
 export function FoldedMessageHeader(props: {
-  icon: LucideIcon;
+  icon?: LucideIcon;
   label: string;
   /** A generic label (not a thread title) never truncates, whatever its length in the UI language. */
   fitLabel?: boolean;
@@ -419,7 +418,7 @@ export function FoldedMessageHeader(props: {
       onClick={props.onToggle}
       className="flex w-full min-w-0 items-center gap-1.5 rounded-2xl px-3 py-2 text-left text-sm focus-visible:outline-2 focus-visible:outline-ring"
     >
-      <Icon className="size-4 shrink-0 stroke-2 text-muted-foreground" />
+      {Icon ? <Icon className="size-4 shrink-0 stroke-2 text-muted-foreground" /> : null}
       <span
         className={cn(
           "shrink-0 text-muted-foreground",
@@ -963,7 +962,6 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
         )}
         {folded ? (
           <FoldedMessageHeader
-            icon={MessagesSquareIcon}
             label={senderLabel}
             fitLabel={!senderTitle}
             summary={foldSummary}

@@ -45,6 +45,8 @@ function Card({
   rows = 1,
   automationRows = 0,
   serverOverflowRows = 0,
+  historyRows = 0,
+  onMeasure,
 }: {
   threadRef: ScopedThreadRef;
   inline: boolean;
@@ -55,6 +57,8 @@ function Card({
   automationRows?: number;
   /** Rows of 100px that expanded server lists add, which density ignores. */
   serverOverflowRows?: number;
+  historyRows?: number;
+  onMeasure?: (height: number) => void;
 }) {
   return (
     // The web root renders in StrictMode, which re-runs ref callbacks on every mount.
@@ -66,7 +70,7 @@ function Card({
           layout: resolveChatCanvasLayout({ container, preview: null }),
           previewKey: null,
           registerTimeline: () => {},
-          measureDetailsCard: () => {},
+          measureDetailsCard: ({ fullContentHeight }) => onMeasure?.(fullContentHeight),
           detailsCardTopInset: 0,
           preferredDetailsCard: placement,
           detailsCardPlacement: inline ? placement : null,
@@ -83,6 +87,9 @@ function Card({
               <p style={{ height: density === "full" ? rows * 100 : 50 }}>
                 Details for {threadRef.threadId}
               </p>
+              {historyRows > 0 ? (
+                <ol data-task-history style={{ height: historyRows * 100 }} />
+              ) : null}
               {density === "full" && automationRows > 0 ? (
                 <section data-thread-automations-panel style={{ height: automationRows * 100 }} />
               ) : null}
@@ -195,4 +202,39 @@ it("stays full while expanded server rows overflow", async () => {
   await expect
     .element(page.getByRole("region", { name: "Thread details" }))
     .toHaveAttribute("data-density", "full");
+});
+
+it("keeps workspace density while task history expands and collapses", async () => {
+  using fixture = setup();
+  const expanded = Promise.withResolvers<void>();
+  const collapsed = Promise.withResolvers<void>();
+  let measuredExpansion = false;
+  const onMeasure = (height: number) => {
+    if (height > 600) {
+      measuredExpansion = true;
+      expanded.resolve();
+    } else if (measuredExpansion) collapsed.resolve();
+  };
+  await using screen = await render(
+    <Card threadRef={threadB} inline fixture={fixture} rows={2} onMeasure={onMeasure} />,
+  );
+  const card = page.getByRole("region", { name: "Thread details" });
+  await expect.element(card).toHaveAttribute("data-density", "full");
+  await screen.rerender(
+    <Card
+      threadRef={threadB}
+      inline
+      fixture={fixture}
+      rows={2}
+      historyRows={6}
+      onMeasure={onMeasure}
+    />,
+  );
+  await act(() => expanded.promise);
+  await expect.element(card).toHaveAttribute("data-density", "full");
+  await screen.rerender(
+    <Card threadRef={threadB} inline fixture={fixture} rows={2} onMeasure={onMeasure} />,
+  );
+  await act(() => collapsed.promise);
+  await expect.element(card).toHaveAttribute("data-density", "full");
 });

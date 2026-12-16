@@ -1,6 +1,10 @@
 import { useAtomValue } from "@effect/atom-react";
 import { parseScopedThreadKey } from "@t3tools/client-runtime/environment";
 import { resolveListedAncestorThreadRef } from "@t3tools/client-runtime/state/threads";
+import {
+  groupTaskSessions,
+  taskSessionKey,
+} from "@t3tools/client-runtime/state/thread-relationships";
 import { Atom } from "effect/reactivity";
 
 import { scopedThreadKey } from "../../lib/scopedEntities";
@@ -16,6 +20,8 @@ const sidebarRowThreadKeyAtom = Atom.family((openThreadKey: string) =>
     const openThreadRef = parseScopedThreadKey(openThreadKey);
     if (openThreadRef === null) return openThreadKey;
     const threads = get(environmentThreadShells.quietThreadShellsAtom);
+    const group = groupTaskSessions(threads).byThreadKey.get(openThreadKey);
+    if (group && group.sessions.length > 1) return taskSessionKey(group.representative);
     const rowRef = resolveListedAncestorThreadRef(openThreadRef, threads);
     return scopedThreadKey(rowRef.environmentId, rowRef.threadId);
   }),

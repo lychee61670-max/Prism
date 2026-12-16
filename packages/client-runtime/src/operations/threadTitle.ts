@@ -16,9 +16,13 @@ export function threadDisplayTitle(
   resolve: MFunctionType = mFallback,
 ): string {
   const { title, forkedFrom } = thread;
-  return forkedFrom?.type === "run" && forkedFrom.contextLimit && title.endsWith(continuationSuffix)
-    ? resolve(msg("{title} (continued)", { title: title.slice(0, -continuationSuffix.length) }))
-    : title;
+  if (forkedFrom?.type !== "run" || !forkedFrom.contextLimit || !title.endsWith(continuationSuffix))
+    return title;
+  // Each automatic rollover can append another persisted suffix; localize it only once.
+  let baseTitle = title;
+  while (baseTitle.endsWith(continuationSuffix))
+    baseTitle = baseTitle.slice(0, -continuationSuffix.length);
+  return resolve(msg("{title} (continued)", { title: baseTitle }));
 }
 
 export interface ThreadTitleSeedInput {

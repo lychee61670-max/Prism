@@ -4,6 +4,7 @@ import {
   ORCHESTRATION_V2_WS_METHODS,
   type EnvironmentId,
   type OrchestrationV2ShellSnapshot,
+  type OrchestrationV2Subagent,
   type OrchestrationV2ThreadFamily,
   type OrchestrationV2ThreadShell,
   type ThreadId,
@@ -69,7 +70,7 @@ export function threadFamilyRowsMissingFromShell(input: {
 
 /**
  * Shells with `omitIdleSubagents` or `omitOlderSettled` leave rows to on-demand reads: a family is
- * every active thread sharing a `lineage.rootThreadId`, read once per shell generation; shelf pages
+ * every active thread sharing a `lineage.rootThreadId`, cached per shell generation; shelf pages
  * and search rows mount through `mountRows`. All merge behind shell rows, which win (deltas carry
  * every change), and are never persisted.
  */
@@ -85,6 +86,9 @@ export function createThreadFamilyAtoms<R, ER, E>(
     Atom.make((get) => shellStateValue(get(shellStateAtom(environmentId)))?.generation ?? 0).pipe(
       Atom.withLabel(`environment-shell-generation:${environmentId}`),
     ),
+  );
+  const removedAtAtom = Atom.family((environmentId: EnvironmentId) =>
+    Atom.map(shellStateAtom(environmentId), (state) => shellStateValue(state)?.removedAt ?? null),
   );
 
   // The generation is part of the key, so a read from before the latest authoritative snapshot is
@@ -198,6 +202,59 @@ export function createThreadFamilyAtoms<R, ER, E>(
     return release;
   };
 
+  /** Loads persisted children on demand, without keeping every child's detail stream open. */
+  const mountHistory = (
+    registry: AtomRegistry.AtomRegistry,
+    environmentId: EnvironmentId,
+    threadId: ThreadId,
+    subagents: Atom.Atom<ReadonlyArray<Pick<OrchestrationV2Subagent, "childThreadId" | "status">>>,
+  ): (() => void) => {
+    const key = familyKey(environmentId, threadId);
+    const releaseFamily = mount(registry, environmentId, threadId);
+    let requested: string | null = null;
+    const missingChildren = Atom.make((get) => {
+      const children = get(subagents).filter((child) => child.childThreadId !== null);
+      const removedAt = get(removedAtAtom(environmentId));
+      const family = get(familyAtom(key));
+      if (removedAt === null || family.waiting || !AsyncResult.isSuccess(family))
+        return { revision: null };
+      const present = new Set<ThreadId>();
+      const stale: Array<readonly [ThreadId, number]> = [];
+      for (const child of family.value.threads) {
+        const removed = removedAt.get(child.id) ?? -1;
+        if (removed > family.value.snapshotSequence) stale.push([child.id, removed]);
+        else present.add(child.id);
+      }
+      const missing = children
+        .filter((child) => !present.has(child.childThreadId!))
+        .map((child) => [
+          child.childThreadId,
+          child.status,
+          removedAt.get(child.childThreadId!) ?? -1,
+        ]);
+      return {
+        revision:
+          missing.length === 0 && stale.length === 0
+            ? null
+            : JSON.stringify([get(generationAtom(environmentId)), missing, stale]),
+      };
+    });
+    const unsubscribe = registry.subscribe(
+      missingChildren,
+      (missing) => {
+        if (missing.revision === null || missing.revision === requested) return;
+        // A deleted historical child must not cause retries forever; a later shell removal can.
+        requested = missing.revision;
+        refresh(registry, environmentId, threadId);
+      },
+      { immediate: true },
+    );
+    return () => {
+      unsubscribe();
+      releaseFamily();
+    };
+  };
+
   const snapshotAtom = Atom.family((environmentId: EnvironmentId) => {
     let previous: {
       readonly snapshot: OrchestrationV2ShellSnapshot;
@@ -253,6 +310,7 @@ export function createThreadFamilyAtoms<R, ER, E>(
     familyAtom: (environmentId: EnvironmentId, threadId: ThreadId) =>
       familyAtom(familyKey(environmentId, threadId)),
     mount,
+    mountHistory,
     mountRows,
     refresh,
   };

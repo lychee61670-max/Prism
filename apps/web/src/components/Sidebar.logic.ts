@@ -2,6 +2,10 @@ import type { EnvironmentServerConfig } from "@t3tools/client-runtime/connection
 import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { resolveThreadWorkingStartedAt } from "@t3tools/client-runtime/state/models";
 import { isShownUnderParent } from "@t3tools/client-runtime/state/threads";
+import {
+  groupTaskSessions,
+  taskSessionKey,
+} from "@t3tools/client-runtime/state/thread-relationships";
 import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import { threadPullRequestSearchTerms } from "@t3tools/shared/threadPullRequests";
 import * as React from "react";
@@ -602,18 +606,34 @@ export function filterSidebarV2VisibleThreads<
   threads: readonly T[],
   scopedProjectKeys: ReadonlySet<string> | null,
   delegatedUnderParent: ReadonlySet<string>,
+  options: { includeTaskSessions?: boolean } = {},
 ): T[] {
-  return threads.filter(
-    (thread) =>
-      thread.archivedAt === null &&
+  const taskSessions = groupTaskSessions(threads);
+  return threads.filter((thread) => {
+    if (
+      thread.archivedAt !== null ||
+      (scopedProjectKeys !== null &&
+        !scopedProjectKeys.has(`${thread.environmentId}:${thread.projectId}`))
+    )
+      return false;
+    const group = taskSessions.byThreadKey.get(taskSessionKey(thread));
+    if (group === undefined) return false;
+    if (
+      options.includeTaskSessions === true &&
+      group.sessions.length > 1 &&
+      thread.lineage.sideChat !== true &&
+      thread.lineage.workflowStep !== true
+    )
+      return true;
+    return (
+      (options.includeTaskSessions === true || group.representative === thread) &&
       !isShownUnderParent(
         { environmentId: thread.environmentId, threadId: thread.id },
         thread.lineage,
         delegatedUnderParent,
-      ) &&
-      (scopedProjectKeys === null ||
-        scopedProjectKeys.has(`${thread.environmentId}:${thread.projectId}`)),
-  );
+      )
+    );
+  });
 }
 
 export function buildBulkTitleRegenerationContextMenuItem(input: {

@@ -16,7 +16,7 @@ it("offers the automatic continuation above the source composer, not a regular f
   const threadId = ThreadId.make("source");
   const continuation = {
     id: ThreadId.make("continuation"),
-    title: "Chat (continued)",
+    title: "Chat (continued) (continued)",
     archivedAt: null,
     deletedAt: null,
     createdAt: DateTime.makeUnsafe("2026-01-01T00:00:00Z"),
