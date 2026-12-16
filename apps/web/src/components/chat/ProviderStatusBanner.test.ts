@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { ProviderDriverKind, ProviderInstanceId, type ServerProvider } from "@t3tools/contracts";
 import { mFallback } from "gt-react";
 import type { MessageResolver } from "../../i18n/messages";
@@ -140,6 +140,24 @@ describe("compatibility banners", () => {
     ).toBe(broken.message);
     expect(getProviderStatusMessage({ ...broken, auth: { status: "unauthenticated" } })).toBe(
       broken.message,
+    );
+  });
+});
+
+describe("Codex startup diagnostics", () => {
+  it("preserves the binary path and routes known startup messages through the resolver", () => {
+    const failing: ServerProvider = {
+      ...provider,
+      installed: false,
+      status: "error",
+      message:
+        "Could not start Codex CLI (`/opt/codex cli`). Check Settings → Providers → Codex → Binary path on the server. Make sure the configured executable exists and can be run.",
+    };
+    const resolve = vi.fn(() => "localized startup error") as unknown as MessageResolver;
+    expect(getProviderStatusMessage(failing, resolve)).toBe("localized startup error");
+    expect(getProviderStatusMessage(failing)).toContain("/opt/codex cli");
+    expect(getProviderStatusMessage({ ...failing, message: "Other probe error." }, resolve)).toBe(
+      "Other probe error.",
     );
   });
 });

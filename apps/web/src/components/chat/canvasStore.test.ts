@@ -45,6 +45,25 @@ describe("chat canvas model", () => {
     expect(resolve(1400, 900)).toBe("popover");
   });
 
+  it("keeps banners to the left of the visible inline details card", () => {
+    const resolve = (width: number, detailsCardInlineOpen: boolean) =>
+      resolveChatCanvasModel({
+        measurements: measurements(width),
+        detailsCardMeasurement: null,
+        threadRef,
+        preview: null,
+        detailsCardInlineOpen,
+      });
+    for (const width of [1100, 1400]) {
+      const open = resolve(width, true);
+      expect(width - open.bannerInsetEnd).toBeLessThanOrEqual(open.detailsCardPlacement!.x);
+      const closed = resolve(width, false);
+      expect(closed.bannerInsetEnd).toBe(closed.layout.chat.insetEnd);
+    }
+    const narrow = resolve(900, true);
+    expect(narrow.bannerInsetEnd).toBe(narrow.layout.chat.insetEnd);
+  });
+
   it("moves the card into a popover when a preview below it leaves too little height", () => {
     const resolve = (fullContentHeight: number) =>
       resolveChatCanvasModel({

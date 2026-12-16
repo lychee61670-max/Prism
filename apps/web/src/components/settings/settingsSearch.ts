@@ -33,6 +33,7 @@ export type SettingsPath =
   | "/settings/keybindings"
   | "/settings/snap-shot"
   | "/settings/providers"
+  | "/settings/usage"
   | "/settings/mcp"
   | "/settings/threads"
   | "/settings/browser"
@@ -116,6 +117,7 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
   "/settings/keybindings": msg("Keybindings"),
   "/settings/snap-shot": msg("SnapShots"),
   "/settings/providers": msg("Providers"),
+  "/settings/usage": msg("Usage"),
   "/settings/mcp": msg("MCP"),
   "/settings/threads": msg("Threads"),
   "/settings/browser": msg("Browser"),
@@ -167,6 +169,7 @@ const ALL_SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
     heading: msg("Agents"),
     paths: [
       "/settings/providers",
+      "/settings/usage",
       "/settings/mcp",
       "/settings/threads",
       "/settings/browser",
@@ -1101,6 +1104,12 @@ export const SETTINGS_SEARCH_ITEMS = [
     ],
   },
   {
+    id: "provider-usage",
+    title: msg("Usage"),
+    to: "/settings/usage",
+    searchTerms: [msg("account balance quota subscription limits")],
+  },
+  {
     id: "usage-providers",
     title: msg("Usage providers"),
     to: "/settings/providers",
@@ -1571,6 +1580,7 @@ const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScop
   "/settings/snap-shot": null,
   "/settings/keybindings": null,
   "/settings/providers": null,
+  "/settings/usage": null,
   "/settings/mcp": null,
   "/settings/threads": null,
   "/settings/browser": null,

@@ -89,7 +89,7 @@ describe("server config forward compatibility", () => {
     expect(parsed).toEqual([decodedBase]);
   });
 
-  it("drops usage windows this build cannot decode instead of failing the provider", () => {
+  it("keeps valid usage windows and balances when some windows cannot be decoded", () => {
     const parsed = decodeServerProvider({
       ...baseProviderSnapshot,
       usageLimits: {
@@ -99,12 +99,14 @@ describe("server config forward compatibility", () => {
           { id: "future", kind: "some-future-kind", label: "Future", usedPercent: 1 },
           { id: "bad", kind: "weekly", label: "Weekly", usedPercent: 120 },
         ],
+        balances: [{ currency: "USD", amount: "0.00" }],
       },
     });
 
     expect(parsed.usageLimits?.windows).toEqual([
       { id: "primary", kind: "session", label: "Session", usedPercent: 12 },
     ]);
+    expect(parsed.usageLimits?.balances).toEqual([{ currency: "USD", amount: "0.00" }]);
   });
 });
 

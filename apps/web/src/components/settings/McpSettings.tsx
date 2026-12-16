@@ -154,7 +154,7 @@ function EnvironmentMcpSettings({
           <SettingsRow
             title={gt("No MCP servers configured.")}
             description={gt(
-              "Add a stdio command or HTTP MCP server to expose its tools to Codex and Antigravity sessions.",
+              "Add a stdio command or HTTP MCP server to expose its tools to Codex, Antigravity, and Local Models sessions.",
             )}
           />
         ) : (
