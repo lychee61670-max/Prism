@@ -1735,6 +1735,10 @@ describe("CodexAdapterV2 post-settle continuation", () => {
     promptSuggestions: Effect.Effect<boolean> = Effect.succeed(false),
     onNotification: (method: string) => Effect.Effect<void> = () => Effect.void,
     models?: CodexAdapterV2.CodexAdapterV2Options["models"],
+    options?: {
+      readonly backgroundCompaction: Effect.Effect<boolean>;
+      readonly explicitConfigReads: boolean;
+    },
   ) =>
     Effect.gen(function* () {
       const fileSystem = yield* FileSystem.FileSystem;
@@ -1747,7 +1751,7 @@ describe("CodexAdapterV2 post-settle continuation", () => {
         [];
       const commandStopWatchers: Array<PortScanner.AgentCommandStopWatcher> = [];
       const driver = yield* CodexReplay.makeReplayDriver(
-        withConfigReads(transcript),
+        options?.explicitConfigReads ? transcript : withConfigReads(transcript),
         beforeEmitInbound === undefined ? {} : { beforeEmitInbound },
       );
       const clientFactory: CodexAdapterV2.CodexAppServerClientFactoryShape = {
@@ -1821,6 +1825,7 @@ describe("CodexAdapterV2 post-settle continuation", () => {
         modelSelection: CODEX_TEST_MODEL_SELECTION,
         runtimePolicy: CODEX_TEST_RUNTIME_POLICY,
         promptSuggestions,
+        ...(options === undefined ? {} : { backgroundCompaction: options.backgroundCompaction }),
       });
       const providerThread = yield* runtime.ensureThread({
         threadId,
@@ -1881,6 +1886,158 @@ describe("CodexAdapterV2 post-settle continuation", () => {
         awaitTerminal: (count: number) => changes.until(() => terminalEvents().length >= count),
       };
     });
+
+  it.effect.each([
+    { initial: false, next: true, configReadFails: false },
+    { initial: true, next: false, configReadFails: false },
+    { initial: false, next: true, configReadFails: true },
+  ])(
+    "applies native background compaction settings ($initial → $next, config read fails: $configReadFails)",
+    ({ initial, next, configReadFails }) =>
+      Effect.gen(function* () {
+        const scenario = `background-compaction-${initial}-${next}-${configReadFails}`;
+        const nativeThreadId = scenario;
+        const nativeTurnId = `${scenario}-turn`;
+        const prompt = "work";
+        const threadConfig = (enabled: boolean) => ({
+          ...CodexAdapterV2.CODEX_THREAD_CONFIG,
+          ...(enabled
+            ? { "features.async_compaction": true, suppress_unstable_features_warning: true }
+            : {}),
+        });
+        const entries = withConfigReadBeforeTurnStart(
+          codexReplayPreamble({ nativeThreadId, nativeTurnId, prompt }),
+        );
+        const turnStart = entries.findIndex(
+          (entry) => entry.type === "expect_outbound" && entry.label === "turn/start",
+        );
+        const configResponse = entries[turnStart - 1];
+        assert.isTrue(configResponse?.type === "emit_inbound");
+        const reload: ReadonlyArray<CodexReplay.CodexAppServerReplayEntry> = configReadFails
+          ? []
+          : [
+              {
+                type: "expect_outbound",
+                label: "unsubscribe before applying background compaction",
+                frame: {
+                  id: 6,
+                  method: "thread/unsubscribe",
+                  params: { threadId: nativeThreadId },
+                },
+              },
+              {
+                type: "emit_inbound",
+                label: "thread closed",
+                frame: { method: "thread/closed", params: { threadId: nativeThreadId } },
+              },
+              {
+                type: "emit_inbound",
+                label: "unsubscribe response",
+                frame: { id: 6, result: { status: "unsubscribed" } },
+              },
+              {
+                type: "expect_outbound",
+                label: "resume with new background compaction config",
+                frame: {
+                  id: 7,
+                  method: "thread/resume",
+                  params: {
+                    threadId: nativeThreadId,
+                    excludeTurns: true,
+                    config: threadConfig(next),
+                  },
+                },
+              },
+              {
+                type: "emit_inbound",
+                label: "resume response",
+                frame: { id: 7, result: { thread: { id: nativeThreadId } } },
+              },
+            ];
+        const startRequests: unknown[] = [];
+        const setting = yield* Ref.make(initial);
+        const harness = yield* makeCodexReplayHarness(
+          makeCodexReplayTranscript({
+            scenario,
+            entries: [
+              ...entries.slice(0, turnStart - 1).map((entry) =>
+                entry.type === "expect_outbound" && entry.label === "thread/start"
+                  ? {
+                      ...entry,
+                      frame: {
+                        id: 3,
+                        method: "thread/start",
+                        params: { config: threadConfig(initial) },
+                      },
+                    }
+                  : entry,
+              ),
+              ...(configReadFails
+                ? [
+                    {
+                      type: "emit_inbound" as const,
+                      label: "config read fails",
+                      frame: { id: 5, error: { code: -32603, message: "Config unavailable" } },
+                    },
+                  ]
+                : entries.slice(turnStart - 1, turnStart)),
+              ...reload,
+              ...entries
+                .slice(turnStart)
+                .map((entry) =>
+                  entry.type !== "runtime_exit" && entry.label === "turn/start"
+                    ? withReplayRequestId(entry, 6 + (configReadFails ? 0 : 2))
+                    : entry,
+                ),
+            ],
+          }),
+          undefined,
+          (method, params) =>
+            Effect.sync(() => {
+              if (method === "thread/start" || method === "thread/resume")
+                startRequests.push(params);
+            }),
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          { backgroundCompaction: Ref.get(setting), explicitConfigReads: true },
+        );
+        yield* Ref.set(setting, next);
+        yield* harness.runtime.startTurn(
+          makeCodexTestTurnInput({
+            threadId: harness.threadId,
+            providerThread: harness.providerThread,
+            now: yield* DateTime.now,
+            attemptId: RunAttemptId.make(scenario),
+            text: prompt,
+          }),
+        );
+        const flags = (params: unknown) => {
+          const { config } = params as { config: Record<string, unknown> };
+          return [config["features.async_compaction"], config.suppress_unstable_features_warning];
+        };
+        const expectedFlags = (enabled: boolean) =>
+          enabled ? [true, true] : [undefined, undefined];
+        assert.deepEqual(
+          startRequests.map(flags),
+          configReadFails
+            ? [expectedFlags(initial)]
+            : [expectedFlags(initial), expectedFlags(next)],
+        );
+      }).pipe(
+        Effect.provide(
+          Layer.mergeAll(
+            IdAllocator.layer,
+            McpProviderSessions.layer,
+            NodeServices.layer,
+            NodeCrypto.layer,
+          ),
+        ),
+      ),
+  );
 
   it.effect.each([
     { runtimeMode: "full-access", turnIdKind: "present" },
