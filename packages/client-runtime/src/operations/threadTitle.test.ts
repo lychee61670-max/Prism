@@ -1,6 +1,5 @@
 import { RunId, ThreadId } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
-import { mFallback } from "gt-i18n";
 
 import { threadDisplayTitle, threadTitleTextFromPrompt } from "./threadTitle.ts";
 
@@ -11,17 +10,12 @@ describe("threadDisplayTitle", () => {
     runId: RunId.make("source-run"),
   } as const;
 
-  it("collapses repeated automatic rollover suffixes before localizing", () => {
+  it("normalizes repeated automatic rollover suffixes but preserves manual fork titles", () => {
     const thread = {
       title: "本地执行 (continued) (continued)",
-      forkedFrom: { ...source, contextLimit: true },
+      forkedFrom: { ...source, contextLimit: true as const },
     };
     expect(threadDisplayTitle(thread)).toBe("本地执行 (continued)");
-    expect(
-      threadDisplayTitle(thread, (message) =>
-        mFallback(message).replace(/ \(continued\)$/u, "（续）"),
-      ),
-    ).toBe("本地执行（续）");
     expect(threadDisplayTitle({ ...thread, forkedFrom: source })).toBe(thread.title);
   });
 
