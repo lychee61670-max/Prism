@@ -1534,6 +1534,7 @@ export const layer: Layer.Layer<
             ),
             strategy: "full_thread_summary",
             summaryOnly: contextLimit,
+            ...(contextLimit ? { summaryProjectId: projection.thread.projectId } : {}),
             items: sourceItems,
             runs: sourceProjection.runs,
             createdAt,
