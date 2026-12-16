@@ -15,6 +15,7 @@ import { render } from "../../../test/render";
 import { makeThreadFixture } from "../../test-fixtures";
 import { SidebarTaskSessions } from "./SidebarTaskSessions";
 import type { SidebarProviderEntry } from "./SidebarThreadRow";
+import { splitTransferredFiles } from "../chat/workspaceFileDrop";
 
 const environmentId = EnvironmentId.make("task-environment");
 const main = makeThreadFixture({ environmentId, id: ThreadId.make("main"), title: "Add export" });
@@ -174,4 +175,32 @@ it("opens pointer and keyboard action menus for the exact grouped session", asyn
     expect.any(Object),
     "keyboard",
   );
+});
+
+it("lets the outer sidebar consume folder drops instead of attaching or swallowing them", async () => {
+  const onFileDropThreads = vi.fn();
+  const onFolders = vi.fn();
+  await using screen = await render(
+    <div onDrop={(event) => onFolders(splitTransferredFiles(event.dataTransfer).folders)}>
+      <SidebarTaskSessions
+        group={group}
+        routeThreadKey={taskSessionKey(next)}
+        providers={new Map()}
+        environmentLabels={new Map()}
+        onOpen={vi.fn()}
+        onFileDropThreads={onFileDropThreads}
+      />
+    </div>,
+  );
+  const folder = new File([], "task-fixture-folder");
+  const dataTransfer = new DataTransfer();
+  dataTransfer.items.add(folder);
+  Object.defineProperty(dataTransfer.items[0], "webkitGetAsEntry", {
+    value: () => ({ isDirectory: true }),
+  });
+  screen.getByRole("button", { name: /Context continued · 1/ }).element().dispatchEvent(
+    new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer }),
+  );
+  expect(onFolders).toHaveBeenCalledExactlyOnceWith([folder]);
+  expect(onFileDropThreads).not.toHaveBeenCalled();
 });
