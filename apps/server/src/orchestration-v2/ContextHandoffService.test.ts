@@ -161,6 +161,57 @@ it.layer(layerTest)("ContextHandoffService legacy import", (it) => {
   );
 });
 
+it.effect.each(["short reply", "truncated reply"] as const)(
+  "keeps both messages of a one-turn Chinese context-limit handoff (%s)",
+  (replyCase) =>
+    Effect.gen(function* () {
+      const service = yield* ContextHandoffService.ContextHandoffServiceV2;
+      const sourceThreadId = ThreadId.make("thread:chinese-context");
+      const sourceProviderThreadId = ProviderThreadId.make("provider-thread:chinese-context");
+      const sourceRunId = RunId.make("run:chinese-context");
+      const instanceId = ProviderInstanceId.make("local");
+      const prompt = "请记住我希望每次回答都使用中文。".repeat(12);
+      const reply = "已经记录这些偏好，下次会继续遵守。";
+      const replyText = replyCase === "short reply" ? reply : `${reply}${"好".repeat(600)}结尾`;
+      const items = [
+        importedItem({ role: "user", id: "chinese-prompt", text: prompt, ordinal: 1 }),
+        importedItem({ role: "assistant", id: "chinese-reply", text: replyText, ordinal: 2 }),
+      ].map((item) => ({
+        ...item,
+        threadId: sourceThreadId,
+        runId: sourceRunId,
+        providerThreadId: sourceProviderThreadId,
+      }));
+      const handoff = yield* service.prepareProviderHandoff({
+        threadId: ThreadId.make("thread:continued"),
+        sourceThreadId,
+        targetRunId: RunId.make("run:continued"),
+        transferId: ContextTransferId.make("transfer:continued"),
+        fromProviderThreadIds: [sourceProviderThreadId],
+        toProviderThreadId: ProviderThreadId.make("provider-thread:continued"),
+        fromProviderInstanceId: instanceId,
+        toProviderInstanceId: instanceId,
+        coveredRunOrdinals: { from: 1, to: 1 },
+        strategy: "full_thread_summary",
+        summaryOnly: true,
+        items,
+        createdAt: DateTime.makeUnsafe("2026-01-02T00:00:00.000Z"),
+      });
+      assert.include(handoff.summaryText, prompt);
+      assert.include(handoff.summaryText, reply);
+      assert.deepEqual(handoff.history?.omittedItemIds, []);
+      if (replyCase === "truncated reply") {
+        const fragment = handoff.history?.messages.find((message) => message.role === "assistant");
+        assert.isTrue(fragment?.truncated);
+        assert.include(handoff.summaryText, "truncated: tail omitted");
+        assert.include(handoff.summaryText, "Selected 2 items; omitted 0 items.");
+        assert.notInclude(handoff.summaryText, "结尾");
+      } else {
+        assert.include(handoff.summaryText, "Selected 2 intact items; omitted 0 items.");
+      }
+    }).pipe(Effect.provide(layerTest)),
+);
+
 it.effect("caps the side chat context block without summarizing discarded parent history", () =>
   Effect.gen(function* () {
     const parentThreadId = ThreadId.make("thread:side-chat-parent");

@@ -158,7 +158,12 @@ export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvir
             >
               <span className="inline-flex items-center gap-1.5">
                 <EnvironmentMachineIcon kind={env.machine} className="size-3" />
-                {env.label}
+                <span>{env.label}</span>
+                {env.isScratchFallback ? (
+                  <span className="text-2xs text-muted-foreground">
+                    <T>No project</T>
+                  </span>
+                ) : null}
               </span>
             </SelectItem>
           ))}

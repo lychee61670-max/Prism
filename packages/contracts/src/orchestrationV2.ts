@@ -828,7 +828,7 @@ export type OrchestrationV2RunRef = typeof OrchestrationV2RunRef.Type;
 
 export const OrchestrationV2ContextLimitHandoff = Schema.Union([
   Schema.Struct({ state: Schema.Literal("pending") }),
-  Schema.Struct({ state: Schema.Literal("continued"), ...OrchestrationV2RunRef.fields }),
+  Schema.Struct({ state: Schema.Literal("continued"), threadId: ThreadId, runId: RunId }),
   Schema.Struct({ state: Schema.Literal("declined") }),
 ]);
 export type OrchestrationV2ContextLimitHandoff = typeof OrchestrationV2ContextLimitHandoff.Type;
@@ -1312,6 +1312,7 @@ export type OrchestrationV2ProviderThread = typeof OrchestrationV2ProviderThread
 export const OrchestrationV2HistoricalMessage = Schema.Struct({
   role: Schema.Literals(["user", "assistant"]),
   text: Schema.String,
+  truncated: Schema.optional(Schema.Literal(true)),
   runStatus: Schema.optional(Schema.String),
   threadId: ThreadId,
   runId: Schema.NullOr(RunId),
@@ -2096,7 +2097,7 @@ export const OrchestrationV2TurnItem = Schema.Union([
     ...OrchestrationV2TurnItemBaseFields,
     type: Schema.Literal("fork"),
     source: Schema.Union([
-      Schema.Struct({ type: Schema.Literal("run"), threadId: ThreadId, runId: RunId }),
+      OrchestrationV2ForkRunSource,
       Schema.Struct({ type: Schema.Literal("node"), nodeId: NodeId }),
       Schema.Struct({
         type: Schema.Literal("provider_thread"),
@@ -2993,7 +2994,7 @@ export const OrchestrationV2TurnItemJson = Schema.Union([
     ...OrchestrationV2TurnItemJsonBaseFields,
     type: Schema.Literal("fork"),
     source: Schema.Union([
-      Schema.Struct({ type: Schema.Literal("run"), threadId: ThreadId, runId: RunId }),
+      OrchestrationV2ForkRunSource,
       Schema.Struct({ type: Schema.Literal("node"), nodeId: NodeId }),
       Schema.Struct({
         type: Schema.Literal("provider_thread"),
@@ -3785,6 +3786,7 @@ export const OrchestrationV2Command = Schema.Union([
     sourcePoint: OrchestrationV2ThreadForkSourcePoint,
     title: Schema.optional(TrimmedNonEmptyString),
     sideChat: Schema.optional(Schema.Boolean),
+    contextLimit: Schema.optional(Schema.Literal(true)),
     createdAt: Schema.optional(Schema.DateTimeUtc),
   }),
   Schema.Struct({

@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { threadKey } from "@t3tools/client-runtime/state/entities";
+import { threadDisplayTitle } from "@t3tools/client-runtime/operations";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
 import { ThreadHoverCardPopup } from "../ThreadHoverCard";
 import { ThreadDetailsSection } from "./ThreadDetailsSection";
@@ -389,6 +390,7 @@ function DelegatedFromRow(props: {
   readonly anyInstanceBadge: boolean;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const navigate = useNavigate();
   const router = useRouter();
   const { delegatedFrom } = props;
@@ -399,7 +401,7 @@ function DelegatedFromRow(props: {
   const readParent = useAtomCommand(threadTitlesRead);
   const [opening, setOpening] = useState(false);
   const label = environment?.label ?? props.fallbackLabel;
-  const title = parent?.title ?? delegatedFrom.title;
+  const title = parent ? threadDisplayTitle(parent, m) : delegatedFrom.title;
   // The parent may have been deleted there since delegation, and the shell can't
   // tell a deleted parent from one this client never loaded, so ask its environment.
   const openParent = async () => {
@@ -796,12 +798,11 @@ export function ThreadRelationshipsPanel(props: {
     }
   };
 
-  const parentTitle =
-    mergeTargetThreadId === null
+  const mergeTargetThread =
+    mergeTargetThreadId === null || isHiddenRelation(mergeTargetThreadId)
       ? null
-      : isHiddenRelation(mergeTargetThreadId)
-        ? null
-        : (graph.nodes.get(mergeTargetThreadId)?.thread?.title ?? null);
+      : graph.nodes.get(mergeTargetThreadId)?.thread;
+  const parentTitle = mergeTargetThread ? threadDisplayTitle(mergeTargetThread, m) : null;
 
   const renderRelationshipRow = ({ threadId, edge }: ThreadRelationshipWalkRow) => {
     const node = graph.nodes.get(threadId);
@@ -836,16 +837,18 @@ export function ThreadRelationshipsPanel(props: {
           ["pending", "running", "waiting"].includes(agent.nativeStatus))) &&
       agent.startedAt &&
       ["pending", "running", "waiting"].includes(agent.status);
+    const title =
+      // Fresher than an archived snapshot's copy.
+      (Object.hasOwn(resolvedThreadTitles, threadId)
+        ? resolvedThreadTitles[threadId]
+        : undefined) ??
+      node?.thread?.title ??
+      agent?.title ??
+      threadId;
     const threadTitle = relationshipThreadTitle({
       title:
         workflowGroup?.workflow.workflowName ??
-        // Fresher than an archived snapshot's copy.
-        (Object.hasOwn(resolvedThreadTitles, threadId)
-          ? resolvedThreadTitles[threadId]
-          : undefined) ??
-        node?.thread?.title ??
-        agent?.title ??
-        threadId,
+        threadDisplayTitle(node?.thread ? { ...node.thread, title } : { title }, m),
       isSubagent,
     });
     const provider = providers?.find(

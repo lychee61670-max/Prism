@@ -448,6 +448,20 @@ function assistantMessage(updatedAt = "2026-06-20T00:00:03.000Z") {
 }
 
 describe("buildThreadFeed", () => {
+  it("hides the automatic context continuation prompt and keeps user messages", () => {
+    const message = userMessage();
+    const prompt = {
+      ...message,
+      id: TurnItemId.make("context-limit-prompt"),
+      messageId: MessageId.make("server:context-limit:source:run"),
+      createdBy: "agent" as const,
+      creationSource: "server" as const,
+    };
+    expect(buildThreadFeed([projected(prompt, 0), projected(message, 1)])).toEqual(
+      buildThreadFeed([projected(message, 1)]),
+    );
+  });
+
   it("keeps async answers in question history instead of user bubbles", () => {
     const requestId = RuntimeRequestId.make("question");
     const question: OrchestrationV2TurnItem = {

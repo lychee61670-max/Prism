@@ -1,6 +1,7 @@
 import type { OlderSettledScope } from "@t3tools/client-runtime/state/threads";
 import type { EnvironmentId } from "@t3tools/contracts";
 import { useMemo, useSyncExternalStore } from "react";
+import { useMessages } from "gt-react-native";
 
 import { keepMarked } from "../../i18n/messages";
 import { scopedProjectKey } from "../../lib/scopedEntities";
@@ -68,6 +69,8 @@ export function useThreadListV2(input: {
   readonly selectedThreadKey: string | null;
 }) {
   const { threads, workingShelfEnabled } = input;
+  const messages = useMessages();
+  const searchMessages = input.searchQuery.trim().length > 0 ? messages : undefined;
   const layoutTime = useMemo(
     () => threadListV2LayoutTime({ threads, now: input.now, searchQuery: input.searchQuery }),
     [threads, input.now, input.searchQuery],
@@ -134,39 +137,43 @@ export function useThreadListV2(input: {
   const { isListed, unloadedCount } = olderSettledShelf;
   const layout = useMemo(
     () =>
-      buildThreadListV2Items({
-        pendingOrder: input.pendingOrder,
-        threads: threads.filter((thread) => thread.archivedAt === null),
-        environmentId: input.environmentId,
-        projectRefs: input.projectRefs,
-        searchQuery: input.searchQuery,
-        matchedThreadKeys: new Set(input.searchMatches.keys()),
-        settlementEnvironmentIds: input.settlementEnvironmentIds,
-        snoozeEnvironmentIds: input.snoozeEnvironmentIds,
-        queuedThreadKeys: input.queuedThreadKeys,
-        settledLimit: input.settledLimit,
-        now: layoutTime,
-        workingShelfEnabled,
-        workingShelfExpanded: input.workingShelfExpanded,
-        inboxReturnAt: inbox.returnedAt,
-        isWorking: inbox.isWorking,
-        snoozedShelfExpanded: input.snoozedShelfExpanded,
-        settledShelfExpanded: input.settledShelfExpanded,
-        selectedThreadKey: input.selectedThreadKey,
-        isListedSettled: isListed,
-        unloadedSettledCount: unloadedCount(
-          threads.filter(
-            (thread) =>
-              thread.archivedAt === null &&
-              scopes.some(
-                (scope) =>
-                  scope.environmentId === thread.environmentId &&
-                  (scope.projectIds === null || scope.projectIds.includes(thread.projectId)),
-              ),
+      buildThreadListV2Items(
+        {
+          pendingOrder: input.pendingOrder,
+          threads: threads.filter((thread) => thread.archivedAt === null),
+          environmentId: input.environmentId,
+          projectRefs: input.projectRefs,
+          searchQuery: input.searchQuery,
+          matchedThreadKeys: new Set(input.searchMatches.keys()),
+          settlementEnvironmentIds: input.settlementEnvironmentIds,
+          snoozeEnvironmentIds: input.snoozeEnvironmentIds,
+          queuedThreadKeys: input.queuedThreadKeys,
+          settledLimit: input.settledLimit,
+          now: layoutTime,
+          workingShelfEnabled,
+          workingShelfExpanded: input.workingShelfExpanded,
+          inboxReturnAt: inbox.returnedAt,
+          isWorking: inbox.isWorking,
+          snoozedShelfExpanded: input.snoozedShelfExpanded,
+          settledShelfExpanded: input.settledShelfExpanded,
+          selectedThreadKey: input.selectedThreadKey,
+          isListedSettled: isListed,
+          unloadedSettledCount: unloadedCount(
+            threads.filter(
+              (thread) =>
+                thread.archivedAt === null &&
+                scopes.some(
+                  (scope) =>
+                    scope.environmentId === thread.environmentId &&
+                    (scope.projectIds === null || scope.projectIds.includes(thread.projectId)),
+                ),
+            ),
           ),
-        ),
-      }),
+        },
+        searchMessages,
+      ),
     [
+      searchMessages,
       input.pendingOrder,
       threads,
       input.environmentId,

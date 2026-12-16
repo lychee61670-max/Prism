@@ -353,3 +353,84 @@ it.each([
   expect(draft?.modelSelectionByProvider[codex]?.model).toBe(model);
   expect(draft?.modelSelectionExplicit === true).toBe(explicit);
 });
+
+it("restores the prior repository project when switching back from a scratch-fallback peer", async () => {
+  const { a, b, draftId, input, store } = setup();
+  const repoProjectId = ProjectId.make("repo-on-a");
+  const scratchOnBId = ProjectId.make("scratch-on-b");
+  const repoProject = {
+    id: repoProjectId,
+    environmentId: a,
+    name: "relay",
+    cwd: "/repos/relay",
+    defaultModelSelection: null,
+    scripts: [],
+  } as unknown as EnvironmentProject;
+  const scratchProjectOnB = {
+    id: scratchOnBId,
+    environmentId: b,
+    name: "scratch",
+    cwd: "/tmp/scratch-b",
+    defaultModelSelection: null,
+    scripts: [],
+  } as unknown as EnvironmentProject;
+  resources.projects = [repoProject, scratchProjectOnB];
+
+  store.setLogicalProjectDraftThreadId("name:relay", scopeProjectRef(a, repoProjectId), draftId, {
+    environmentSelection: "manual",
+    loadBalancedEnvironmentId: null,
+    branch: "main",
+  });
+
+  const logicalProjectEnvironments = [
+    {
+      environmentId: a,
+      projectId: repoProjectId,
+      label: "A",
+      isPrimary: true,
+      machine: "desktop" as const,
+    },
+    {
+      environmentId: b,
+      projectId: scratchOnBId,
+      label: "B",
+      isPrimary: false,
+      machine: "desktop" as const,
+      isScratchFallback: true,
+    },
+  ];
+
+  await using screen = await render(
+    <Harness
+      input={{
+        ...input,
+        automaticEnvironment: false,
+        activeProjectIsScratch: false,
+        logicalProjectEnvironments,
+        draftThread: store.getDraftSession(draftId),
+      }}
+    />,
+  );
+
+  await screen.getByRole("button", { name: `Switch to ${b}` }).click();
+  await expect.element(screen.getByText(b)).toBeInTheDocument();
+  expect(store.getDraftSession(draftId)?.projectId).toBe(scratchOnBId);
+  expect(store.getDraftSession(draftId)?.logicalProjectKey).toBe("name:relay");
+
+  await screen.rerender(
+    <Harness
+      input={{
+        ...input,
+        automaticEnvironment: false,
+        activeProjectIsScratch: true,
+        logicalProjectEnvironments,
+        draftThread: store.getDraftSession(draftId),
+      }}
+    />,
+  );
+
+  await screen.getByRole("button", { name: `Switch to ${a}` }).click();
+  await expect.element(screen.getByText(a)).toBeInTheDocument();
+  expect(store.getDraftSession(draftId)?.projectId).toBe(repoProjectId);
+  expect(store.getDraftSession(draftId)?.logicalProjectKey).toBe("name:relay");
+});

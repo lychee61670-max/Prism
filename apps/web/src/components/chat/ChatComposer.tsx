@@ -51,6 +51,7 @@ import {
   PRIMARY_LOCAL_ENVIRONMENT_ID,
 } from "@t3tools/contracts";
 import type { EnvironmentConnectionPresentation } from "@t3tools/client-runtime/connection";
+import { threadDisplayTitle } from "@t3tools/client-runtime/operations";
 import { settlePromise, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import * as Schema from "effect/Schema";
 import { formatComposerModelMention } from "@t3tools/client-runtime/composer-model-mentions";
@@ -315,7 +316,7 @@ function consumePasteAsTextShortcut(deadline: { current: number }): boolean {
 export interface ChatComposerHandle {
   focusAtEnd: () => void;
   focusAt: (cursor: number) => void;
-  addDroppedFiles: (files: File[]) => void;
+  addDroppedFiles: (files: File[]) => Promise<boolean>;
   addDroppedFolders: (folders: File[]) => void;
   hasPendingAttachments: () => boolean;
   insertTextAtEnd: (
@@ -3311,8 +3312,14 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         composerEditorRef.current?.focusAt(cursor);
       },
       addDroppedFiles: (files: File[]) => {
-        void addComposerAttachments(files).then((inserted) => {
+        let storedCount = 0;
+        return addComposerAttachments(files, {
+          onStored: (count) => {
+            storedCount = count;
+          },
+        }).then((inserted) => {
           if (!inserted) focusComposer();
+          return storedCount > 0;
         });
       },
       addDroppedFolders: addComposerFoldersStable,
@@ -3923,7 +3930,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     // Switching threads lands focus here, so the label names the thread.
                     ariaLabel={
                       activeThread
-                        ? gt("Message {title}", { title: activeThread.title })
+                        ? gt("Message {title}", { title: threadDisplayTitle(activeThread, m) })
                         : gt("Message", { $context: "noun, label of the message input" })
                     }
                     suggestionListId={composerSuggestionListId}

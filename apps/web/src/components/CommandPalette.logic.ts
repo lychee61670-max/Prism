@@ -1,4 +1,5 @@
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
+import { threadDisplayTitle } from "@t3tools/client-runtime/operations";
 import {
   foldSearchQuery,
   PALETTE_SECONDARY_LIMIT,
@@ -55,10 +56,10 @@ export function buildLinkedThreadActionItems(
     kind: "action",
     value: `thread:${input.environmentId}:${thread.id}`,
     threadRef: { environmentId: input.environmentId, threadId: thread.id },
-    title: thread.title || resolve(msg("Untitled thread")),
+    title: threadDisplayTitle(thread, resolve) || resolve(msg("Untitled thread")),
     description:
       thread.archivedAt === null ? resolve(msg("Linked thread")) : resolve(msg("Archived thread")),
-    searchTerms: [input.query, thread.title],
+    searchTerms: [input.query, thread.title, threadDisplayTitle(thread, resolve)],
     icon: input.icon,
     run: () => input.runThread({ environmentId: input.environmentId, id: thread.id }),
   }));
@@ -430,7 +431,12 @@ export type BuildThreadActionItemsThread = Pick<
   Partial<
     Pick<
       SidebarThreadSummary,
-      "pullRequests" | "linkedPullRequest" | "branchPullRequest" | "opens" | "latestUserMessageAt"
+      | "forkedFrom"
+      | "pullRequests"
+      | "linkedPullRequest"
+      | "branchPullRequest"
+      | "opens"
+      | "latestUserMessageAt"
     >
   > & {
     updatedAt: string;
@@ -504,8 +510,9 @@ export function buildThreadActionItems<TThread extends BuildThreadActionItemsThr
           },
           projectTitle,
           input.environmentLabelOf?.(thread),
+          resolve,
         ),
-        title: thread.title,
+        title: threadDisplayTitle(thread, resolve),
         description,
         timestamp: formatRelativeTimeLabel(
           thread.latestUserMessageAt ?? thread.updatedAt ?? thread.createdAt,

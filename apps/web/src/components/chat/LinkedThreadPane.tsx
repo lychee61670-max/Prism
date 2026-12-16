@@ -1,6 +1,7 @@
 import { isLinkedThreadWorking, linkedThreadFailure } from "@t3tools/client-runtime/linked-thread";
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import { T, useGT, useMessages, Var } from "gt-react";
+import { threadDisplayTitle } from "@t3tools/client-runtime/operations";
 import { EyeIcon, PlugIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
@@ -182,7 +183,7 @@ export function LinkedThread(props: {
     >
       {props.renderHeader?.(
         linkedThreadTitle(
-          { title: projection?.thread.title || surface.title },
+          { title: (projection && threadDisplayTitle(projection.thread, m)) || surface.title },
           gt("Thread on {label}", { label }),
         ),
       )}

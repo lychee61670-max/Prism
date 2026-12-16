@@ -4,6 +4,7 @@ import {
   CheckpointRef,
   CheckpointScopeId,
   CommandId,
+  EnvironmentId,
   EventId,
   MessageId,
   NodeId,
@@ -19,6 +20,7 @@ import {
   ThreadId,
   TurnItemId,
 } from "@t3tools/contracts";
+import { isContextLimitContinuationPrompt } from "@t3tools/shared/orchestrationV2Timeline";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -1755,10 +1757,33 @@ it.effect("merge-back rejects a second fork's context until the first is consume
   }).pipe(Effect.provide(forkCases[0]!.layer)),
 );
 
-const runForkWithFailingNativeSource = (forkFailures: number) => {
-  const driver = ProviderDriverKind.make("claudeAgent");
-  const instanceId = ProviderInstanceId.make("claudeAgent");
+const runForkWithFailingNativeSource = (
+  forkFailures: number,
+  contextLimit:
+    | boolean
+    | "linked"
+    | "app-owned"
+    | "agent"
+    | "workflow"
+    | "side-chat"
+    | "target-exists"
+    | "restart"
+    | "stop"
+    | "stop-continued" = false,
+) => {
+  const driver = ProviderDriverKind.make(contextLimit ? "local" : "claudeAgent");
+  const instanceId = ProviderInstanceId.make(driver);
   const modelSelection = { instanceId, model: "test-model" };
+  const linkedParent = {
+    environmentId: EnvironmentId.make("fork-remote-environment"),
+    threadId: ThreadId.make("fork-remote-parent"),
+    title: "Remote parent",
+  };
+  const linkOrigin = {
+    sessionId: "fork-remote-link",
+    label: "Remote link",
+    access: "full-access",
+  } as const;
   const started = Deferred.makeUnsafe<ProviderAdapter.ProviderAdapterV2TurnInput>();
   let forkCalls = 0;
   const adapter: ProviderAdapter.ProviderAdapterV2["Service"] = {
@@ -1826,10 +1851,33 @@ const runForkWithFailingNativeSource = (forkFailures: number) => {
     const worker = yield* EffectWorker.OrchestrationEffectWorkerV2;
     const now = yield* DateTime.now;
     const sourceThreadId = ThreadId.make("fork-missing-source");
-    const targetThreadId = ThreadId.make("fork-missing-target");
     const providerThreadId = ProviderThreadId.make("fork-missing-native-thread");
     const sourceRunId = RunId.make("fork-missing-source-run");
+    const targetThreadId = ThreadId.make(
+      contextLimit ? `context-limit:${sourceRunId}` : "fork-missing-target",
+    );
     const userMessageId = MessageId.make("fork-missing-source-message");
+    const attemptId = RunAttemptId.make("fork-missing-source-attempt");
+    const rootNodeId = NodeId.make("fork-missing-source-node");
+    const providerTurnId = ProviderTurnId.make("fork-missing-source-turn");
+    const sourceRun = {
+      id: sourceRunId,
+      threadId: sourceThreadId,
+      ordinal: 1,
+      providerInstanceId: instanceId,
+      modelSelection,
+      providerThreadId,
+      userMessageId,
+      rootNodeId: contextLimit ? rootNodeId : null,
+      activeAttemptId: contextLimit ? attemptId : null,
+      status: "completed" as const,
+      queuePosition: null,
+      requestedAt: now,
+      startedAt: now,
+      completedAt: now,
+      checkpointId: null,
+      contextHandoffId: null,
+    };
 
     yield* orchestrator.dispatch({
       type: "thread.create",
@@ -1844,7 +1892,50 @@ const runForkWithFailingNativeSource = (forkFailures: number) => {
       worktreePath: null,
       createdBy: "user",
       creationSource: "web",
+      ...(contextLimit === "linked" ? { delegatedFrom: linkedParent, linkOrigin } : {}),
+      ...(contextLimit === "workflow"
+        ? {
+            workflowRun: {
+              environmentId: linkedParent.environmentId,
+              runId: "fork-workflow",
+              workflow: "workflow",
+              step: "step",
+            },
+          }
+        : {}),
     });
+    if (contextLimit === "app-owned" || contextLimit === "side-chat") {
+      const { thread } = yield* orchestrator.getThreadProjection(sourceThreadId);
+      const parentThreadId = ThreadId.make("fork-local-parent");
+      yield* eventSink.write({
+        events: [
+          {
+            id: EventId.make("fork-source-lineage"),
+            type: "thread.metadata-updated",
+            threadId: sourceThreadId,
+            occurredAt: now,
+            payload: {
+              ...thread,
+              lineage: {
+                rootThreadId: parentThreadId,
+                parentThreadId,
+                relationshipToParent: contextLimit === "app-owned" ? "subagent" : "fork",
+                ...(contextLimit === "side-chat" ? { sideChat: true } : {}),
+              },
+              ...(contextLimit === "app-owned"
+                ? {
+                    createdBy: "agent",
+                    creationSource: "server",
+                    forkedFrom: { type: "node", nodeId: NodeId.make("fork-local-task") },
+                  }
+                : {}),
+            },
+          },
+        ],
+      });
+    }
+    const agentPrompt =
+      contextLimit === "linked" || contextLimit === "app-owned" || contextLimit === "agent";
     yield* eventSink.write({
       events: [
         {
@@ -1876,24 +1967,7 @@ const runForkWithFailingNativeSource = (forkFailures: number) => {
           threadId: sourceThreadId,
           runId: sourceRunId,
           occurredAt: now,
-          payload: {
-            id: sourceRunId,
-            threadId: sourceThreadId,
-            ordinal: 1,
-            providerInstanceId: instanceId,
-            modelSelection,
-            providerThreadId,
-            userMessageId,
-            rootNodeId: null,
-            activeAttemptId: null,
-            status: "completed",
-            queuePosition: null,
-            requestedAt: now,
-            startedAt: now,
-            completedAt: now,
-            checkpointId: null,
-            contextHandoffId: null,
-          },
+          payload: sourceRun,
         },
         {
           id: EventId.make("fork-missing-user-item"),
@@ -1927,27 +2001,199 @@ const runForkWithFailingNativeSource = (forkFailures: number) => {
         },
       ],
     });
-    yield* orchestrator.dispatch({
-      type: "thread.fork",
-      commandId: CommandId.make("fork-missing-fork"),
-      sourceThreadId,
-      targetThreadId,
-      sourcePoint: { type: "run", runId: sourceRunId },
-      createdBy: "user",
-      creationSource: "web",
-    });
-    yield* orchestrator.dispatch({
-      type: "message.dispatch",
-      commandId: CommandId.make("fork-missing-continue"),
-      threadId: targetThreadId,
-      messageId: MessageId.make("fork-missing-continue"),
-      text: "Continue the fork",
-      attachments: [],
-      modelSelection,
-      dispatchMode: { type: "start_immediately" },
-      createdBy: "user",
-      creationSource: "web",
-    });
+    if (contextLimit) {
+      if (contextLimit === "target-exists") {
+        yield* orchestrator.dispatch({
+          type: "thread.fork",
+          commandId: CommandId.make("unrelated-fork-occupying-target"),
+          sourceThreadId,
+          targetThreadId,
+          sourcePoint: { type: "run", runId: sourceRunId },
+          createdBy: "user",
+          creationSource: "web",
+        });
+      }
+      const deferredCheckpoint = {
+        id: `effect:checkpoint.capture:${sourceRunId}`,
+        commandId: CommandId.make("context-limit-deferred-checkpoint"),
+        threadId: sourceThreadId,
+        request: {
+          type: "checkpoint.capture" as const,
+          runId: sourceRunId,
+          scopeId: CheckpointScopeId.make("context-limit-stop"),
+        },
+      };
+      yield* eventSink.writeWithEffects({
+        effects: contextLimit === "stop" ? [deferredCheckpoint] : [],
+        events: [
+          {
+            id: EventId.make("fork-missing-source-message"),
+            type: "message.updated",
+            threadId: sourceThreadId,
+            occurredAt: now,
+            payload: {
+              id: userMessageId,
+              threadId: sourceThreadId,
+              runId: sourceRunId,
+              nodeId: rootNodeId,
+              role: "user",
+              text: "FORKED_SOURCE_MARKER",
+              createdBy: agentPrompt ? "agent" : "user",
+              creationSource: contextLimit === "app-owned" ? "server" : agentPrompt ? "mcp" : "web",
+              attachments: [],
+              streaming: false,
+              createdAt: now,
+              updatedAt: now,
+            },
+          },
+          {
+            id: EventId.make("fork-missing-source-attempt"),
+            type: "run-attempt.created",
+            threadId: sourceThreadId,
+            runId: sourceRunId,
+            occurredAt: now,
+            payload: {
+              id: attemptId,
+              runId: sourceRunId,
+              attemptOrdinal: 1,
+              rootNodeId,
+              providerInstanceId: instanceId,
+              providerThreadId,
+              providerTurnId,
+              reason: "initial",
+              status: "completed",
+              startedAt: now,
+              completedAt: now,
+            },
+          },
+          {
+            id: EventId.make("fork-missing-source-provider-turn"),
+            type: "provider-turn.updated",
+            threadId: sourceThreadId,
+            runId: sourceRunId,
+            occurredAt: now,
+            payload: {
+              id: providerTurnId,
+              providerThreadId,
+              nodeId: rootNodeId,
+              runAttemptId: attemptId,
+              nativeTurnRef: { driver, nativeId: "source-turn", strength: "strong" },
+              ordinal: 1,
+              status: "completed",
+              startedAt: now,
+              completedAt: now,
+              tokenUsage: {
+                usedTokens: 8_500,
+                maxTokens: 10_000,
+                updatedAt: DateTime.formatIso(now),
+              },
+            },
+          },
+          ...(contextLimit === "restart"
+            ? []
+            : [
+                {
+                  id: EventId.make("fork-missing-source-run-completed"),
+                  type: "run.updated" as const,
+                  threadId: sourceThreadId,
+                  runId: sourceRunId,
+                  occurredAt: now,
+                  payload: { ...sourceRun, contextLimitHandoff: { state: "pending" as const } },
+                },
+              ]),
+        ],
+      });
+      if (contextLimit === "stop") {
+        yield* orchestrator.dispatch({
+          type: "thread.stop",
+          commandId: CommandId.make("context-limit-stop-pending"),
+          threadId: sourceThreadId,
+        });
+      }
+      if (contextLimit === "restart") {
+        yield* eventSink.write({
+          events: [
+            {
+              id: EventId.make("fork-missing-recovered-pending"),
+              type: "run.created",
+              threadId: sourceThreadId,
+              runId: sourceRunId,
+              occurredAt: now,
+              payload: { ...sourceRun, contextLimitHandoff: { state: "pending" } },
+            },
+          ],
+        });
+        yield* orchestrator.recoverDelegatedTasks;
+      }
+      yield* eventSink.stream({ threadId: sourceThreadId }).pipe(
+        Stream.filter(
+          (stored) =>
+            stored.event.type === "run.updated" &&
+            stored.event.payload.contextLimitHandoff?.state !== "pending",
+        ),
+        Stream.runHead,
+      );
+      if (
+        contextLimit === "agent" ||
+        contextLimit === "workflow" ||
+        contextLimit === "side-chat" ||
+        contextLimit === "target-exists" ||
+        contextLimit === "restart" ||
+        contextLimit === "stop"
+      ) {
+        const source = yield* orchestrator.getThreadProjection(sourceThreadId);
+        assert.deepEqual(source.runs[0]?.contextLimitHandoff, { state: "declined" });
+        if (contextLimit === "target-exists") {
+          const target = yield* orchestrator.getThreadProjection(targetThreadId);
+          assert.lengthOf(target.runs, 0);
+          assert.isNotTrue(
+            target.thread.forkedFrom?.type === "run" && target.thread.forkedFrom.contextLimit,
+          );
+        } else {
+          assert.isNull(yield* orchestrator.getThreadShell(targetThreadId));
+        }
+        return null;
+      }
+      if (contextLimit === "stop-continued") {
+        yield* orchestrator.dispatch({
+          type: "run.interrupt",
+          commandId: CommandId.make("context-limit-stop-continued"),
+          threadId: sourceThreadId,
+          runId: sourceRunId,
+        });
+        yield* worker.drain();
+        const target = yield* orchestrator.getThreadProjection(targetThreadId);
+        assert.equal(target.runs[0]?.status, "interrupted");
+        return null;
+      }
+    } else {
+      yield* orchestrator.dispatch({
+        type: "thread.fork",
+        commandId: CommandId.make("fork-missing-fork"),
+        sourceThreadId,
+        targetThreadId,
+        sourcePoint: { type: "run", runId: sourceRunId },
+        createdBy: "user",
+        creationSource: "web",
+      });
+      const source = yield* orchestrator.getThreadProjection(sourceThreadId);
+      assert.isUndefined(source.runs[0]?.contextLimitHandoff);
+      assert.isNull(
+        yield* orchestrator.getThreadShell(ThreadId.make(`context-limit:${sourceRunId}`)),
+      );
+      yield* orchestrator.dispatch({
+        type: "message.dispatch",
+        commandId: CommandId.make("fork-missing-continue"),
+        threadId: targetThreadId,
+        messageId: MessageId.make("fork-missing-continue"),
+        text: "Continue the fork",
+        attachments: [],
+        modelSelection,
+        dispatchMode: { type: "start_immediately" },
+        createdBy: "user",
+        creationSource: "web",
+      });
+    }
     // Run every start attempt so the last one runs with willRetry false.
     for (let attempt = 0; attempt < 5; attempt++) {
       yield* worker.drain();
@@ -1960,6 +2206,30 @@ const runForkWithFailingNativeSource = (forkFailures: number) => {
       [],
     );
     assert.equal(projection.runs[0]?.status, "running");
+    if (contextLimit) {
+      const source = yield* orchestrator.getThreadProjection(sourceThreadId);
+      assert.deepEqual(source.runs[0]?.contextLimitHandoff, {
+        state: "continued",
+        threadId: targetThreadId,
+        runId: projection.runs[0]!.id,
+      });
+    }
+    if (contextLimit === "linked") {
+      assert.deepEqual(projection.thread.delegatedFrom, linkedParent);
+      assert.deepEqual(projection.thread.linkOrigin, linkOrigin);
+    }
+    if (contextLimit === "app-owned") {
+      assert.equal(projection.thread.lineage.relationshipToParent, "subagent");
+      assert.equal(projection.thread.lineage.parentThreadId, ThreadId.make("fork-local-parent"));
+    }
+    if (contextLimit) {
+      assert.deepEqual(projection.thread.forkedFrom, {
+        type: "run",
+        threadId: sourceThreadId,
+        runId: sourceRunId,
+        contextLimit: true,
+      });
+    }
     return { projection, turn: yield* Deferred.await(started), forkCalls };
   }).pipe(
     Effect.provide(
@@ -1972,9 +2242,72 @@ const runForkWithFailingNativeSource = (forkFailures: number) => {
   );
 };
 
+it.effect("a local model at the context threshold starts a new session with a summary", () =>
+  Effect.gen(function* () {
+    const result = yield* runForkWithFailingNativeSource(0, true);
+    assert.isNotNull(result);
+    const { projection, turn, forkCalls } = result!;
+    assert.equal(forkCalls, 0);
+    assert.equal(projection.contextTransfers[0]?.status, "resolved_portable");
+    assert.isUndefined(projection.contextTransfers[0]?.sourceTokenUsage);
+    assert.equal(projection.providerThreads[0]?.nativeThreadRef?.nativeId, "native-fresh-fork");
+    assert.equal(projection.contextHandoffs[0]?.strategy, "full_thread_summary");
+    assert.include(JSON.stringify(turn), "FORKED_SOURCE_MARKER");
+    assert.include(JSON.stringify(turn), "Continue from the conversation summary.");
+    assert.isTrue(
+      projection.visibleTurnItems.some(({ item }) => isContextLimitContinuationPrompt(item)),
+    );
+    assert.isTrue(
+      projection.visibleTurnItems.some(
+        ({ item }) =>
+          item.type === "fork" && item.source.type === "run" && item.source.contextLimit,
+      ),
+    );
+  }),
+);
+
+it.effect("a linked delegate can hand off an agent-authored task without changing its link", () =>
+  runForkWithFailingNativeSource(0, "linked").pipe(Effect.asVoid),
+);
+
+it.effect(
+  "an app-owned delegate can hand off an agent-authored task without losing its lineage",
+  () => runForkWithFailingNativeSource(0, "app-owned").pipe(Effect.asVoid),
+);
+
+it.effect("a workflow run declines context handoff", () =>
+  runForkWithFailingNativeSource(0, "workflow").pipe(Effect.asVoid),
+);
+
+it.effect("a side chat declines context handoff", () =>
+  runForkWithFailingNativeSource(0, "side-chat").pipe(Effect.asVoid),
+);
+
+it.effect("an unrelated fork occupying the successor id makes the handoff decline", () =>
+  runForkWithFailingNativeSource(0, "target-exists").pipe(Effect.asVoid),
+);
+
+it.effect("an ordinary agent-authored run declines context handoff", () =>
+  runForkWithFailingNativeSource(0, "agent").pipe(Effect.asVoid),
+);
+
+it.effect("startup declines a persisted context handoff that did not commit a successor", () =>
+  runForkWithFailingNativeSource(0, "restart").pipe(Effect.asVoid),
+);
+
+it.effect("stopping a source with a deferred checkpoint declines its handoff", () =>
+  runForkWithFailingNativeSource(0, "stop").pipe(Effect.asVoid),
+);
+
+it.effect("interrupting a continued source reaches the committed successor run", () =>
+  runForkWithFailingNativeSource(0, "stop-continued").pipe(Effect.asVoid),
+);
+
 it.effect("a native fork whose source session is gone starts fresh with the source history", () =>
   Effect.gen(function* () {
-    const { projection, turn } = yield* runForkWithFailingNativeSource(Number.POSITIVE_INFINITY);
+    const result = yield* runForkWithFailingNativeSource(Number.POSITIVE_INFINITY);
+    assert.isNotNull(result);
+    const { projection, turn } = result!;
     // Resolving the fork transfer stops later sends from retrying the native fork.
     assert.equal(projection.contextTransfers[0]?.status, "resolved_portable");
     assert.isNull(projection.providerThreads[0]?.forkedFrom);
@@ -1990,7 +2323,9 @@ it.effect("a native fork whose source session is gone starts fresh with the sour
 
 it.effect("a native fork that fails before its last attempt still forks natively", () =>
   Effect.gen(function* () {
-    const { projection, forkCalls } = yield* runForkWithFailingNativeSource(1);
+    const result = yield* runForkWithFailingNativeSource(1);
+    assert.isNotNull(result);
+    const { projection, forkCalls } = result!;
     assert.equal(forkCalls, 2);
     assert.equal(projection.contextTransfers[0]?.status, "consumed");
     assert.equal(projection.contextTransfers[0]?.resolution?.strategy, "native_fork");
