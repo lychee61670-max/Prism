@@ -318,6 +318,10 @@ import { NativeChildWorkDialog } from "./chat/NativeChildWorkDialog";
 import { ProviderSubagentBar } from "./chat/ProviderSubagentBar";
 import { getTriggerDisplayModelName } from "./chat/providerIconUtils";
 import { resolveScrollToEndClearance } from "./composerFooterLayout";
+import {
+  subscribeRemoteChatAttachment,
+  subscribeRemoteChatPathInsert,
+} from "./remoteHost/remoteHostToolsBus";
 import { ChatHeader } from "./chat/ChatHeader";
 import { useSideChat } from "./chat/useSideChat";
 import { sideThreadComposer, sideThreadKindOf } from "@t3tools/client-runtime/side-thread";
@@ -1311,9 +1315,14 @@ export default function ChatView(props: ChatViewProps) {
   const logicalProjectEnvironments = useLogicalProjectEnvironments(
     activeProject,
     activeProjectIsScratch && draftId !== null,
+    draftId !== null,
+    draftThread?.logicalProjectKey ?? null,
   );
   const hasMultipleEnvironments = logicalProjectEnvironments.length > 1;
-  const canAutoBalanceEnvironments = hasMultipleEnvironments && !activeProjectIsScratch;
+  const matchingProjectEnvironmentCount = logicalProjectEnvironments.filter(
+    (environment) => !environment.isScratchFallback,
+  ).length;
+  const canAutoBalanceEnvironments = matchingProjectEnvironmentCount > 1 && !activeProjectIsScratch;
   const activeEnvironmentOption =
     logicalProjectEnvironments.find(
       (environment) => environment.environmentId === activeThread?.environmentId,
@@ -1415,7 +1424,8 @@ export default function ChatView(props: ChatViewProps) {
     !draftThread?.worktreePath,
   );
   const autoUpdateEnvironments = automaticEnvironment
-    ? logicalProjectEnvironments.flatMap(({ environmentId }) => {
+    ? logicalProjectEnvironments.flatMap(({ environmentId, isScratchFallback }) => {
+        if (isScratchFallback) return [];
         const environment = environmentById.get(environmentId);
         return environment ? [environment] : [];
       })
@@ -2007,6 +2017,33 @@ export default function ChatView(props: ChatViewProps) {
     () => (embedded ? undefined : subscribeSnapShotComposerFocus(focusComposerStable)),
     [embedded, focusComposerStable],
   );
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribe active chat composer to Remote Desktop & Files actions
+  useEffect(() => {
+    if (embedded || backgroundThread) return undefined;
+    const unsubscribeAttachment = subscribeRemoteChatAttachment(async (file) => {
+      const composer = composerRef.current;
+      if (!composer) return false;
+      const attached = await composer.addDroppedFiles([file]);
+      if (attached) {
+        scheduleComposerFocusStable();
+      }
+      return attached;
+    });
+    const unsubscribePath = subscribeRemoteChatPathInsert((remotePath) => {
+      const formatted = /\s/.test(remotePath) ? `"${remotePath}"` : remotePath;
+      const inserted = Boolean(
+        composerRef.current?.insertTextAtEnd(formatted, { ensureLeadingBoundary: true }),
+      );
+      if (inserted) {
+        scheduleComposerFocusStable();
+      }
+      return inserted;
+    });
+    return () => {
+      unsubscribeAttachment();
+      unsubscribePath();
+    };
+  }, [backgroundThread, composerRef, embedded, scheduleComposerFocusStable]);
   const insertArtifactTemplate = (template: CodexArtifactTemplate) => {
     const composer = composerRef.current;
     if (!composer) return;
@@ -3604,6 +3641,8 @@ export default function ChatView(props: ChatViewProps) {
                 ? { onOpenProjectSettings: handleOpenDraftProjectSettingsStable }
                 : {})}
               {...(threadFindEnabled ? { onFindInThread: openThreadFindStable } : {})}
+              canSwitchDraftEnvironment={!envLocked && draftId !== null && !draftThread?.promotedTo}
+              onSwitchDraftEnvironment={onEnvironmentChangeStable}
             />
           </header>
         )}
