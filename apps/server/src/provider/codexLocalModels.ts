@@ -3,8 +3,10 @@ import { createModelCapabilities } from "@t3tools/shared/model";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
-export const CODEX_LOCAL_MODEL_PROVIDER_ID = "prism_local";
-export const CODEX_LOCAL_MODEL_API_KEY_ENV = "PRISM_LOCAL_MODEL_API_KEY";
+export const CODEX_LOCAL_MODEL_PROVIDER_ID = "relay_local";
+export const CODEX_LOCAL_MODEL_API_KEY_ENV = "RELAY_LOCAL_MODEL_API_KEY";
+
+const LEGACY_CODEX_LOCAL_MODEL_PROVIDER_ID = "prism_local";
 
 const LOCAL_MODELS_DISCOVERY_TIMEOUT_MS = 3_000;
 
@@ -70,15 +72,16 @@ export function codexLocalModelLaunchArgs(
       : undefined;
   const overrides = [
     `model_provider=${JSON.stringify(CODEX_LOCAL_MODEL_PROVIDER_ID)}`,
-    `model_providers.${CODEX_LOCAL_MODEL_PROVIDER_ID}.name=${JSON.stringify("Local Model")}`,
-    `model_providers.${CODEX_LOCAL_MODEL_PROVIDER_ID}.base_url=${JSON.stringify(baseUrl ?? rawBaseUrl)}`,
-    `model_providers.${CODEX_LOCAL_MODEL_PROVIDER_ID}.wire_api=${JSON.stringify(wireApi)}`,
-    `model_providers.${CODEX_LOCAL_MODEL_PROVIDER_ID}.requires_openai_auth=false`,
-    ...(apiKey !== undefined
-      ? [
-          `model_providers.${CODEX_LOCAL_MODEL_PROVIDER_ID}.env_key=${JSON.stringify(CODEX_LOCAL_MODEL_API_KEY_ENV)}`,
-        ]
-      : []),
+    // Codex rollouts can reference the provider ID they were created with.
+    ...[CODEX_LOCAL_MODEL_PROVIDER_ID, LEGACY_CODEX_LOCAL_MODEL_PROVIDER_ID].flatMap((id) => [
+      `model_providers.${id}.name=${JSON.stringify("Local Model")}`,
+      `model_providers.${id}.base_url=${JSON.stringify(baseUrl ?? rawBaseUrl)}`,
+      `model_providers.${id}.wire_api=${JSON.stringify(wireApi)}`,
+      `model_providers.${id}.requires_openai_auth=false`,
+      ...(apiKey !== undefined
+        ? [`model_providers.${id}.env_key=${JSON.stringify(CODEX_LOCAL_MODEL_API_KEY_ENV)}`]
+        : []),
+    ]),
   ]
     .map((setting) => `-c ${quoteCliArg(setting)}`)
     .join(" ");

@@ -256,7 +256,7 @@ export const makeWindowsComputerUseService = (): ComputerUseServiceShape => {
   ) {
     yield* requireWindows();
     const info = yield* getScreenInfo({ includeApps: false });
-    const tmpFile = NodePath.join(NodeOS.tmpdir(), `prism-cu-${NodeCrypto.randomUUID()}.png`);
+    const tmpFile = NodePath.join(NodeOS.tmpdir(), `relay-cu-${NodeCrypto.randomUUID()}.png`);
     const maxDimension = input.maxDimension ?? DEFAULT_MAX_SCREENSHOT_DIMENSION;
 
     return yield* Effect.acquireUseRelease(

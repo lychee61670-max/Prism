@@ -5,9 +5,17 @@ import {
 } from "@t3tools/contracts/settings";
 import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
 
-export const defaultContextLimitThreshold = Config.Int("T3CODE_CONTEXT_LIMIT_HANDOFF_PERCENT").pipe(
-  Config.withDefault(DEFAULT_CONTEXT_LIMIT_HANDOFF_PERCENT),
+export const defaultContextLimitThreshold = Config.option(
+  Config.Int("RELAY_CONTEXT_LIMIT_HANDOFF_PERCENT"),
+).pipe(
+  Effect.flatMap(
+    Option.match({
+      onSome: Effect.succeed,
+      onNone: () => Config.Int("T3CODE_CONTEXT_LIMIT_HANDOFF_PERCENT"),
+    }),
+  ),
   Effect.orElseSucceed(() => DEFAULT_CONTEXT_LIMIT_HANDOFF_PERCENT),
 );
 

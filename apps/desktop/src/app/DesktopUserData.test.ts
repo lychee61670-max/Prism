@@ -7,6 +7,28 @@ import * as PlatformError from "effect/PlatformError";
 
 import { clearStaleGpuCaches, resolveUserDataPath } from "./DesktopUserData.ts";
 
+it.effect.each(["darwin", "linux", "win32"] as const)(
+  "reuses the desktop profile after the application ID changes on %s",
+  (platform) =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const directory = yield* fs.makeTempDirectoryScoped({ prefix: "relay-profile-" });
+      const previousProfile = path.join(directory, "t3code-v2");
+      yield* fs.makeDirectory(previousProfile);
+      yield* fs.writeFileString(path.join(previousProfile, "Local State"), "existing profile");
+
+      const profile = yield* resolveUserDataPath({
+        appDataDirectory: directory,
+        isDevelopment: false,
+        platform,
+      });
+
+      assert.equal(profile, previousProfile);
+      assert.equal(yield* fs.readFileString(path.join(profile, "Local State")), "existing profile");
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
 it.effect.each(["t3code", "T3 Code (Alpha)"])(
   "preserves Windows credential keys from %s without copying browser databases",
   (sourceName) =>
