@@ -1,11 +1,153 @@
+// @effect-diagnostics nodeBuiltinImport:off
+import * as NodeVM from "node:vm";
 import { describe, expect, it } from "@effect/vitest";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Effect from "effect/Effect";
 
 import { mapScreenshotPointToScreen, parsePngDimensions } from "./ComputerUseService.ts";
-import { makeMacComputerUseService, parseMacKeyCombo } from "./MacComputerUseService.ts";
+import {
+  JXA_TYPE_TEXT,
+  makeMacComputerUseService,
+  parseMacKeyCombo,
+} from "./MacComputerUseService.ts";
+
+function runPasteScript(event: "paste" | "copy" | "timeout") {
+  function makeItem() {
+    const data = new Map<string, string>();
+    return {
+      get types() {
+        return array(Array.from(data.keys()));
+      },
+      dataForType: (type: string) => data.get(type),
+      setDataForType(value: string, type: string) {
+        data.set(type, value);
+        return true;
+      },
+      setStringForType(value: string, type: string) {
+        return this.setDataForType(value, type);
+      },
+      setDataProviderForTypes: () => true,
+    };
+  }
+  function array<T>(elements: T[]) {
+    return {
+      get count() {
+        return elements.length;
+      },
+      objectAtIndex: (i: number) => elements[i],
+      addObject: (item: T) => elements.push(item),
+    };
+  }
+  const textType = "public.utf8-plain-text";
+  const original = makeItem();
+  original.setDataForType("original", textType);
+  original.setDataForType("original image", "public.png");
+  let current = array([original]);
+  let provide: ((pb: unknown, item: ReturnType<typeof makeItem>, type: string) => void) | undefined;
+  let timeLeft = 2;
+  let pasted: string | undefined;
+  const pb = {
+    changeCount: 0,
+    get pasteboardItems() {
+      return current;
+    },
+    writeObjects(items: typeof current) {
+      current = items;
+      this.changeCount++;
+      return true;
+    },
+    get clearContents() {
+      current = array<ReturnType<typeof makeItem>>([]);
+      return ++this.changeCount;
+    },
+    stringForType: (type: string) => current.objectAtIndex(0)?.dataForType(type),
+  };
+  const result: string = NodeVM.runInNewContext(JXA_TYPE_TEXT, {
+    INPUT: { text: "你好 🌍", keyCode: 9 },
+    ObjC: {
+      import: () => {},
+      unwrap: (value: unknown) => value,
+      registerSubclass: (definition: {
+        methods: Record<string, { implementation: typeof provide }>;
+      }) => {
+        provide = definition.methods["pasteboard:item:provideDataForType:"]?.implementation;
+      },
+    },
+    $: {
+      AXIsProcessTrusted: () => true,
+      NSPasteboard: { generalPasteboard: pb },
+      NSMutableArray: { array: array([]) },
+      NSPasteboardItem: {
+        alloc: {
+          get init() {
+            return makeItem();
+          },
+        },
+      },
+      NSData: { dataWithData: (data: string) => data },
+      RelayPasteDataProvider: { alloc: { init: {} } },
+      NSArray: { arrayWithObject: (item: ReturnType<typeof makeItem>) => array([item]) },
+      NSUUID: { UUID: { UUIDString: "our-clipboard-token" } },
+      NSPasteboardTypeString: textType,
+      CGEventCreateKeyboardEvent: () => ({}),
+      CGEventSetFlags: () => {},
+      CGEventPost: () => {},
+      NSDate: {
+        dateWithTimeIntervalSinceNow: () => ({
+          get timeIntervalSinceNow() {
+            return timeLeft;
+          },
+        }),
+      },
+      NSRunLoop: {
+        currentRunLoop: {
+          runModeBeforeDate() {
+            if (event === "paste") {
+              const item = current.objectAtIndex(0)!;
+              provide?.(pb, item, textType);
+              pasted = item.dataForType(textType);
+            } else if (event === "copy") {
+              void pb.clearContents;
+              const copied = makeItem();
+              copied.setDataForType("new copy", textType);
+              pb.writeObjects(array([copied]));
+            }
+            timeLeft = 0;
+          },
+        },
+      },
+    },
+  });
+  return {
+    result: JSON.parse(result) as unknown,
+    pasted,
+    text: pb.stringForType(textType),
+    image: pb.stringForType("public.png"),
+  };
+}
 
 describe("MacComputerUseService", () => {
+  it("waits for the pasted data request before restoring clipboard formats", () => {
+    expect(runPasteScript("paste")).toEqual({
+      result: { ok: true },
+      pasted: "你好 🌍",
+      text: "original",
+      image: "original image",
+    });
+  });
+
+  it("restores only if the paste timed out and the clipboard is still ours", () => {
+    expect(runPasteScript("timeout")).toMatchObject({
+      result: { ok: false, error: "paste_not_confirmed" },
+      text: "original",
+      image: "original image",
+    });
+    expect(runPasteScript("copy")).toMatchObject({
+      result: { ok: false, error: "paste_not_confirmed" },
+      text: "new copy",
+    });
+  });
+
   it("parses macOS key combos including modifiers and special keys", () => {
     expect(parseMacKeyCombo("cmd+c")).toEqual({
       keyCode: 8,

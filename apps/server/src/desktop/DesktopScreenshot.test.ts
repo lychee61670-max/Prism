@@ -5,6 +5,7 @@ import * as Effect from "effect/Effect";
 import * as TestClock from "effect/testing/TestClock";
 
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import * as WindowsShell from "../computerUse/WindowsDesktopShell.ts";
 import { captureDesktopScreenshot, type DesktopScreenshotExec } from "./DesktopScreenshot.ts";
 
 const ONE_BY_ONE_PNG = Buffer.from(
@@ -17,6 +18,7 @@ describe("DesktopScreenshot", () => {
     Effect.gen(function* () {
       const error = yield* Effect.flip(captureDesktopScreenshot({})).pipe(
         Effect.provideService(HostProcess.Platform, "linux"),
+        Effect.provide(WindowsShell.layer),
       );
       expect(error._tag).toBe("ServerCaptureDesktopScreenshotError");
       expect(error.failure).toBe("unsupported_platform");
@@ -26,15 +28,15 @@ describe("DesktopScreenshot", () => {
   it.effect("captures a PNG desktop screenshot on Windows via PowerShell", () =>
     Effect.gen(function* () {
       yield* TestClock.setTime(2_000);
-      const calls: Array<{ file: string; args: ReadonlyArray<string> }> = [];
-      const mockExec: DesktopScreenshotExec = async (file, args) => {
-        calls.push({ file, args });
-        const rawPngPath = args[6]!;
-        await NodeFSP.writeFile(rawPngPath, ONE_BY_ONE_PNG);
-        return { stdout: "png|1920|1080\r\n", stderr: "" };
+      const calls: Array<Record<string, unknown>> = [];
+      const request: WindowsShell.WindowsDesktopShell["Service"]["request"] = async (payload) => {
+        calls.push(payload);
+        await NodeFSP.writeFile(String(payload.rawPngPath), ONE_BY_ONE_PNG);
+        return { ok: true, mimeType: "image/png", width: 1920, height: 1080 };
       };
 
-      const result = yield* captureDesktopScreenshot({ display: 2, maxWidth: 1920 }, mockExec).pipe(
+      const result = yield* captureDesktopScreenshot({ display: 2, maxWidth: 1920 }).pipe(
+        Effect.provideService(WindowsShell.WindowsDesktopShell, { request }),
         Effect.provideService(HostProcess.Platform, "win32"),
       );
 
@@ -44,21 +46,20 @@ describe("DesktopScreenshot", () => {
       expect(result.byteLength).toBe(ONE_BY_ONE_PNG.byteLength);
       expect(result.capturedAt).toBe("1970-01-01T00:00:02.000Z");
       expect(result.dataUrl).toBe(`data:image/png;base64,${ONE_BY_ONE_PNG.toString("base64")}`);
-      expect(calls[0]?.file).toBe("powershell.exe");
-      expect(calls[0]?.args[10]).toBe("2");
+      expect(calls[0]).toMatchObject({ op: "desktopScreenshot", display: 2, maxWidth: 1920 });
     }),
   );
 
   it.effect("reads the optimized JPEG on Windows when resized or compressed", () =>
     Effect.gen(function* () {
       const fakeJpeg = Buffer.from([0xff, 0xd8, 0xff, 0xd9]);
-      const mockExec: DesktopScreenshotExec = async (_file, args) => {
-        const optimizedJpgPath = args[7]!;
-        await NodeFSP.writeFile(optimizedJpgPath, fakeJpeg);
-        return { stdout: "jpeg|1280|720\n", stderr: "" };
+      const request: WindowsShell.WindowsDesktopShell["Service"]["request"] = async (payload) => {
+        await NodeFSP.writeFile(String(payload.optimizedJpgPath), fakeJpeg);
+        return { ok: true, mimeType: "image/jpeg", width: 1280, height: 720 };
       };
 
-      const result = yield* captureDesktopScreenshot({ maxWidth: 1280 }, mockExec).pipe(
+      const result = yield* captureDesktopScreenshot({ maxWidth: 1280 }).pipe(
+        Effect.provideService(WindowsShell.WindowsDesktopShell, { request }),
         Effect.provideService(HostProcess.Platform, "win32"),
       );
 
@@ -71,11 +72,14 @@ describe("DesktopScreenshot", () => {
 
   it.effect("maps Windows locked-desktop errors to permission_denied", () =>
     Effect.gen(function* () {
-      const mockExec: DesktopScreenshotExec = async () => {
-        throw new Error("System.ComponentModel.Win32Exception: The handle is invalid");
-      };
-
-      const error = yield* Effect.flip(captureDesktopScreenshot({}, mockExec)).pipe(
+      const error = yield* Effect.flip(captureDesktopScreenshot({})).pipe(
+        Effect.provideService(WindowsShell.WindowsDesktopShell, {
+          request: () =>
+            Promise.resolve({
+              ok: false,
+              message: "System.ComponentModel.Win32Exception: The handle is invalid",
+            }),
+        }),
         Effect.provideService(HostProcess.Platform, "win32"),
       );
 
@@ -106,6 +110,7 @@ describe("DesktopScreenshot", () => {
 
       const result = yield* captureDesktopScreenshot({ display: 1, maxWidth: 1920 }, mockExec).pipe(
         Effect.provideService(HostProcess.Platform, "darwin"),
+        Effect.provide(WindowsShell.layer),
       );
 
       expect(result.mimeType).toBe("image/png");
@@ -130,6 +135,7 @@ describe("DesktopScreenshot", () => {
 
       const error = yield* Effect.flip(captureDesktopScreenshot({}, mockExec)).pipe(
         Effect.provideService(HostProcess.Platform, "darwin"),
+        Effect.provide(WindowsShell.layer),
       );
 
       expect(error._tag).toBe("ServerCaptureDesktopScreenshotError");

@@ -13,6 +13,11 @@ import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 
+import {
+  WindowsDesktopShell,
+  type WindowsDesktopResponse,
+} from "../computerUse/WindowsDesktopShell.ts";
+
 const DEFAULT_MAX_WIDTH = 1920;
 const MIN_MAX_WIDTH = 320;
 const MAX_MAX_WIDTH = 4096;
@@ -78,108 +83,20 @@ function isWindowsDesktopAccessError(message: string): boolean {
   );
 }
 
-function parseWindowsCaptureOutput(
-  output: string,
-): { mimeType: "image/png" | "image/jpeg"; width: number; height: number } | null {
-  const lines = output
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter((line) => line.length > 0);
-  const lastLine = lines.at(-1);
-  if (!lastLine) return null;
-  const match = /^(png|jpeg)\|(\d+)\|(\d+)$/.exec(lastLine);
-  if (!match?.[1] || !match[2] || !match[3]) return null;
-  const width = Number.parseInt(match[2], 10);
-  const height = Number.parseInt(match[3], 10);
-  if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) {
-    return null;
-  }
-  return {
-    mimeType: match[1] === "jpeg" ? "image/jpeg" : "image/png",
-    width,
-    height,
-  };
+interface WindowsCaptureResponse extends WindowsDesktopResponse {
+  readonly mimeType?: "image/png" | "image/jpeg";
+  readonly width?: number;
+  readonly height?: number;
 }
-
-const WINDOWS_CAPTURE_SCRIPT = [
-  "param(",
-  "  [Parameter(Mandatory = $true)][string]$RawPngPath,",
-  "  [Parameter(Mandatory = $true)][string]$OptimizedJpgPath,",
-  "  [Parameter(Mandatory = $true)][int]$MaxWidth,",
-  "  [Parameter(Mandatory = $true)][int]$JpegThreshold,",
-  "  [string]$DisplayIndex = ''",
-  ")",
-  "$ErrorActionPreference = 'Stop'",
-  "Add-Type -AssemblyName System.Windows.Forms, System.Drawing",
-  "try {",
-  "  Add-Type -TypeDefinition 'using System.Runtime.InteropServices; public static class RelayDpiAware { [DllImport(\"user32.dll\")] public static extern bool SetProcessDPIAware(); }'",
-  "  [void][RelayDpiAware]::SetProcessDPIAware()",
-  "} catch {}",
-  "$screens = [System.Windows.Forms.Screen]::AllScreens",
-  "if (-not $screens -or $screens.Length -eq 0) {",
-  "  throw 'No displays available on interactive desktop.'",
-  "}",
-  "if ($DisplayIndex -ne '') {",
-  "  $idx = [int]$DisplayIndex",
-  "  if ($idx -lt 1 -or $idx -gt $screens.Length) {",
-  '    throw "Display $idx is out of range (1..$($screens.Length))."',
-  "  }",
-  "  $screen = $screens[$idx - 1]",
-  "} else {",
-  "  $screen = [System.Windows.Forms.Screen]::PrimaryScreen",
-  "  if (-not $screen) { $screen = $screens[0] }",
-  "}",
-  "$bounds = $screen.Bounds",
-  "$rawBmp = New-Object System.Drawing.Bitmap($bounds.Width, $bounds.Height)",
-  "$outputBmp = $null",
-  "try {",
-  "  $gfx = [System.Drawing.Graphics]::FromImage($rawBmp)",
-  "  try {",
-  "    $gfx.CopyFromScreen($bounds.Location, [System.Drawing.Point]::Empty, $bounds.Size)",
-  "  } finally {",
-  "    $gfx.Dispose()",
-  "  }",
-  "  $rawBmp.Save($RawPngPath, [System.Drawing.Imaging.ImageFormat]::Png)",
-  "  $rawBytes = (Get-Item -LiteralPath $RawPngPath).Length",
-  "  $outWidth = $bounds.Width",
-  "  $outHeight = $bounds.Height",
-  "  $needsResize = $bounds.Width -gt $MaxWidth",
-  "  $needsJpeg = $needsResize -or ($rawBytes -gt $JpegThreshold)",
-  "  if ($needsJpeg) {",
-  "    $sourceBmp = $rawBmp",
-  "    if ($needsResize) {",
-  "      $outWidth = $MaxWidth",
-  "      $outHeight = [Math]::Max(1, [int][Math]::Round($bounds.Height * ($MaxWidth / [double]$bounds.Width)))",
-  "      $outputBmp = New-Object System.Drawing.Bitmap($outWidth, $outHeight)",
-  "      $resizeGfx = [System.Drawing.Graphics]::FromImage($outputBmp)",
-  "      try {",
-  "        $resizeGfx.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic",
-  "        $resizeGfx.DrawImage($rawBmp, 0, 0, $outWidth, $outHeight)",
-  "      } finally {",
-  "        $resizeGfx.Dispose()",
-  "      }",
-  "      $sourceBmp = $outputBmp",
-  "    }",
-  "    $codec = [System.Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object { $_.MimeType -eq 'image/jpeg' } | Select-Object -First 1",
-  "    if ($codec) {",
-  "      $encoderParams = New-Object System.Drawing.Imaging.EncoderParameters(1)",
-  "      $encoderParams.Param[0] = New-Object System.Drawing.Imaging.EncoderParameter([System.Drawing.Imaging.Encoder]::Quality, [long]85)",
-  "      $sourceBmp.Save($OptimizedJpgPath, $codec, $encoderParams)",
-  '      Write-Output "jpeg|$outWidth|$outHeight"',
-  "      exit 0",
-  "    }",
-  "  }",
-  '  Write-Output "png|$($bounds.Width)|$($bounds.Height)"',
-  "} finally {",
-  "  if ($outputBmp) { $outputBmp.Dispose() }",
-  "  $rawBmp.Dispose()",
-  "}",
-].join("\r\n");
 
 export const captureDesktopScreenshot = Effect.fn("DesktopScreenshot.capture")(function* (
   input: ServerCaptureDesktopScreenshotInput,
   exec: DesktopScreenshotExec = defaultExec,
-): Effect.fn.Return<ServerCaptureDesktopScreenshotResult, ServerCaptureDesktopScreenshotError> {
+): Effect.fn.Return<
+  ServerCaptureDesktopScreenshotResult,
+  ServerCaptureDesktopScreenshotError,
+  WindowsDesktopShell
+> {
   const platform = yield* HostProcess.Platform;
   if (platform !== "darwin" && platform !== "win32") {
     return yield* new ServerCaptureDesktopScreenshotError({
@@ -207,40 +124,25 @@ export const captureDesktopScreenshot = Effect.fn("DesktopScreenshot.capture")(f
 
   return yield* Effect.gen(function* () {
     if (platform === "win32") {
-      const scriptPath = NodePath.join(tempDir, "capture.ps1");
-      yield* Effect.tryPromise({
-        try: () => NodeFSP.writeFile(scriptPath, WINDOWS_CAPTURE_SCRIPT, "utf8"),
-        catch: (cause) =>
-          new ServerCaptureDesktopScreenshotError({
-            failure: "capture_failed",
-            detail: "Failed to write Windows desktop screenshot helper.",
-            cause,
-          }),
-      });
-
-      const psArgs = [
-        "-NoProfile",
-        "-NonInteractive",
-        "-ExecutionPolicy",
-        "Bypass",
-        "-File",
-        scriptPath,
-        rawPngPath,
-        optimizedJpgPath,
-        String(maxWidth),
-        String(PNG_TO_JPEG_BYTE_THRESHOLD),
-        ...(input.display !== undefined ? [String(input.display)] : []),
-      ];
-
-      const psResult = yield* Effect.tryPromise({
-        try: () => exec("powershell.exe", psArgs),
+      const shell = yield* WindowsDesktopShell;
+      const parsed = yield* Effect.tryPromise({
+        try: async () => {
+          const response: WindowsCaptureResponse = await shell.request({
+            op: "desktopScreenshot",
+            rawPngPath,
+            optimizedJpgPath,
+            maxWidth,
+            jpegThreshold: PNG_TO_JPEG_BYTE_THRESHOLD,
+            display: input.display,
+          });
+          if (!response.ok)
+            throw new Error(response.message ?? "Windows desktop screenshot failed.");
+          return response;
+        },
         catch: (cause) => {
           const message = cause instanceof Error ? cause.message : String(cause);
           if (isWindowsDesktopAccessError(message)) {
-            return new ServerCaptureDesktopScreenshotError({
-              failure: "permission_denied",
-              cause,
-            });
+            return new ServerCaptureDesktopScreenshotError({ failure: "permission_denied", cause });
           }
           return new ServerCaptureDesktopScreenshotError({
             failure: "capture_failed",
@@ -249,9 +151,15 @@ export const captureDesktopScreenshot = Effect.fn("DesktopScreenshot.capture")(f
           });
         },
       });
-
-      const parsed = parseWindowsCaptureOutput(psResult.stdout);
-      if (!parsed) {
+      if (
+        (parsed.mimeType !== "image/png" && parsed.mimeType !== "image/jpeg") ||
+        typeof parsed.width !== "number" ||
+        typeof parsed.height !== "number" ||
+        !Number.isInteger(parsed.width) ||
+        !Number.isInteger(parsed.height) ||
+        parsed.width <= 0 ||
+        parsed.height <= 0
+      ) {
         return yield* new ServerCaptureDesktopScreenshotError({
           failure: "capture_failed",
           detail: "Could not read dimensions of captured Windows screenshot.",
