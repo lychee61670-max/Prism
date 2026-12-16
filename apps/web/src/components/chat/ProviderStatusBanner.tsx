@@ -5,12 +5,13 @@ import {
   type ServerProvider,
 } from "@t3tools/contracts";
 import { useAtomValue } from "@effect/atom-react";
-import { mFallback, msg, T, useGT, useMessages } from "gt-react";
+import { msg, T, useGT, useMessages } from "gt-react";
 import { memo, useRef, useState, useSyncExternalStore } from "react";
 import { InfoIcon, XIcon } from "lucide-react";
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "../ui/alert";
 import { Button, InlineButton } from "../ui/button";
 import { m, type MessageResolver } from "../../i18n/messages";
+import { localizeProviderStatusMessage } from "../../i18n/providerStatusMessages";
 import { formatProviderDriverKindLabel } from "../../providerModels";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { serverEnvironment } from "../../state/server";
@@ -113,14 +114,6 @@ export function getProviderStatusDisplayName(
     : name || driverLabel;
 }
 
-const localProviderStatusCopy = [
-  msg(
-    "Choose a preset (Ollama, LM Studio, MLX-LM) or enter an OpenAI-compatible local endpoint to discover models.",
-  ),
-  msg("Checking local model endpoint..."),
-  msg("Local Models is disabled in Relay settings."),
-];
-
 /** Components pass `useMessages()` so the message follows a language switch. */
 export function getProviderStatusMessage(
   status: ServerProvider,
@@ -133,14 +126,8 @@ export function getProviderStatusMessage(
   ) {
     return status.compatibilityAdvisory.message;
   }
-  if (status.message) {
-    // Recognize Relay's local setup guidance; preserve unknown server diagnostics verbatim.
-    const localCopy =
-      status.driver === "local"
-        ? localProviderStatusCopy.find((copy) => mFallback(copy) === status.message)
-        : undefined;
-    return localCopy === undefined ? status.message : resolve(localCopy);
-  }
+  const message = localizeProviderStatusMessage(status, resolve);
+  if (message) return message;
   const providerName = getProviderStatusDisplayName(status, resolve);
   if (!status.installed && hasProviderSetup(status)) {
     return resolve(

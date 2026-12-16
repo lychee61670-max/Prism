@@ -8,6 +8,8 @@ import {
   UsageLimitSourceId,
 } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
+import { mFallback } from "gt-i18n";
+import type { MFunctionType } from "gt-i18n/types";
 
 import {
   type LimitAccount,
@@ -26,9 +28,28 @@ import {
   usesChatGptSharing,
   resolveNewThreadModelSelection,
 } from "./usageLimits.ts";
-import { collectLimitNotices } from "./usageLimitsCopy.ts";
+import { collectLimitNotices, usageWindowLabel } from "./usageLimitsCopy.ts";
 
 const now = Date.parse("2026-09-03T12:00:00.000Z");
+
+describe("usageWindowLabel", () => {
+  it("localizes Codex quota labels without changing provider-specific labels", () => {
+    const chinese: MFunctionType = (encodedMsg, options) => {
+      const english = mFallback(encodedMsg, options);
+      if (english === "5-hour quota") return "5 小时额度" as typeof english;
+      if (english === "Weekly quota") return "每周额度" as typeof english;
+      return english;
+    };
+    const codex = ProviderDriverKind.make("codex");
+    expect(usageWindowLabel(codex, { kind: "session", label: "5-hour" }, chinese)).toBe(
+      "5 小时额度",
+    );
+    expect(usageWindowLabel(codex, { kind: "weekly", label: "Weekly" }, chinese)).toBe("每周额度");
+    expect(usageWindowLabel(codex, { kind: "weekly", label: "Custom window" }, chinese)).toBe(
+      "Custom window",
+    );
+  });
+});
 
 const window = {
   id: "five_hour",
@@ -238,6 +259,21 @@ describe("pools", () => {
     checkedAt,
   };
   const laptop = { entry: { target: { label: "Laptop" } } };
+
+  it("retains accounts with a balance but no percentage windows", () => {
+    const native = provider({
+      driver: ProviderDriverKind.make("deepseek"),
+      instanceId: ProviderInstanceId.make("deepseek"),
+      usageLimits: { checkedAt, windows: [], balances: [{ currency: "USD", amount: "0.00" }] },
+    });
+    const input = new Map([
+      [EnvironmentId.make("env-a"), { ...laptop, serverConfig: { providers: [native] } }],
+    ]);
+    const accounts = collectLimitAccounts(input);
+    expect(accounts).toHaveLength(1);
+    expect(accounts[0]?.limits.balances).toEqual([{ currency: "USD", amount: "0.00" }]);
+    expect(collectLimitPools(accounts, Date.parse(checkedAt))[0]?.windows).toEqual([]);
+  });
 
   it("merges one account reported natively on two environments and by a hub into one entry", () => {
     const native = provider({

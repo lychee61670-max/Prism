@@ -77,7 +77,7 @@ function codexRateLimitsToWindows(
     windows.push({
       id,
       kind,
-      label: labelForKind(kind),
+      label: windowDurationMins === SESSION_MINS ? "5-hour" : labelForKind(kind),
       usedPercent: clampPercent(window.usedPercent),
       windowDurationMins,
       ...(resetsAt ? { resetsAt } : {}),

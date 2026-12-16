@@ -1,5 +1,6 @@
 import type { EnvironmentId, UsageLimitsReport } from "@t3tools/contracts";
 import type { TimestampFormat } from "@t3tools/contracts/settings";
+import { formatAccountBalances } from "@t3tools/shared/usageLimits";
 import { limitsNotice } from "@t3tools/shared/usageLimitsCopy";
 import { msg, T, useGT, useMessages } from "gt-react";
 import { GaugeIcon } from "lucide-react";
@@ -134,6 +135,7 @@ function UsageLimitsBannerBody({
   readonly environmentId: EnvironmentId;
 }) {
   const messages = useMessages();
+  const gt = useGT();
   const now = Date.parse(report.createdAt);
   return (
     <ComposerBanner.Scroll>
@@ -153,7 +155,7 @@ function UsageLimitsBannerBody({
               ) : null}
               {notice ? (
                 <span className="text-xs text-muted-foreground">{notice}</span>
-              ) : (
+              ) : account.limits.windows.length > 0 ? (
                 <LimitWindows
                   compact
                   driver={account.driver}
@@ -161,7 +163,12 @@ function UsageLimitsBannerBody({
                   windows={account.limits.windows}
                   now={now}
                 />
-              )}
+              ) : null}
+              {account.limits.balances ? (
+                <span className="text-xs text-muted-foreground">
+                  {gt("Account balance")}: {formatAccountBalances(account.limits.balances)}
+                </span>
+              ) : null}
               {externalUsage ? (
                 <Button
                   size="sm"

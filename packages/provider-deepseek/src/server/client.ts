@@ -1,3 +1,4 @@
+import { ServerProviderAccountBalance } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -96,6 +97,15 @@ const DeepSeekModelListResponse = Schema.Struct({
   data: Schema.Array(DeepSeekModelEntry),
 });
 
+const DeepSeekBalanceResponse = Schema.Struct({
+  balance_infos: Schema.NonEmptyArray(
+    ServerProviderAccountBalance.mapFields(({ currency, amount }) => ({
+      currency,
+      total_balance: amount,
+    })),
+  ),
+});
+
 const DeepSeekApiUsagePayload = Schema.Struct({
   prompt_tokens: Schema.optional(Schema.Number),
   completion_tokens: Schema.optional(Schema.Number),
@@ -161,6 +171,7 @@ const DeepSeekErrorEnvelope = Schema.Struct({
 });
 
 const decodeModelList = Schema.decodeUnknownEffect(DeepSeekModelListResponse);
+const decodeBalance = Schema.decodeUnknownEffect(DeepSeekBalanceResponse);
 const decodeChatCompletion = Schema.decodeUnknownEffect(DeepSeekChatCompletionResponse);
 const decodeStreamChunk = Schema.decodeUnknownOption(
   Schema.fromJsonString(DeepSeekStreamChunkResponse),
@@ -335,6 +346,27 @@ export const listDeepSeekModels = Effect.fn("DeepSeekClient.listModels")(functio
     .map((entry) => entry.id.trim())
     .filter((id) => id.length > 0)
     .toSorted();
+});
+
+export const readDeepSeekBalances = Effect.fn("DeepSeekClient.readBalances")(function* (
+  apiKey: string,
+) {
+  const httpClient = yield* HttpClient.HttpClient;
+  const response = yield* executeRequest(
+    httpClient,
+    HttpClientRequest.get(deepSeekEndpoint(DEFAULT_DEEPSEEK_BASE_URL, "/user/balance")).pipe(
+      HttpClientRequest.bearerToken(apiKey),
+    ),
+  );
+  const raw = yield* response.json;
+  const {
+    balance_infos: [first, ...rest],
+  } = yield* decodeBalance(raw);
+  const toBalance = ({ currency, total_balance }: typeof first) => ({
+    currency,
+    amount: total_balance,
+  });
+  return [toBalance(first), ...rest.map(toBalance)] as const;
 });
 
 export const completeDeepSeekChat = Effect.fn("DeepSeekClient.completeChat")(function* (input: {
