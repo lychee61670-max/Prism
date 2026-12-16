@@ -114,11 +114,11 @@ it("keeps local model names visible and preserves custom provider names", async 
   await expect.element(screen.getByText("My Ollama · Laptop", { exact: true })).toBeVisible();
 });
 
-it("drops files on the exact grouped session without forwarding them to its representative", async () => {
+it("claims files for the exact grouped session while keeping the outer drop zone informed", async () => {
   const onFileDropThreads = vi.fn();
-  const representativeDrop = vi.fn();
+  const outerDrop = vi.fn();
   await using screen = await render(
-    <div onDrop={representativeDrop}>
+    <div onDrop={outerDrop}>
       <SidebarTaskSessions
         group={group}
         routeThreadKey={taskSessionKey(next)}
@@ -139,7 +139,8 @@ it("drops files on the exact grouped session without forwarding them to its repr
   expect(onFileDropThreads).toHaveBeenCalledExactlyOnceWith({ environmentId, threadId: next.id }, [
     file,
   ]);
-  expect(representativeDrop).not.toHaveBeenCalled();
+  expect(outerDrop).toHaveBeenCalledOnce();
+  expect(outerDrop.mock.calls[0]?.[0].defaultPrevented).toBe(true);
 });
 
 it("opens pointer and keyboard action menus for the exact grouped session", async () => {
@@ -193,14 +194,24 @@ it("lets the outer sidebar consume folder drops instead of attaching or swallowi
     </div>,
   );
   const folder = new File([], "task-fixture-folder");
-  const dataTransfer = new DataTransfer();
-  dataTransfer.items.add(folder);
-  Object.defineProperty(dataTransfer.items[0], "webkitGetAsEntry", {
-    value: () => ({ isDirectory: true }),
+  const event = new Event("drop", { bubbles: true, cancelable: true });
+  Object.defineProperty(event, "dataTransfer", {
+    value: {
+      types: ["Files"],
+      files: [folder],
+      items: [
+        {
+          kind: "file",
+          getAsFile: () => folder,
+          webkitGetAsEntry: () => ({ isDirectory: true }),
+        },
+      ],
+    },
   });
-  screen.getByRole("button", { name: /Context continued · 1/ }).element().dispatchEvent(
-    new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer }),
-  );
+  screen
+    .getByRole("button", { name: /Context continued · 1/ })
+    .element()
+    .dispatchEvent(event);
   expect(onFolders).toHaveBeenCalledExactlyOnceWith([folder]);
   expect(onFileDropThreads).not.toHaveBeenCalled();
 });

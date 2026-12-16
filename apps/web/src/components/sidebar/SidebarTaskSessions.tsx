@@ -100,15 +100,7 @@ export function SidebarTaskSessions(props: {
               addFolders: () => {},
             });
             return (
-              <li
-                key={key}
-                className={cn(session.delegated && "ml-2")}
-                {...fileDropHandlers}
-                onDrop={(event) => {
-                  event.stopPropagation();
-                  fileDropHandlers.onDrop(event);
-                }}
-              >
+              <li key={key} className={cn(session.delegated && "ml-2")} {...fileDropHandlers}>
                 <Tooltip>
                   <TooltipTrigger
                     render={
