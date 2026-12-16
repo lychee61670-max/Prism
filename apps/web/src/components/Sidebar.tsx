@@ -3553,6 +3553,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                                   providers={providerEntriesByEnvironment}
                                   environmentLabels={environmentLabelById}
                                   onOpen={navigateToThread}
+                                  onFileDropThreads={handleThreadFileDrop}
                                 />
                               ) : undefined
                             }

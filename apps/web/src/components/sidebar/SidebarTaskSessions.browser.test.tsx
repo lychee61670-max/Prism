@@ -112,3 +112,31 @@ it("keeps local model names visible and preserves custom provider names", async 
   );
   await expect.element(screen.getByText("My Ollama · Laptop", { exact: true })).toBeVisible();
 });
+
+it("drops files on the exact grouped session without forwarding them to its representative", async () => {
+  const onFileDropThreads = vi.fn();
+  const representativeDrop = vi.fn();
+  await using screen = await render(
+    <div onDrop={representativeDrop}>
+      <SidebarTaskSessions
+        group={group}
+        routeThreadKey={taskSessionKey(next)}
+        providers={new Map()}
+        environmentLabels={new Map()}
+        onOpen={vi.fn()}
+        onFileDropThreads={onFileDropThreads}
+      />
+    </div>,
+  );
+  const file = new File(["fixture"], "task-file.txt", { type: "text/plain" });
+  const dataTransfer = new DataTransfer();
+  dataTransfer.items.add(file);
+  screen
+    .getByRole("button", { name: /Context continued · 1/ })
+    .element()
+    .dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer }));
+  expect(onFileDropThreads).toHaveBeenCalledExactlyOnceWith({ environmentId, threadId: next.id }, [
+    file,
+  ]);
+  expect(representativeDrop).not.toHaveBeenCalled();
+});

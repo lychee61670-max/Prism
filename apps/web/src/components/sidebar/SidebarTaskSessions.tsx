@@ -16,6 +16,7 @@ import { cn } from "../../lib/utils";
 import type { SidebarProviderEntry } from "./SidebarThreadRow";
 import { getTriggerDisplayModelName } from "../chat/providerIconUtils";
 import { Tooltip, TooltipTrigger, TooltipPopup } from "../ui/tooltip";
+import { makeWorkspaceFileDropHandlers } from "../chat/workspaceFileDrop";
 
 export function SidebarTaskSessions(props: {
   group: TaskSessionGroup<EnvironmentThreadShell>;
@@ -23,6 +24,7 @@ export function SidebarTaskSessions(props: {
   providers: ReadonlyMap<string, ReadonlyMap<string, SidebarProviderEntry>>;
   environmentLabels: ReadonlyMap<string, string>;
   onOpen: (ref: ScopedThreadRef) => void;
+  onFileDropThreads?: (ref: ScopedThreadRef, files: File[]) => void;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -82,8 +84,25 @@ export function SidebarTaskSessions(props: {
               .filter(Boolean)
               .join(" · ");
             const active = key === props.routeThreadKey;
+            const fileDropHandlers = makeWorkspaceFileDropHandlers({
+              setDragActive: () => {},
+              addFiles: (files) =>
+                props.onFileDropThreads?.(
+                  { environmentId: thread.environmentId, threadId: thread.id },
+                  files,
+                ),
+              addFolders: () => {},
+            });
             return (
-              <li key={key} className={cn(session.delegated && "ml-2")}>
+              <li
+                key={key}
+                className={cn(session.delegated && "ml-2")}
+                {...fileDropHandlers}
+                onDrop={(event) => {
+                  event.stopPropagation();
+                  fileDropHandlers.onDrop(event);
+                }}
+              >
                 <Tooltip>
                   <TooltipTrigger
                     render={
