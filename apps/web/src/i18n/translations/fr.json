@@ -12640,5 +12640,8 @@
   "ba428c8050363abf": "Tools: screenshot, mouse, keyboard, screen info, open apps and links, wait.",
   "9c89de82182ded9d": "Computer Use now has its own page.",
   "f50e1afb5c816a80": "Open Computer Use",
-  "a3fdf2a3dcc9e3a3": "Let agents take screenshots and control the mouse and keyboard on your Mac or Windows computer."
+  "a3fdf2a3dcc9e3a3": "Let agents take screenshots and control the mouse and keyboard on your Mac or Windows computer.",
+  "61c7323a70e4dd88": "Choisissez un préréglage (Ollama, LM Studio, MLX-LM) ou saisissez un point de terminaison local compatible OpenAI pour découvrir des modèles.",
+  "c9dd42e2ee4d9920": "Vérification du point de terminaison du modèle local…",
+  "5ccdec582ca02fa5": "Les modèles locaux sont désactivés dans les paramètres de Relay."
 }

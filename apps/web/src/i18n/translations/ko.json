@@ -12585,5 +12585,8 @@
   "ba428c8050363abf": "Tools: screenshot, mouse, keyboard, screen info, open apps and links, wait.",
   "9c89de82182ded9d": "Computer Use now has its own page.",
   "f50e1afb5c816a80": "Open Computer Use",
-  "a3fdf2a3dcc9e3a3": "Let agents take screenshots and control the mouse and keyboard on your Mac or Windows computer."
+  "a3fdf2a3dcc9e3a3": "Let agents take screenshots and control the mouse and keyboard on your Mac or Windows computer.",
+  "61c7323a70e4dd88": "프리셋(Ollama, LM Studio, MLX-LM)을 선택하거나 OpenAI 호환 로컬 엔드포인트를 입력하여 모델을 검색하세요.",
+  "c9dd42e2ee4d9920": "로컬 모델 엔드포인트 확인 중…",
+  "5ccdec582ca02fa5": "Relay 설정에서 로컬 모델이 비활성화되어 있습니다."
 }

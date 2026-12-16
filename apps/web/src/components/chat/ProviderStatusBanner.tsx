@@ -1,10 +1,11 @@
 import {
+  PROVIDER_DISPLAY_NAMES,
   type EnvironmentId,
   type ProviderInstanceId,
   type ServerProvider,
 } from "@t3tools/contracts";
 import { useAtomValue } from "@effect/atom-react";
-import { msg, T, useGT, useMessages } from "gt-react";
+import { mFallback, msg, T, useGT, useMessages } from "gt-react";
 import { memo, useRef, useState, useSyncExternalStore } from "react";
 import { InfoIcon, XIcon } from "lucide-react";
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "../ui/alert";
@@ -100,6 +101,26 @@ export function hasProviderSetup(status: ServerProvider): boolean {
   );
 }
 
+export function getProviderStatusDisplayName(
+  status: ServerProvider,
+  resolve: MessageResolver = m,
+): string {
+  const name = status.displayName?.trim();
+  const driverLabel = formatProviderDriverKindLabel(status.driver);
+  return status.driver === "local" &&
+    (!name || name === PROVIDER_DISPLAY_NAMES.local || name === driverLabel)
+    ? resolve(msg("Local models"))
+    : name || driverLabel;
+}
+
+const localProviderStatusCopy = [
+  msg(
+    "Choose a preset (Ollama, LM Studio, MLX-LM) or enter an OpenAI-compatible local endpoint to discover models.",
+  ),
+  msg("Checking local model endpoint..."),
+  msg("Local Models is disabled in Relay settings."),
+];
+
 /** Components pass `useMessages()` so the message follows a language switch. */
 export function getProviderStatusMessage(
   status: ServerProvider,
@@ -112,12 +133,19 @@ export function getProviderStatusMessage(
   ) {
     return status.compatibilityAdvisory.message;
   }
-  if (status.message) return status.message;
-  const providerName = status.displayName?.trim() || formatProviderDriverKindLabel(status.driver);
+  if (status.message) {
+    // Recognize Relay's local setup guidance; preserve unknown server diagnostics verbatim.
+    const localCopy =
+      status.driver === "local"
+        ? localProviderStatusCopy.find((copy) => mFallback(copy) === status.message)
+        : undefined;
+    return localCopy === undefined ? status.message : resolve(localCopy);
+  }
+  const providerName = getProviderStatusDisplayName(status, resolve);
   if (!status.installed && hasProviderSetup(status)) {
     return resolve(
       msg("Open provider setup to install {provider} on this environment.", {
-        provider: formatProviderDriverKindLabel(status.driver),
+        provider: providerName,
       }),
     );
   }
@@ -172,7 +200,7 @@ export const ProviderStatusBanner = memo(function ProviderStatusBanner({
     return null;
   }
 
-  const providerName = status.displayName?.trim() || formatProviderDriverKindLabel(status.driver);
+  const providerName = getProviderStatusDisplayName(status, messages);
   const isUnauthenticated = status.status === "error" && status.auth.status === "unauthenticated";
   const incompatible = getIncompatibleVersion(status);
   const title = isUnauthenticated
