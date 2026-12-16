@@ -8,7 +8,7 @@ import {
   type ComputerUseScreenInfoResult,
   type ComputerUseScreenshotInput,
   type ComputerUseScreenshotResult,
-  type ComputerUseToolError,
+  ComputerUseToolError,
   type ComputerUseWaitInput,
 } from "@t3tools/contracts";
 import * as Context from "effect/Context";
@@ -59,6 +59,27 @@ export class ComputerUseService extends Context.Service<
 
 export const DEFAULT_MAX_SCREENSHOT_DIMENSION = 1280;
 export const COMMAND_TIMEOUT_MS = 15_000;
+
+export function validateAppName(name: string | undefined): string | ComputerUseToolError {
+  if (!name || !/^[\p{L}\p{N}]/u.test(name) || /[^\p{L}\p{M}\p{N} ._-]/u.test(name)) {
+    return new ComputerUseToolError({
+      code: "invalid_input",
+      message: "App action 'activate' requires an app name, not a path or command.",
+    });
+  }
+  return name;
+}
+
+export function validateOpenUrl(value: string | undefined): string | ComputerUseToolError {
+  if (value && /^https?:\/\//i.test(value) && !/[\p{Cc}]/u.test(value)) {
+    const url = URL.parse(value);
+    if (url && (url.protocol === "http:" || url.protocol === "https:")) return url.href;
+  }
+  return new ComputerUseToolError({
+    code: "invalid_input",
+    message: "App action 'open_url' requires an absolute HTTP or HTTPS URL.",
+  });
+}
 
 /** Parse width and height from a PNG IHDR chunk without spawning an external process. */
 export function parsePngDimensions(png: Uint8Array): {

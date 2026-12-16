@@ -1,4 +1,4 @@
-// C# helper compiled once by Windows PowerShell (Add-Type) and cached next to the script.
+// C# helper compiled once per PowerShell session (Add-Type).
 // Must stay C# 5 compatible: Windows PowerShell 5.1 compiles with the .NET Framework compiler.
 export const WINDOWS_NATIVE_SOURCE = String.raw`
 using System;
@@ -20,7 +20,6 @@ namespace RelayComputerUse {
     [StructLayout(LayoutKind.Sequential)] struct INPUT { public uint type; public InputUnion u; }
 
     [DllImport("user32.dll", SetLastError = true)] static extern uint SendInput(uint count, INPUT[] inputs, int size);
-    [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
     [DllImport("user32.dll")] static extern bool GetCursorPos(out POINT point);
     [DllImport("user32.dll")] static extern int GetSystemMetrics(int index);
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
@@ -49,6 +48,7 @@ namespace RelayComputerUse {
     const uint MOUSEEVENTF_RIGHTUP = 0x10;
     const uint MOUSEEVENTF_WHEEL = 0x800;
     const uint MOUSEEVENTF_HWHEEL = 0x1000;
+    const uint MOUSEEVENTF_VIRTUALDESK = 0x4000;
     const uint MOUSEEVENTF_ABSOLUTE = 0x8000;
     const int WHEEL_DELTA = 120;
 
@@ -60,13 +60,15 @@ namespace RelayComputerUse {
       SetProcessDPIAware();
     }
 
-    public static int ScreenWidth() { return GetSystemMetrics(0); }
-    public static int ScreenHeight() { return GetSystemMetrics(1); }
+    static int ScreenLeft() { return GetSystemMetrics(76); }
+    static int ScreenTop() { return GetSystemMetrics(77); }
+    public static int ScreenWidth() { return GetSystemMetrics(78); }
+    public static int ScreenHeight() { return GetSystemMetrics(79); }
 
     public static int[] Cursor() {
       POINT point;
       GetCursorPos(out point);
-      return new int[] { point.X, point.Y };
+      return new int[] { point.X - ScreenLeft(), point.Y - ScreenTop() };
     }
 
     /** False when the session is locked or has no interactive desktop, so input cannot be delivered. */
@@ -118,7 +120,7 @@ namespace RelayComputerUse {
       if (width <= 0 || height <= 0) { x = 0; y = 0; width = ScreenWidth(); height = ScreenHeight(); }
       using (Bitmap bitmap = new Bitmap(width, height, PixelFormat.Format24bppRgb)) {
         using (Graphics graphics = Graphics.FromImage(bitmap)) {
-          graphics.CopyFromScreen(x, y, 0, 0, new Size(width, height), CopyPixelOperation.SourceCopy);
+          graphics.CopyFromScreen(x + ScreenLeft(), y + ScreenTop(), 0, 0, new Size(width, height), CopyPixelOperation.SourceCopy);
         }
         int longest = Math.Max(width, height);
         if (longest <= maxDimension) {
@@ -194,10 +196,9 @@ namespace RelayComputerUse {
     }
 
     static bool MoveTo(int x, int y) {
-      SetCursorPos(x, y);
-      int nx = (int)Math.Round(x * 65535.0 / Math.Max(1, ScreenWidth() - 1));
-      int ny = (int)Math.Round(y * 65535.0 / Math.Max(1, ScreenHeight() - 1));
-      return Send(MouseInput(MOUSEEVENTF_MOVE | MOUSEEVENTF_ABSOLUTE, nx, ny, 0));
+      int nx = (int)((x + 0.5) * 65536 / Math.Max(1, ScreenWidth()));
+      int ny = (int)((y + 0.5) * 65536 / Math.Max(1, ScreenHeight()));
+      return Send(MouseInput(MOUSEEVENTF_MOVE | MOUSEEVENTF_ABSOLUTE | MOUSEEVENTF_VIRTUALDESK, nx, ny, 0));
     }
 
     static bool Button(uint down, uint up) {
@@ -319,30 +320,95 @@ namespace RelayComputerUse {
 }
 `;
 
-// Runs one Computer Use operation; the payload arrives on stdin as base64 JSON (no command-line length limit).
+// Newline-delimited base64 JSON requests and JSON responses on stdin/stdout.
 export const WINDOWS_SCRIPT_SOURCE = String.raw`
-$PayloadBase64 = [Console]::In.ReadToEnd().Trim()
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false
 
+Add-Type -AssemblyName System.Windows.Forms
+$source = [System.IO.File]::ReadAllText((Join-Path $PSScriptRoot 'native.cs'))
+$originalTemp = $env:TEMP
+$originalTmp = $env:TMP
+try {
+  $env:TEMP = $PSScriptRoot
+  $env:TMP = $PSScriptRoot
+  Add-Type -TypeDefinition $source -ReferencedAssemblies System.Drawing
+} finally {
+  $env:TEMP = $originalTemp
+  $env:TMP = $originalTmp
+}
+$N = [RelayComputerUse.Native]
+$N::Init()
+
 function Write-Result($value) {
-  [Console]::Out.Write((ConvertTo-Json -InputObject $value -Compress -Depth 5))
+  [Console]::Out.WriteLine((ConvertTo-Json -InputObject $value -Compress -Depth 5))
 }
 
-try {
-  $Payload = [System.Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($PayloadBase64)) | ConvertFrom-Json
-  if (-not ('RelayComputerUse.Native' -as [type])) {
-    $dll = Join-Path $PSScriptRoot 'native.dll'
-    if (-not (Test-Path -LiteralPath $dll)) {
-      $tmp = Join-Path $PSScriptRoot ('native-' + [guid]::NewGuid().ToString('N') + '.dll')
-      $source = [System.IO.File]::ReadAllText((Join-Path $PSScriptRoot 'native.cs'))
-      Add-Type -TypeDefinition $source -ReferencedAssemblies System.Drawing -OutputAssembly $tmp -OutputType Library
-      try { Move-Item -LiteralPath $tmp -Destination $dll -ErrorAction Stop } catch { $dll = $tmp }
-    }
-    if (-not ('RelayComputerUse.Native' -as [type])) { Add-Type -LiteralPath $dll }
+function Capture-Desktop($Payload) {
+  $screens = [System.Windows.Forms.Screen]::AllScreens
+  if (-not $screens -or $screens.Length -eq 0) {
+    throw 'No displays available on interactive desktop.'
   }
-  $N = [RelayComputerUse.Native]
-  $N::Init()
+  if ($null -ne $Payload.display) {
+    $idx = [int]$Payload.display
+    if ($idx -lt 1 -or $idx -gt $screens.Length) {
+      throw "Display $idx is out of range (1..$($screens.Length))."
+    }
+    $screen = $screens[$idx - 1]
+  } else {
+    $screen = [System.Windows.Forms.Screen]::PrimaryScreen
+    if (-not $screen) { $screen = $screens[0] }
+  }
+  $bounds = $screen.Bounds
+  $rawBmp = New-Object System.Drawing.Bitmap($bounds.Width, $bounds.Height)
+  $outputBmp = $null
+  try {
+    $gfx = [System.Drawing.Graphics]::FromImage($rawBmp)
+    try {
+      $gfx.CopyFromScreen($bounds.Location, [System.Drawing.Point]::Empty, $bounds.Size)
+    } finally {
+      $gfx.Dispose()
+    }
+    $rawBmp.Save($Payload.rawPngPath, [System.Drawing.Imaging.ImageFormat]::Png)
+    $rawBytes = (Get-Item -LiteralPath $Payload.rawPngPath).Length
+    $outWidth = $bounds.Width
+    $outHeight = $bounds.Height
+    $needsResize = $bounds.Width -gt $Payload.maxWidth
+    if ($needsResize -or ($rawBytes -gt $Payload.jpegThreshold)) {
+      $sourceBmp = $rawBmp
+      if ($needsResize) {
+        $outWidth = [int]$Payload.maxWidth
+        $outHeight = [Math]::Max(1, [int][Math]::Round($bounds.Height * ($outWidth / [double]$bounds.Width)))
+        $outputBmp = New-Object System.Drawing.Bitmap($outWidth, $outHeight)
+        $resizeGfx = [System.Drawing.Graphics]::FromImage($outputBmp)
+        try {
+          $resizeGfx.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+          $resizeGfx.DrawImage($rawBmp, 0, 0, $outWidth, $outHeight)
+        } finally {
+          $resizeGfx.Dispose()
+        }
+        $sourceBmp = $outputBmp
+      }
+      $codec = [System.Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object { $_.MimeType -eq 'image/jpeg' } | Select-Object -First 1
+      if ($codec) {
+        $encoderParams = New-Object System.Drawing.Imaging.EncoderParameters(1)
+        $encoderParams.Param[0] = New-Object System.Drawing.Imaging.EncoderParameter([System.Drawing.Imaging.Encoder]::Quality, [long]85)
+        try {
+          $sourceBmp.Save($Payload.optimizedJpgPath, $codec, $encoderParams)
+        } finally {
+          $encoderParams.Dispose()
+        }
+        return @{ ok = $true; mimeType = 'image/jpeg'; width = $outWidth; height = $outHeight }
+      }
+    }
+    return @{ ok = $true; mimeType = 'image/png'; width = $bounds.Width; height = $bounds.Height }
+  } finally {
+    if ($outputBmp) { $outputBmp.Dispose() }
+    $rawBmp.Dispose()
+  }
+}
+
+function Invoke-Operation($Payload) {
   $modifiers = [string[]]@($Payload.modifiers | Where-Object { $_ })
 
   switch ([string]$Payload.op) {
@@ -364,6 +430,9 @@ try {
     'screenshot' {
       $dims = $N::Capture([string]$Payload.path, [int]$Payload.x, [int]$Payload.y, [int]$Payload.width, [int]$Payload.height, [int]$Payload.maxDimension)
       $result = [ordered]@{ ok = $true; imageWidth = $dims[0]; imageHeight = $dims[1] }
+    }
+    'desktopScreenshot' {
+      $result = Capture-Desktop $Payload
     }
     'mouse' {
       $ok = $N::Mouse([string]$Payload.action, [int]$Payload.x, [int]$Payload.y, [int]$Payload.toX, [int]$Payload.toY, [int]$Payload.deltaX, [int]$Payload.deltaY, [bool]$Payload.moveBeforeScroll, $modifiers)
@@ -393,15 +462,22 @@ try {
       $result = [ordered]@{ ok = $true; launched = $launched }
     }
     'open' {
-      Start-Process -FilePath ([string]$Payload.url)
+      Start-Process -- ([string]$Payload.url)
       $result = [ordered]@{ ok = $true }
     }
     default {
       $result = [ordered]@{ ok = $false; code = 'invalid_input'; message = ('Unknown operation ' + [string]$Payload.op) }
     }
   }
-  Write-Result $result
-} catch {
-  Write-Result ([ordered]@{ ok = $false; code = 'execution_failed'; message = $_.Exception.Message })
+  return $result
+}
+
+while ($null -ne ($frame = [Console]::In.ReadLine())) {
+  try {
+    $payload = [System.Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($frame)) | ConvertFrom-Json
+    Write-Result (Invoke-Operation $payload)
+  } catch {
+    Write-Result ([ordered]@{ ok = $false; code = 'execution_failed'; message = $_.Exception.Message })
+  }
 }
 `;

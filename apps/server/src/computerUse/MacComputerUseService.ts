@@ -23,6 +23,7 @@ import {
 } from "@t3tools/contracts";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as Semaphore from "effect/Semaphore";
 
 import {
   COMMAND_TIMEOUT_MS,
@@ -33,6 +34,8 @@ import {
   type ParsedKeyCombo,
   parseKeyCombo,
   parsePngDimensions,
+  validateAppName,
+  validateOpenUrl,
 } from "./ComputerUseService.ts";
 
 const execFileAsync = NodeUtil.promisify(NodeChildProcess.execFile);
@@ -291,59 +294,92 @@ if (!$.AXIsProcessTrusted()) {
 }
 `;
 
-const JXA_TYPE_TEXT = `
+export const JXA_TYPE_TEXT = `
 ObjC.import("AppKit");
 ObjC.import("CoreGraphics");
-if (!$.AXIsProcessTrusted()) {
-  JSON.stringify({ ok: false, error: "accessibility_denied" });
-} else {
+function pasteText() {
+  if (!$.AXIsProcessTrusted()) return { ok: false, error: "accessibility_denied" };
+  if (!INPUT.text) return { ok: true };
   const pb = $.NSPasteboard.generalPasteboard;
-  const savedItems = [];
+  const originalChange = Number(pb.changeCount);
+  const savedItems = $.NSMutableArray.array;
   const existing = pb.pasteboardItems;
   if (existing) {
     const itemCount = existing.count;
     for (let i = 0; i < itemCount; i++) {
       const item = existing.objectAtIndex(i);
       const types = item.types;
-      const entries = [];
+      const savedItem = $.NSPasteboardItem.alloc.init;
       const typeCount = types ? types.count : 0;
       for (let j = 0; j < typeCount; j++) {
         const typeName = types.objectAtIndex(j);
         const data = item.dataForType(typeName);
-        if (data) {
-          entries.push({ type: typeName, data: $.NSData.dataWithData(data) });
+        if (!data || !savedItem.setDataForType($.NSData.dataWithData(data), typeName)) {
+          return { ok: false, error: "clipboard_snapshot_failed" };
         }
       }
-      if (entries.length > 0) savedItems.push(entries);
+      if (typeCount > 0) savedItems.addObject(savedItem);
     }
   }
+
+  let provided = false;
+  ObjC.registerSubclass({
+    name: "RelayPasteDataProvider",
+    superclass: "NSObject",
+    protocols: ["NSPasteboardItemDataProvider"],
+    methods: {
+      "pasteboard:item:provideDataForType:": {
+        types: ["void", ["id", "id", "id"]],
+        implementation: function (pasteboard, item, type) {
+          provided = Boolean(item.setStringForType(INPUT.text, type));
+        },
+      },
+    },
+  });
+  const provider = $.RelayPasteDataProvider.alloc.init;
+  const item = $.NSPasteboardItem.alloc.init;
+  const ownerType = "ai.relay.computer-use.paste-owner";
+  const owner = ObjC.unwrap($.NSUUID.UUID.UUIDString);
+  if (!item.setStringForType(owner, ownerType) ||
+      !item.setDataProviderForTypes(provider, $.NSArray.arrayWithObject($.NSPasteboardTypeString))) {
+    return { ok: false, error: "clipboard_write_failed" };
+  }
+  if (Number(pb.changeCount) !== originalChange) {
+    return { ok: false, error: "clipboard_changed" };
+  }
+  let ownedChange = Number(pb.clearContents);
+  let published = false;
+  const stillOwnsClipboard = () =>
+    (!published || ObjC.unwrap(pb.stringForType(ownerType)) === owner) &&
+    Number(pb.changeCount) === ownedChange;
   try {
-    pb.clearContents;
-    pb.setStringForType(INPUT.text, $.NSPasteboardTypeString);
+    if (!pb.writeObjects($.NSArray.arrayWithObject(item))) {
+      return { ok: false, error: "clipboard_write_failed" };
+    }
+    published = true;
+    ownedChange = Number(pb.changeCount);
+    if (!stillOwnsClipboard()) return { ok: false, error: "clipboard_changed" };
     const down = $.CGEventCreateKeyboardEvent(null, INPUT.keyCode, true);
     $.CGEventSetFlags(down, $.kCGEventFlagMaskCommand);
     $.CGEventPost($.kCGHIDEventTap, down);
-    delay(0.02);
     const up = $.CGEventCreateKeyboardEvent(null, INPUT.keyCode, false);
     $.CGEventSetFlags(up, $.kCGEventFlagMaskCommand);
     $.CGEventPost($.kCGHIDEventTap, up);
-    delay(0.06);
+    const deadline = $.NSDate.dateWithTimeIntervalSinceNow(2);
+    while (!provided && Number(pb.changeCount) === ownedChange && deadline.timeIntervalSinceNow > 0) {
+      $.NSRunLoop.currentRunLoop.runModeBeforeDate($.NSDefaultRunLoopMode, deadline);
+    }
+    return provided ? { ok: true } : { ok: false, error: "paste_not_confirmed" };
   } finally {
-    pb.clearContents;
-    if (savedItems.length > 0) {
-      const restored = $.NSMutableArray.array;
-      for (const entries of savedItems) {
-        const newItem = $.NSPasteboardItem.alloc.init;
-        for (const entry of entries) {
-          newItem.setDataForType(entry.data, entry.type);
-        }
-        restored.addObject(newItem);
+    if (stillOwnsClipboard()) {
+      pb.clearContents;
+      if (savedItems.count > 0 && !pb.writeObjects(savedItems)) {
+        throw new Error("Could not restore the previous clipboard contents.");
       }
-      pb.writeObjects(restored);
     }
   }
-  JSON.stringify({ ok: true });
 }
+JSON.stringify(pasteText());
 `;
 
 const ACCESSIBILITY_DENIED_MESSAGE =
@@ -353,6 +389,7 @@ const SCREEN_RECORDING_DENIED_MESSAGE =
   "macOS Screen Recording permission is required to capture screenshots. Grant permission to Relay (or your terminal) in System Settings -> Privacy & Security -> Screen Recording.";
 
 export const makeMacComputerUseService = (): ComputerUseServiceShape => {
+  const pasteLock = Semaphore.makeUnsafe(1);
   const screenshotScopes = makeScreenshotScopes();
 
   const getScreenInfo = Effect.fn("ComputerUseService.screenInfo")(function* (
@@ -564,14 +601,19 @@ export const makeMacComputerUseService = (): ComputerUseServiceShape => {
 
     // Paste via NSPasteboard preserving all original pasteboard items/types (files, images, rich text)
     // so Unicode / CJK / multi-line text works reliably without losing non-text clipboard contents.
-    const result = yield* runJxa<{ readonly ok: boolean; readonly error?: string }>(JXA_TYPE_TEXT, {
-      text: input.text,
-      keyCode: MAC_KEYCODES.v!,
-    });
+    const result = yield* pasteLock.withPermit(
+      runJxa<{ readonly ok: boolean; readonly error?: string }>(JXA_TYPE_TEXT, {
+        text: input.text,
+        keyCode: MAC_KEYCODES.v!,
+      }).pipe(Effect.uninterruptible),
+    );
     if (!result.ok) {
+      const denied = result.error === "accessibility_denied";
       return yield* new ComputerUseToolError({
-        code: "permission_denied",
-        message: ACCESSIBILITY_DENIED_MESSAGE,
+        code: denied ? "permission_denied" : "execution_failed",
+        message: denied
+          ? ACCESSIBILITY_DENIED_MESSAGE
+          : `macOS paste could not be completed (${result.error ?? "unknown error"}).`,
       });
     }
 
@@ -584,26 +626,18 @@ export const makeMacComputerUseService = (): ComputerUseServiceShape => {
   const app = Effect.fn("ComputerUseService.app")(function* (input: ComputerUseAppInput) {
     yield* requireDarwin();
     if (input.action === "activate") {
-      if (!input.appName) {
-        return yield* new ComputerUseToolError({
-          code: "invalid_input",
-          message: "App action 'activate' requires 'appName'.",
-        });
-      }
-      yield* runCommand("/usr/bin/open", ["-a", input.appName]);
+      const name = validateAppName(input.appName);
+      if (typeof name !== "string") return yield* name;
+      yield* runCommand("/usr/bin/open", ["-a", name]);
       return {
         ok: true as const,
         summary: `Activated app '${input.appName}'.`,
       } satisfies ComputerUseActionResult;
     }
 
-    if (!input.url) {
-      return yield* new ComputerUseToolError({
-        code: "invalid_input",
-        message: "App action 'open_url' requires 'url'.",
-      });
-    }
-    yield* runCommand("/usr/bin/open", [input.url]);
+    const url = validateOpenUrl(input.url);
+    if (typeof url !== "string") return yield* url;
+    yield* runCommand("/usr/bin/open", ["--", url]);
     return {
       ok: true as const,
       summary: `Opened '${input.url}'.`,

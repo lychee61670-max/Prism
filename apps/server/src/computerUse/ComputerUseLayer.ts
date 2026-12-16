@@ -5,10 +5,12 @@ import * as Layer from "effect/Layer";
 import { ComputerUseService } from "./ComputerUseService.ts";
 import { makeMacComputerUseService } from "./MacComputerUseService.ts";
 import { makeWindowsComputerUseService } from "./WindowsComputerUseService.ts";
+import * as WindowsDesktopShell from "./WindowsDesktopShell.ts";
 
 export const layer = Layer.effect(
   ComputerUseService,
-  Effect.map(HostProcess.Platform, (platform) =>
-    platform === "win32" ? makeWindowsComputerUseService() : makeMacComputerUseService(),
-  ),
-);
+  Effect.gen(function* () {
+    if ((yield* HostProcess.Platform) !== "win32") return makeMacComputerUseService();
+    return makeWindowsComputerUseService(yield* WindowsDesktopShell.WindowsDesktopShell);
+  }),
+).pipe(Layer.provideMerge(WindowsDesktopShell.layer));
