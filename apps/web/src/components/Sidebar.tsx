@@ -1,4 +1,9 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import {
+  groupTaskSessions,
+  taskSessionKey,
+} from "@t3tools/client-runtime/state/thread-relationships";
+import { SidebarTaskSessions } from "./sidebar/SidebarTaskSessions";
 import { msg, T, useGT, useMessages } from "gt-react";
 import { m } from "../i18n/messages";
 import { attachSidebarTree } from "../lib/sidebarTree";
@@ -584,13 +589,14 @@ function useSidebarThreads(input: {
     ...partition,
     threads,
     workingShelfEnabled,
-    searchableThreads: [
-      ...pinnedThreads,
-      ...activeThreads,
-      ...workingThreads,
-      ...snoozedThreads,
-      ...settledThreads,
-    ],
+    searchableThreads: filterSidebarV2VisibleThreads(
+      threads,
+      scopedProjectKeys,
+      delegatedUnderParent,
+      {
+        includeTaskSessions: true,
+      },
+    ),
     settledVisibleCount,
     settledCount,
     olderSettledShelf,
@@ -1124,6 +1130,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           ),
         );
   const threads = useQuietThreadShells();
+  const taskSessionGroups = groupTaskSessions(threads);
   const promotingDraftThreadKeys = usePromotingDraftThreadKeys();
   const listedThreads =
     promotingDraftThreadKeys.length === 0
@@ -1133,10 +1140,16 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             ? asLaunchingThread(thread)
             : thread,
         );
+  const routeTaskGroup =
+    routeThreadRef === null
+      ? undefined
+      : taskSessionGroups.byThreadKey.get(scopedThreadKey(routeThreadRef));
   const routeRowThreadKey =
     routeThreadRef === null
       ? null
-      : scopedThreadKey(resolveListedAncestorThreadRef(routeThreadRef, threads));
+      : routeTaskGroup && routeTaskGroup.sessions.length > 1
+        ? taskSessionKey(routeTaskGroup.representative)
+        : scopedThreadKey(resolveListedAncestorThreadRef(routeThreadRef, threads));
   const isSearchingThreads = threadSearchQuery.trim().length > 0;
   // The open draft's first send names its thread in place; a finalized draft reached by
   // navigation resolves through its redirect instead, and still reveals.
@@ -3520,6 +3533,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           : isCard
                             ? "card"
                             : "slim";
+                        const taskGroup = taskSessionGroups.byThreadKey.get(threadKey);
                         return (
                           <SortableThreadRow
                             key={threadKey}
@@ -3531,6 +3545,17 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               optimisticDrop !== null
                             }
                             thread={thread}
+                            taskSessions={
+                              taskGroup && taskGroup.sessions.length > 1 ? (
+                                <SidebarTaskSessions
+                                  group={taskGroup}
+                                  routeThreadKey={routeThreadKey}
+                                  providers={providerEntriesByEnvironment}
+                                  environmentLabels={environmentLabelById}
+                                  onOpen={navigateToThread}
+                                />
+                              ) : undefined
+                            }
                             variant={rowVariant}
                             navigationParent={
                               folderRow ??

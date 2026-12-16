@@ -1,4 +1,6 @@
 import * as Dialog from "../../components/ui/Dialog";
+import { TaskSessionList } from "./TaskSessionList";
+import type { TaskSessionGroup } from "@t3tools/client-runtime/state/thread-relationships";
 import type { ThreadRowProviderInstance } from "./thread-provider-instance";
 import {
   THREAD_LIST_V2_MONO_FONT as MONO_FONT,
@@ -745,6 +747,7 @@ export const ThreadListV2PendingRow = memo(function ThreadListV2PendingRow(props
 
 export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
   readonly thread: EnvironmentThreadShell;
+  readonly taskGroup?: TaskSessionGroup<EnvironmentThreadShell> | undefined;
   readonly variant: "card" | "slim";
   readonly hasQueuedMessages?: boolean;
   readonly snoozed?: boolean;
@@ -1758,8 +1761,16 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
       </RowPressable>
     );
 
+  const taskSessions = props.taskGroup ? (
+    <TaskSessionList group={props.taskGroup} onSelect={props.onSelectThread} />
+  ) : null;
   if (!canOperateThread)
-    return <View style={rowAppearance.swipeContainerStyle}>{rowContent(() => {})}</View>;
+    return (
+      <View style={rowAppearance.swipeContainerStyle}>
+        {rowContent(() => {})}
+        {taskSessions}
+      </View>
+    );
 
   return (
     <View collapsable={false}>
@@ -1796,6 +1807,7 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
           </Menu>
         )}
       </ThreadSwipeable>
+      {taskSessions}
     </View>
   );
 });

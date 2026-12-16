@@ -8,6 +8,7 @@ import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
 import {
   ADD_PROJECT_SCOPE_ITEM_VALUE,
+  filterSidebarV2VisibleThreads,
   filterSidebarProjectScopeItems,
   shouldCreateNewThreadInCurrentProject,
   resolveScopedNewThreadProjectRef,
@@ -65,6 +66,47 @@ import {
 } from "./sidebar/routeReveal";
 
 const localEnvironmentId = EnvironmentId.make("environment-local");
+
+it("lists a task once without losing its worker continuations or merging a manual fork", () => {
+  const main = makeThreadFixture({ id: ThreadId.make("main") });
+  const worker = makeThreadFixture({
+    id: ThreadId.make("worker"),
+    lineage: { rootThreadId: main.id, parentThreadId: main.id, relationshipToParent: "subagent" },
+  });
+  const workerNext = makeThreadFixture({
+    id: ThreadId.make("worker-next"),
+    title: "Unique worker continuation",
+    forkedFrom: { type: "run", contextLimit: true, threadId: worker.id, runId: RunId.make("run") },
+  });
+  const mainNext = makeThreadFixture({
+    id: ThreadId.make("main-next"),
+    createdAt: "2026-12-15T00:00:00.000Z",
+    forkedFrom: { type: "run", contextLimit: true, threadId: main.id, runId: RunId.make("run") },
+  });
+  const manual = makeThreadFixture({
+    id: ThreadId.make("manual"),
+    forkedFrom: { type: "run", threadId: main.id, runId: RunId.make("run") },
+  });
+  expect(
+    filterSidebarV2VisibleThreads([main, worker, workerNext, mainNext, manual], null, new Set()),
+  ).toEqual([mainNext, manual]);
+  const candidates = filterSidebarV2VisibleThreads(
+    [main, worker, workerNext, mainNext, manual],
+    null,
+    new Set(),
+    { includeTaskSessions: true },
+  );
+  expect(candidates).toEqual([main, worker, workerNext, mainNext, manual]);
+  expect(searchSidebarThreads(candidates, "Unique worker continuation").titleMatches).toEqual([
+    workerNext,
+  ]);
+  const contentMatches = new Set([
+    threadSearchMatchKey({ environmentId: workerNext.environmentId, threadId: workerNext.id }),
+  ]);
+  expect(
+    searchSidebarThreads(candidates, "unique message in history", contentMatches).contentMatches,
+  ).toEqual([workerNext]);
+});
 
 describe("deleteSelectedThreadEntries", () => {
   const entries = [{ threadKey: "one" }, { threadKey: "two" }, { threadKey: "three" }] as const;

@@ -63,6 +63,29 @@ function makeThread(
 
 const NOW = "2026-06-02T00:00:00.000Z";
 
+it("groups automatic continuations into one task row while search can find each session", () => {
+  const main = makeThread({ id: ThreadId.make("task-main"), title: "Export task" });
+  const next = makeThread({
+    id: ThreadId.make("task-next"),
+    title: "Export continuation",
+    createdAt: "2026-06-01T00:00:00.000Z",
+    forkedFrom: { type: "run", contextLimit: true, threadId: main.id, runId: RunId.make("run") },
+  });
+  const manual = makeThread({
+    id: ThreadId.make("manual"),
+    title: "Manual experiment",
+    forkedFrom: { type: "run", threadId: main.id, runId: RunId.make("run") },
+  });
+  const input = { threads: [main, next, manual], environmentId: null, searchQuery: "", now: NOW };
+  const layout = buildThreadListV2Items(input);
+  expect(layout.items.map(({ thread }) => thread.id)).toEqual([next.id, manual.id]);
+  expect(layout.items[0]?.taskGroup?.sessions).toHaveLength(2);
+  const matches = buildThreadListV2Items({ ...input, searchQuery: "Export" });
+  expect(new Set(matches.items.map(({ thread }) => thread.id))).toEqual(
+    new Set([main.id, next.id]),
+  );
+});
+
 describe("resolveThreadListV2SnoozeMenuSelection", () => {
   it("recomputes the environment's presets instead of using old timestamps", () => {
     const presets = [{ kind: "after", minutes: 360 }] as const;

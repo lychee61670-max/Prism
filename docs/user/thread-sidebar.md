@@ -61,6 +61,14 @@ in a new thread's model picker to add or remove them. A regular click returns to
 single model. Choose a base branch and send. Each selection starts a separate thread
 and worktree while you stay in the new thread composer. This requires a Git project.
 
+## Follow a task across sessions
+
+When a task continues after reaching its context limit or delegates work to another
+model, its sessions stay together in the thread list. Expand the task's session
+count to open the main conversation, a delegated worker, or a numbered continuation.
+Each session shows its model so you can distinguish local execution from online work.
+Manual forks remain separate tasks, and search still finds individual sessions.
+
 ## Pin and reorder threads
 
 Pin a thread from its menu to keep it above your active work.

@@ -1,5 +1,10 @@
 import { msg } from "gt-react-native";
 import {
+  groupTaskSessions,
+  taskSessionKey,
+  type TaskSessionGroup,
+} from "@t3tools/client-runtime/state/thread-relationships";
+import {
   canSnooze,
   effectiveSnoozed,
   hasQueuedTurnStart,
@@ -372,6 +377,7 @@ function sortThreadsForListV2<
 
 export function getThreadListV2OrderedSection(input: {
   readonly threads: readonly EnvironmentThreadShell[];
+  readonly taskGroups?: ReadonlyMap<string, TaskSessionGroup<EnvironmentThreadShell>>;
   readonly section: "pinned" | "active";
   readonly pendingOrder?: PendingThreadOrder | null;
   readonly now: string;
@@ -380,8 +386,14 @@ export function getThreadListV2OrderedSection(input: {
   readonly queuedThreadKeys?: ReadonlySet<string>;
 }): EnvironmentThreadShell[] {
   const queuedThreadKeys = input.queuedThreadKeys?.size ? input.queuedThreadKeys : undefined;
+  const taskGroups = input.taskGroups ?? groupTaskSessions(input.threads).byThreadKey;
   const threads = input.threads.filter((thread) => {
     if (thread.archivedAt !== null || !isListedThreadLineage(thread.lineage)) return false;
+    if (
+      taskSessionKey(taskGroups.get(taskSessionKey(thread))?.representative ?? thread) !==
+      taskSessionKey(thread)
+    )
+      return false;
     if (
       (input.settlementEnvironmentIds?.has(thread.environmentId) ?? true) &&
       thread.settledOverride === "settled" &&
@@ -410,6 +422,7 @@ export function getThreadListV2OrderedSection(input: {
 
 export interface ThreadListV2Item {
   readonly thread: EnvironmentThreadShell;
+  readonly taskGroup?: TaskSessionGroup<EnvironmentThreadShell>;
   readonly variant: "card" | "slim";
   readonly snoozed: boolean;
   readonly pinned: boolean;
@@ -511,6 +524,7 @@ export function threadListV2ListItemsAreEqual(
         previous.type === "v2-thread" &&
         previous.key === item.key &&
         previous.item.thread === item.item.thread &&
+        previous.item.taskGroup === item.item.taskGroup &&
         previous.item.variant === item.item.variant &&
         previous.item.snoozed === item.item.snoozed &&
         previous.item.pinned === item.item.pinned &&
@@ -715,6 +729,7 @@ export function buildThreadListV2Items(
   input: {
     readonly pendingOrder?: PendingThreadOrder | null;
     readonly threads: ReadonlyArray<EnvironmentThreadShell>;
+    readonly taskGroups?: ReadonlyMap<string, TaskSessionGroup<EnvironmentThreadShell>>;
     readonly environmentId: EnvironmentId | null;
     readonly projectRefs?: ReadonlyArray<{
       readonly environmentId: EnvironmentId;
@@ -767,10 +782,14 @@ export function buildThreadListV2Items(
   const snoozed: EnvironmentThreadShell[] = [];
   let nextSnoozeWakeAt: string | null = null;
   const queuedThreadKeys = input.queuedThreadKeys?.size ? input.queuedThreadKeys : undefined;
+  const taskGroups = input.taskGroups ?? groupTaskSessions(input.threads).byThreadKey;
   const listedThreads = input.threads.filter(
     (thread) =>
       thread.archivedAt === null &&
       isListedThreadLineage(thread.lineage) &&
+      (query.length > 0 ||
+        taskSessionKey(taskGroups.get(taskSessionKey(thread))?.representative ?? thread) ===
+          taskSessionKey(thread)) &&
       (input.environmentId === null || thread.environmentId === input.environmentId) &&
       (projectKeys === null || projectKeys.has(`${thread.environmentId}:${thread.projectId}`)),
   );
@@ -973,7 +992,12 @@ export function buildThreadListV2Items(
     items[items.length - 1] = { ...last, isLast: true };
   }
   return {
-    items,
+    items: items.map((item) => {
+      const taskGroup = taskGroups.get(taskSessionKey(item.thread));
+      return query.length === 0 && taskGroup && taskGroup.sessions.length > 1
+        ? { ...item, taskGroup }
+        : item;
+    }),
     hiddenSettledCount: Math.max(0, settledTotal - pagedSettled.length),
     listedSettledThreads: listedSettled,
     workingCount: orderedWorking.length,
