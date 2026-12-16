@@ -107,6 +107,26 @@ const emptyProjection = {
 } as OrchestrationV2ThreadProjection;
 
 describe("applyOrchestrationV2ProjectionEvent", () => {
+  it("keeps the run's context handoff when a lifecycle update omits it", () => {
+    const handoff = {
+      state: "continued",
+      threadId: ThreadId.make("successor"),
+      runId: RunId.make("successor-run"),
+    } as const;
+    const next = applyOrchestrationV2ProjectionEvent(
+      { ...emptyProjection, runs: [{ ...run, contextLimitHandoff: handoff }] },
+      {
+        id: "checkpoint-run-update" as OrchestrationV2DomainEvent["id"],
+        type: "run.updated",
+        threadId,
+        runId,
+        occurredAt: now,
+        payload: run,
+      },
+    );
+    expect(next?.runs[0]?.contextLimitHandoff).toEqual(handoff);
+  });
+
   it("applies a compact PR sync without replacing other links or thread metadata", () => {
     const link = (number: number): ThreadPullRequestLink => ({
       host: "github.com",

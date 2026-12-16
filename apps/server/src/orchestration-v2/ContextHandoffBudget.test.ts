@@ -183,6 +183,25 @@ describe("handoff budget", () => {
     assert.isAtMost(historyCost(selected.messages, selected.context), 3_000);
   });
 
+  it("spends the summary token budget on the latest exchange before activity or framing", () => {
+    const latestExchange = [
+      message("latest-user", "user", "请".repeat(30)),
+      message("latest-reply", "assistant", "好".repeat(30)),
+    ];
+    const selected = selectHistory({
+      messages: [
+        message("older-user", "user", "Earlier request"),
+        ...latestExchange,
+        { ...message("file", "assistant", "File change: src/a.ts"), kind: "file_change" },
+      ],
+      coverage: "Historical provenance ".repeat(30),
+      budget: 60,
+      budgetUnit: "summary_tokens",
+    });
+    assert.deepEqual(selected.messages, latestExchange);
+    assert.deepEqual(selected.omittedItemIds, ["older-user", "file"]);
+  });
+
   it("points history recovery at the omitted items instead of a read from the thread's start", () => {
     const omitted = message("item:omitted", "assistant", "o".repeat(4_000));
     const selected = selectHistory({

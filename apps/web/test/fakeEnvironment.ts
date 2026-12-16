@@ -238,6 +238,7 @@ export interface FakeThread {
   readonly olderSettled?: true;
   readonly id: ThreadId;
   readonly title: string;
+  readonly forkedFrom?: OrchestrationV2ThreadShell["forkedFrom"];
   /** Defaults to GPT-5.4 on Codex. */
   readonly modelSelection?: ModelSelection;
   /** The first is the thread's active provider thread. */
@@ -339,7 +340,7 @@ function shellOf(thread: FakeThread): OrchestrationV2ThreadShell {
       relationshipToParent: thread.providerSubagentOf ? "subagent" : null,
       ...(thread.sideChatOf ? { sideChat: true } : {}),
     },
-    forkedFrom: null,
+    forkedFrom: thread.forkedFrom ?? null,
     createdBy: thread.providerSubagentOf ? "agent" : "user",
     creationSource: thread.providerSubagentOf ? "provider" : "web",
     latestRunId: latest?.id ?? null,
@@ -386,7 +387,7 @@ function projectionOf(thread: FakeThread): OrchestrationV2ThreadProjection {
       worktreePath: shell.worktreePath,
       activeProviderThreadId: shell.activeProviderThreadId,
       lineage: shell.lineage,
-      forkedFrom: null,
+      forkedFrom: shell.forkedFrom,
       createdBy: shell.createdBy,
       creationSource: shell.creationSource,
       createdAt: AT,

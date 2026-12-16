@@ -13,7 +13,10 @@ vi.mock(import("./SettingsScopeContext"), async (original) => ({
       environment: {
         environmentId: EnvironmentId.make("mcp-test"),
         connection: { phase: "connected" },
-        serverConfig: { mcpServerSettings: true },
+        serverConfig: {
+          mcpServerSettings: true,
+          environment: { platform: { os: "linux" } },
+        },
       },
     }) as never,
 }));

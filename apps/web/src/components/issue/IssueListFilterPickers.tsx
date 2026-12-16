@@ -9,6 +9,7 @@ import { FolderGit2Icon, LayersIcon, ListFilterIcon, TagIcon, UserIcon } from "l
 import { T, useGT } from "gt-react";
 import { useState } from "react";
 
+import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import {
   Menu,
@@ -75,9 +76,9 @@ export function IssueFiltersMenu(props: {
           <T>Filters</T>
         </span>
         {count > 0 ? (
-          <span className="rounded-full bg-muted px-1.5 text-xs text-muted-foreground tabular-nums">
+          <Badge size="sm" variant="secondary">
             {count}
-          </span>
+          </Badge>
         ) : null}
       </MenuTrigger>
       <MenuPopup align="end" side="bottom">

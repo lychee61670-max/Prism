@@ -1,6 +1,36 @@
+import { RunId, ThreadId } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import { threadTitleTextFromPrompt } from "./threadTitle.ts";
+import { threadDisplayTitle, threadTitleTextFromPrompt } from "./threadTitle.ts";
+
+describe("threadDisplayTitle", () => {
+  const source = {
+    type: "run",
+    threadId: ThreadId.make("source"),
+    runId: RunId.make("source-run"),
+  } as const;
+
+  it("preserves authored titles and ordinary forks", () => {
+    const resolve = () => {
+      throw new Error("Unexpected translation of an authored title");
+    };
+    expect(threadDisplayTitle({ title: "Title (continued)", forkedFrom: source }, resolve)).toBe(
+      "Title (continued)",
+    );
+    expect(
+      threadDisplayTitle(
+        { title: "Renamed thread", forkedFrom: { ...source, contextLimit: true } },
+        resolve,
+      ),
+    ).toBe("Renamed thread");
+    expect(
+      threadDisplayTitle({
+        title: "Title (continued)",
+        forkedFrom: { ...source, contextLimit: true },
+      }),
+    ).toBe("Title (continued)");
+  });
+});
 
 describe("threadTitleTextFromPrompt", () => {
   it("names a mentioned model by its slug, without the reference syntax", () => {

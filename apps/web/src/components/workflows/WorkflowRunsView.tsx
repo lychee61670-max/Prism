@@ -6,7 +6,7 @@ import { useState, type ReactNode } from "react";
 import { cn } from "../../lib/utils";
 import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
-import { Button } from "../ui/button";
+import { Button, InlineButton } from "../ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "../ui/empty";
 import { ScrollArea } from "../ui/scroll-area";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
@@ -145,13 +145,9 @@ export function WorkflowRunsView({
       description={
         <T>
           This environment has no run with that link.{" "}
-          <button
-            type="button"
-            className="cursor-pointer underline underline-offset-2 hover:text-foreground"
-            onClick={() => onSelect(null)}
-          >
+          <InlineButton tone="muted" onClick={() => onSelect(null)}>
             Back to the runs
-          </button>
+          </InlineButton>
         </T>
       }
     />
@@ -168,13 +164,9 @@ export function WorkflowRunsView({
           <T>
             A workflow ties agents, code, schedules and questions to you into one run that survives
             restarts. Write one under{" "}
-            <button
-              type="button"
-              className="underline underline-offset-2 hover:text-foreground"
-              onClick={onOpenDefinitions}
-            >
+            <InlineButton tone="muted" onClick={onOpenDefinitions}>
               Definitions
-            </button>
+            </InlineButton>
             , or ask an agent to.{" "}
             <a
               href={WORKFLOWS_GUIDE_URL}

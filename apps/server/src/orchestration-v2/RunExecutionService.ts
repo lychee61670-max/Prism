@@ -41,6 +41,7 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 
 import * as McpSessionRegistry from "../mcp/McpSessionRegistry.ts";
+import { contextLimitThreshold, isContextLimitReached } from "./ContextLimit.ts";
 import * as McpAppModelContext from "../mcpApps/McpAppModelContext.ts";
 import * as PreviewAgentActivity from "../preview/PreviewAgentActivity.ts";
 import * as ServerSettings from "../serverSettings.ts";
@@ -719,6 +720,7 @@ export const layer: Layer.Layer<
     const turnItemPositions = yield* TurnItemPositionStore.TurnItemPositionStoreV2;
     const finalizationObserver = yield* RunFinalizationService.RunFinalizationObserver;
     const threadCommands = yield* ThreadCommandExecutor.ThreadCommandExecutor;
+    const contextLimitPercent = yield* contextLimitThreshold;
 
     const writeFinalRunEvents = Effect.fn("RunExecutionService.writeFinalRunEvents")(
       function* (input: {
@@ -738,6 +740,7 @@ export const layer: Layer.Layer<
         readonly lostToolCalls?: ReadonlyArray<OrchestrationV2TurnItem>;
         readonly restoredHandoffs?: ReadonlyArray<OrchestrationV2ContextHandoff>;
         readonly terminal: ProviderTerminalEvent;
+        readonly contextLimitReached?: boolean;
         readonly completedAt?: DateTime.Utc;
         readonly failureItemPersisted: boolean;
         readonly refreshAfterTurn: Effect.Effect<void>;
@@ -846,6 +849,9 @@ export const layer: Layer.Layer<
           ...runWithoutDelegatedCompletion,
           status: persistedStatus,
           completedAt,
+          ...(persistedStatus === "completed" && input.contextLimitReached === true
+            ? { contextLimitHandoff: { state: "pending" } }
+            : {}),
         };
         const finalizedRootNode: OrchestrationV2ExecutionNode = {
           ...input.rootNode,
@@ -1274,6 +1280,7 @@ export const layer: Layer.Layer<
             return;
           }
           const providerThread = yield* Ref.get(latestProviderThread);
+          const providerTurn = yield* Ref.get(latestRootProviderTurn);
           const openSubagents = yield* Ref.get(openRunOwnedSubagents);
           const writeTerminal = Effect.fnUntraced(
             function* (settledTerminal: ProviderTerminalEvent) {
@@ -1313,6 +1320,9 @@ export const layer: Layer.Layer<
                 ...(abandonedProviderTurn === undefined ? {} : { abandonedProviderTurn }),
                 ...(restoredHandoffs === undefined ? {} : { restoredHandoffs }),
                 terminal: settledTerminal,
+                contextLimitReached:
+                  providerThread.driver === "local" &&
+                  isContextLimitReached(providerTurn?.tokenUsage, contextLimitPercent),
                 failureItemPersisted: settledTerminal.status === "failed",
                 refreshAfterTurn,
               });
@@ -1866,7 +1876,14 @@ export const layer: Layer.Layer<
             event.providerTurn.runAttemptId === input.attempt.id &&
             event.providerTurn.providerThreadId === input.providerThread.id
           ) {
-            yield* Ref.set(latestRootProviderTurn, event.providerTurn);
+            const next = event.providerTurn;
+            yield* Ref.update(latestRootProviderTurn, (current) =>
+              next.tokenUsage === undefined &&
+              current?.id === next.id &&
+              current.tokenUsage !== undefined
+                ? { ...next, tokenUsage: current.tokenUsage }
+                : next,
+            );
           }
           let storedEventCount = 0;
           const deliveredEvent = assistantStreaming.filter(

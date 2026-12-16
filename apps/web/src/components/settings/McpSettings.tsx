@@ -123,36 +123,38 @@ function EnvironmentMcpSettings({
 
   return (
     <>
-      <SettingsSection {...setting("mcp-computer-use")}>
-        {projectScoped ? (
-          <p className="px-4 pt-3 text-xs text-muted-foreground">
-            <T>Environment-wide setting. Select an environment to change it.</T>
-          </p>
-        ) : null}
-        <SettingsRow
-          title={
-            <span className="inline-flex items-center gap-2">
-              <MonitorIcon className="size-3.5 text-muted-foreground" aria-hidden />
-              <span>{gt("Mac Computer Use")}</span>
-              <Badge variant="outline" size="sm">
-                macOS
-              </Badge>
-            </span>
-          }
-          description={gt(
-            "Expose built-in macOS screenshot, mouse, keyboard, and app-control MCP tools to agent sessions (works with Codex and local vision models). Requires Screen Recording and Accessibility permissions in System Settings.",
-          )}
-          control={
-            <Switch
-              size="sm"
-              checked={computerUseEnabled}
-              disabled={readOnly}
-              aria-label={gt("Enable Mac Computer Use")}
-              onCheckedChange={(checked) => updateSettings({ computerUseEnabled: checked })}
-            />
-          }
-        />
-      </SettingsSection>
+      {environment.serverConfig?.environment.platform.os === "darwin" && (
+        <SettingsSection {...setting("mcp-computer-use")}>
+          {projectScoped ? (
+            <p className="px-4 pt-3 text-xs text-muted-foreground">
+              <T>Environment-wide setting. Select an environment to change it.</T>
+            </p>
+          ) : null}
+          <SettingsRow
+            title={
+              <span className="inline-flex items-center gap-2">
+                <MonitorIcon className="size-3.5 text-muted-foreground" aria-hidden />
+                <span>{gt("Mac Computer Use")}</span>
+                <Badge variant="outline" size="sm">
+                  macOS
+                </Badge>
+              </span>
+            }
+            description={gt(
+              "Expose built-in macOS screenshot, mouse, keyboard, and app-control MCP tools to agent sessions (works with Codex and local vision models). Requires Screen Recording and Accessibility permissions in System Settings.",
+            )}
+            control={
+              <Switch
+                size="sm"
+                checked={computerUseEnabled}
+                disabled={readOnly}
+                aria-label={gt("Enable Mac Computer Use")}
+                onCheckedChange={(checked) => updateSettings({ computerUseEnabled: checked })}
+              />
+            }
+          />
+        </SettingsSection>
+      )}
 
       <SettingsSection
         {...setting("mcp-servers")}

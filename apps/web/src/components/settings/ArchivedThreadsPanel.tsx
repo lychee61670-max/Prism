@@ -25,6 +25,7 @@ import { useSearchableSetting } from "./settingsSearch";
 import { ProjectFavicon } from "../ProjectFavicon";
 
 import { msg, T, useGT, useMessages } from "gt-react";
+import { threadDisplayTitle } from "@t3tools/client-runtime/operations";
 import { type ReactNode, useRef, useState } from "react";
 import { observeIntersection } from "~/lib/observeIntersection";
 import { Tooltip, TooltipTrigger, TooltipPopup } from "../ui/tooltip";
@@ -263,6 +264,7 @@ export function ArchivedThreadsPanel() {
 
   const renderRow = (thread: ArchivedThread) => {
     const threadKey = scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id));
+    const displayTitle = threadDisplayTitle(thread, m);
     return (
       <SettingsRow
         key={`${thread.environmentId}:${thread.id}`}
@@ -275,7 +277,7 @@ export function ArchivedThreadsPanel() {
             contextMenuSourceOf(event),
           );
         }}
-        title={thread.title}
+        title={displayTitle}
         description={
           <span className={hasMultipleEnvironments ? "block truncate" : undefined}>
             {hasMultipleEnvironments ? `${thread.environmentLabel} · ` : null}
@@ -296,7 +298,7 @@ export function ArchivedThreadsPanel() {
                       type="button"
                       variant={action === "delete" ? "destructive-outline" : "outline"}
                       size="icon-sm"
-                      aria-label={m(threadLabel, { title: thread.title })}
+                      aria-label={m(threadLabel, { title: displayTitle })}
                       disabled={pendingKeys.has(threadKey)}
                       onClick={() => void handleThreadAction(action, thread)}
                     />

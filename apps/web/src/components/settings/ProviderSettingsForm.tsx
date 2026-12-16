@@ -663,17 +663,21 @@ function ProviderSettingsTextInput({
   value,
   inputId,
   descriptionId,
+  className,
   onChange,
 }: {
   readonly field: ProviderSettingsFieldModel;
   readonly value: unknown;
   readonly inputId: string;
   readonly descriptionId: string | undefined;
+  readonly className?: string;
   readonly onChange: ProviderSettingsFormProps["onChange"];
 }) {
   const [rejected, setRejected] = useState<string | null>(null);
   return (
-    <div className="flex w-full min-w-0 flex-col gap-1 @min-[32rem]/settings-row:w-56">
+    <div
+      className={cn("flex w-full min-w-0 flex-col gap-1 @min-[32rem]/settings-row:w-56", className)}
+    >
       <DraftInput
         id={inputId}
         aria-describedby={descriptionId}
@@ -700,6 +704,69 @@ function ProviderSettingsTextInput({
           <T>Enter a valid value. It was not saved.</T>
         </p>
       ) : null}
+    </div>
+  );
+}
+
+function LocalModelEndpointControl({
+  field,
+  value,
+  inputId,
+  descriptionId,
+  onChange,
+}: Parameters<typeof ProviderSettingsTextInput>[0]) {
+  const gt = useGT();
+  const baseUrl = readProviderConfigString(value, field.key).trim();
+  const wireApi = readProviderConfigString(value, "localWireApi") || "responses";
+  const active = CODEX_LOCAL_MODEL_PRESETS.find(
+    (preset) => preset.baseUrl === baseUrl && preset.wireApi === wireApi,
+  );
+  const config = typeof value === "object" && value !== null ? value : {};
+  return (
+    <div className="flex w-full min-w-0 flex-col gap-1.5 @min-[32rem]/settings-row:w-56">
+      <Select
+        value={active?.id ?? null}
+        onValueChange={(id) => {
+          const preset = CODEX_LOCAL_MODEL_PRESETS.find((candidate) => candidate.id === id);
+          if (preset !== undefined) {
+            onChange({ ...config, localBaseUrl: preset.baseUrl, localWireApi: preset.wireApi });
+          }
+        }}
+      >
+        <SelectTrigger size="sm" aria-label={gt("Service")} aria-describedby={descriptionId}>
+          <SelectValue placeholder={baseUrl ? gt("Custom") : gt("Default")}>
+            {active?.label}
+          </SelectValue>
+        </SelectTrigger>
+        <SelectPopup alignItemWithTrigger={false}>
+          {CODEX_LOCAL_MODEL_PRESETS.map((preset) => (
+            <SelectItem key={preset.id} value={preset.id}>
+              {preset.label}
+            </SelectItem>
+          ))}
+        </SelectPopup>
+      </Select>
+      <div className="flex items-start gap-1.5">
+        <ProviderSettingsTextInput
+          field={field}
+          value={value}
+          inputId={inputId}
+          descriptionId={descriptionId}
+          className="flex-1"
+          onChange={onChange}
+        />
+        {baseUrl.length > 0 ? (
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            aria-label={gt("Clear {field}", { field: field.label })}
+            onClick={() => onChange({ ...config, localBaseUrl: "" })}
+          >
+            <T>Clear</T>
+          </Button>
+        ) : null}
+      </div>
     </div>
   );
 }
@@ -812,53 +879,13 @@ function ProviderSettingsFieldRow({
           ) : null}
         </div>
       ) : field.key === "localBaseUrl" ? (
-        <div className="flex w-full min-w-0 flex-col gap-1.5 @min-[32rem]/settings-row:w-[min(24rem,50cqw)]">
-          <ProviderSettingsTextInput
-            field={field}
-            value={value}
-            inputId={inputId}
-            descriptionId={descriptionId}
-            onChange={onChange}
-          />
-          <div className="flex flex-wrap items-center gap-1">
-            {CODEX_LOCAL_MODEL_PRESETS.map((preset) => {
-              const active =
-                readProviderConfigString(value, "localBaseUrl").trim() === preset.baseUrl;
-              return (
-                <Button
-                  key={preset.id}
-                  type="button"
-                  size="xs"
-                  variant={active ? "secondary" : "outline"}
-                  onClick={() =>
-                    onChange({
-                      ...(typeof value === "object" && value !== null ? value : {}),
-                      localBaseUrl: preset.baseUrl,
-                      localWireApi: preset.wireApi,
-                    })
-                  }
-                >
-                  {preset.label}
-                </Button>
-              );
-            })}
-            {readProviderConfigString(value, "localBaseUrl").trim().length > 0 ? (
-              <Button
-                type="button"
-                size="xs"
-                variant="ghost"
-                onClick={() =>
-                  onChange({
-                    ...(typeof value === "object" && value !== null ? value : {}),
-                    localBaseUrl: "",
-                  })
-                }
-              >
-                <T>Clear</T>
-              </Button>
-            ) : null}
-          </div>
-        </div>
+        <LocalModelEndpointControl
+          field={field}
+          value={value}
+          inputId={inputId}
+          descriptionId={descriptionId}
+          onChange={onChange}
+        />
       ) : (
         <ProviderSettingsTextInput
           field={field}

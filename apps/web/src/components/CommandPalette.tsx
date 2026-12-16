@@ -6,6 +6,7 @@ import { openBeginnerGuide } from "./beginner/beginnerGuideBus";
 import { openRemoteHostTools } from "./remoteHost/remoteHostToolsBus";
 import { threadPullRequestLinkMode } from "@t3tools/client-runtime/thread-pull-request-compatibility";
 import { visibleThreadPullRequests } from "@t3tools/shared/threadPullRequests";
+import { threadDisplayTitle } from "@t3tools/client-runtime/operations";
 
 import {
   scopedThreadKey,
@@ -277,7 +278,13 @@ import { canShareWithGuestAtom } from "./chat/guestShareAvailability";
 import { openGuestShareDialog } from "./chat/guestShareDialogState";
 import { openUseInAnotherApp } from "./mcp/UseInAnotherAppDialog";
 import { ProjectContentSearchDialog } from "./search/ProjectContentSearchDialog";
-import { settingsForThisPlatform, SETTINGS_SECTION_LABELS } from "./settings/settingsSearch";
+import { resolveSettingsScope, type SettingsScopeSearch } from "./settings/settingsScope";
+import { validateSettingsRouteSearch } from "./settings/settingsScopeNavigation";
+import {
+  getComputerUseSearchEnvironmentId,
+  settingsForThisPlatform,
+  SETTINGS_SECTION_LABELS,
+} from "./settings/settingsSearch";
 import { primaryServerKeybindingsAtom } from "../state/server";
 import { resolveShortcutCommand, threadJumpIndexFromCommand } from "../keybindings";
 import { CommandDialog, CommandDialogPopup, CommandFooterAction } from "./ui/command";
@@ -440,7 +447,7 @@ function OpenCommandPaletteDialog(props: {
   const gt = useGT();
   const messages = useMessages();
   const navigate = useNavigate();
-  const pathname = useLocation({ select: (location) => location.pathname });
+  const { pathname, search: locationSearch } = useLocation();
   const { openChildSearch, setOpen } = props;
   // Keyed by palette session: the intent and restored search only seed this
   // mount, and closing must not change what the closing palette shows.
@@ -1504,7 +1511,11 @@ function OpenCommandPaletteDialog(props: {
         activeThreadReferenceCopyTarget.kind === "pull-request"
           ? gt("Copy PR link")
           : gt("Copy thread"),
-      description: activeThreadReferenceCopyTarget.description,
+      description:
+        activeThreadReferenceCopyTarget.kind === "thread" && activeThread
+          ? threadDisplayTitle(activeThread, messages) ||
+            activeThreadReferenceCopyTarget.description
+          : activeThreadReferenceCopyTarget.description,
       icon: <LinkIcon className={ITEM_ICON_CLASS} />,
       shortcutCommand: "thread.copyReference",
       run: copyActiveThreadReference,
@@ -1825,9 +1836,22 @@ function OpenCommandPaletteDialog(props: {
   actionItems.push({
     kind: "action",
     value: "action:remote-host-screenshot",
-    searchTerms: ["mac", "desktop", "screenshot", "screen", "capture", "桌面", "截图", "屏幕"],
-    title: gt("Capture Mac desktop screenshot"),
-    description: gt("Take a single screenshot of a connected Mac desktop"),
+    searchTerms: [
+      "remote",
+      "peer",
+      "mac",
+      "windows",
+      "desktop",
+      "screenshot",
+      "screen",
+      "capture",
+      "远程",
+      "桌面",
+      "截图",
+      "屏幕",
+    ],
+    title: gt("Capture remote desktop screenshot"),
+    description: gt("Take a desktop screenshot of any connected Relay machine"),
     icon: <CameraIcon className={ITEM_ICON_CLASS} />,
     run: async () => {
       openRemoteHostTools({ tab: "screenshot" });
@@ -1838,18 +1862,23 @@ function OpenCommandPaletteDialog(props: {
     kind: "action",
     value: "action:remote-host-files",
     searchTerms: [
+      "remote",
+      "peer",
       "mac",
+      "windows",
       "files",
       "folders",
       "directory",
       "system",
       "browse",
+      "远程",
+      "文件",
       "目录",
       "文件夹",
       "系统目录",
     ],
-    title: gt("Browse Mac system folders"),
-    description: gt("Inspect directories and files on a connected Mac"),
+    title: gt("Browse remote system folders"),
+    description: gt("Inspect directories and files on any connected Relay machine"),
     icon: <FolderIcon className={ITEM_ICON_CLASS} />,
     run: async () => {
       openRemoteHostTools({ tab: "files" });
@@ -1944,8 +1973,24 @@ function OpenCommandPaletteDialog(props: {
     ...(item.secondary ? { secondary: true } : {}),
     icon: <SettingsIcon className={ITEM_ICON_CLASS} />,
     run: async () => {
+      let search: SettingsScopeSearch | undefined;
+      if (item.computerUseOnly) {
+        const retained = validateSettingsRouteSearch(locationSearch);
+        const selection =
+          pathname === "/settings" || pathname.startsWith("/settings/")
+            ? {
+                search: retained,
+                scope: resolveSettingsScope(retained, projectGroups, environments, messages),
+              }
+            : null;
+        const machine =
+          getComputerUseSearchEnvironmentId(selection, environments, primaryEnvironmentId) ??
+          getComputerUseSearchEnvironmentId(null, environments, primaryEnvironmentId);
+        if (machine !== undefined) search = { machine };
+      }
       await navigate({
         to: item.to,
+        ...(search === undefined ? {} : { search }),
         hash: item.targetId ?? item.id,
         replace: pathname === item.to,
         hashScrollIntoView: false,

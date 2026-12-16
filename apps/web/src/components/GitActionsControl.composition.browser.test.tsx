@@ -62,6 +62,15 @@ it("keeps composition Enter in the repository path from publishing", async () =>
     />,
   );
   await page.getByRole("button", { name: "Next" }).click();
+  const advanced = page.getByRole("button", { name: "Advanced" });
+  const remote = page.getByRole("textbox", { name: "Remote" });
+  await expect.element(advanced).toHaveAttribute("aria-expanded", "false");
+  await advanced.click();
+  await expect.element(advanced).toHaveAttribute("aria-expanded", "true");
+  await expect.element(remote).toHaveValue("origin");
+  await advanced.click();
+  await expect.element(remote).not.toBeInTheDocument();
+
   const path = page.getByRole("textbox", { name: "Repository" });
   await path.fill("octo/repo");
 

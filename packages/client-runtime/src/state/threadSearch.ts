@@ -17,7 +17,9 @@ import {
   type ThreadSearchSubject,
 } from "@t3tools/shared/paletteSearch";
 import { threadSearchPullRequests } from "@t3tools/shared/threadPullRequests";
+import type { MFunctionType } from "gt-i18n/types";
 
+import { threadDisplayTitle } from "../operations/threadTitle.ts";
 import type { EnvironmentThreadShell } from "./models.ts";
 import { getThreadSortTimestamp } from "./threadSort.ts";
 
@@ -214,7 +216,12 @@ export type ThreadSearchShell = Pick<
   | "latestUserAuthoredMessageAt"
   | "opens"
 > &
-  Partial<Pick<EnvironmentThreadShell, "pullRequests" | "linkedPullRequest" | "branchPullRequest">>;
+  Partial<
+    Pick<
+      EnvironmentThreadShell,
+      "forkedFrom" | "pullRequests" | "linkedPullRequest" | "branchPullRequest"
+    >
+  >;
 
 /**
  * What the web and mobile palettes rank a thread shell by. Pass the
@@ -224,18 +231,21 @@ export function threadSearchSubject(
   thread: ThreadSearchShell,
   projectTitle: string | null | undefined,
   environmentLabel?: string | null,
+  resolve?: MFunctionType,
 ): ThreadSearchSubject {
   // A keystroke ranks the same shells again, so a subject is built once per shell.
+  const displayTitle = threadDisplayTitle(thread, resolve);
   const cached = subjectCache.get(thread);
   if (
     cached !== undefined &&
     cached.projectTitle === projectTitle &&
     cached.environmentLabel === environmentLabel &&
+    cached.subject.title === displayTitle &&
     cached.opensVersion === localThreadOpensVersion
   ) {
     return cached.subject;
   }
-  const subject = buildThreadSearchSubject(thread, projectTitle, environmentLabel);
+  const subject = buildThreadSearchSubject(thread, projectTitle, environmentLabel, displayTitle);
   subjectCache.set(thread, {
     projectTitle,
     environmentLabel,
@@ -259,12 +269,14 @@ function buildThreadSearchSubject(
   thread: ThreadSearchShell,
   projectTitle: string | null | undefined,
   environmentLabel: string | null | undefined,
+  displayTitle: string,
 ): ThreadSearchSubject {
   const activityAt = getThreadSortTimestamp(thread, "updated_at");
   const localOpenedAt = localThreadOpens.get(`${thread.environmentId}:${thread.id}`) ?? 0;
   return {
     id: thread.id,
-    title: thread.title,
+    title: displayTitle,
+    ...(displayTitle !== thread.title ? { storedTitle: thread.title } : {}),
     branch: thread.branch,
     projectTitle: projectTitle ?? null,
     environmentLabel: environmentLabel ?? null,

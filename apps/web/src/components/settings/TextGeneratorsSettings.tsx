@@ -54,6 +54,7 @@ import {
   DialogTitle,
 } from "../ui/dialog";
 import { Input } from "../ui/input";
+import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
 import { Label } from "../ui/label";
 import { Spinner } from "../ui/spinner";
@@ -375,47 +376,44 @@ function TextGeneratorWizard({
               <fieldset disabled={checking} className="contents">
                 {existing === null ? (
                   <div className="grid gap-1.5">
-                    <span className="text-sm font-medium">
+                    <Label htmlFor="text-generator-service">
                       <T>Service</T>
-                    </span>
-                    <div
-                      role="radiogroup"
-                      aria-label={gt("Service")}
-                      className="grid grid-cols-2 gap-2 sm:grid-cols-4"
+                    </Label>
+                    <Select
+                      value={preset.id}
+                      disabled={checking}
+                      onValueChange={(id) => {
+                        const candidate = TEXT_GENERATOR_PRESETS.find((option) => option.id === id);
+                        if (candidate === undefined) return;
+                        setPreset(candidate);
+                        setBaseUrl(candidate.baseUrl);
+                        setCheckError(null);
+                      }}
                     >
-                      {TEXT_GENERATOR_PRESETS.map((candidate) => {
-                        const selected = candidate.id === preset.id;
-                        return (
-                          <button
-                            key={candidate.id}
-                            type="button"
-                            role="radio"
-                            aria-checked={selected}
-                            className={
-                              selected
-                                ? "flex flex-col items-center gap-2 rounded-lg border border-primary bg-primary/5 px-2 py-3 text-sm font-medium text-foreground ring-1 ring-primary ring-inset outline-none focus-visible:ring-2 focus-visible:ring-inset"
-                                : "flex flex-col items-center gap-2 rounded-lg border bg-background px-2 py-3 text-sm text-muted-foreground outline-none hover:bg-accent/50 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
-                            }
-                            onClick={() => {
-                              setPreset(candidate);
-                              setBaseUrl(candidate.baseUrl);
-                              setCheckError(null);
-                            }}
-                          >
-                            {candidate.id === "custom" ? (
-                              <ServerIcon className="size-5" aria-hidden />
-                            ) : (
-                              <ProviderInstanceIcon
-                                driverKind={textGeneratorBrand(candidate)}
-                                displayName={candidate.label}
-                                badgeContent="none"
-                              />
-                            )}
-                            {candidate.id === "custom" ? gt("Custom") : candidate.label}
-                          </button>
-                        );
-                      })}
-                    </div>
+                      <SelectTrigger id="text-generator-service">
+                        <SelectValue>
+                          {preset.id === "custom" ? gt("Custom") : preset.label}
+                        </SelectValue>
+                      </SelectTrigger>
+                      <SelectPopup alignItemWithTrigger={false}>
+                        {TEXT_GENERATOR_PRESETS.map((candidate) => (
+                          <SelectItem key={candidate.id} value={candidate.id}>
+                            <span className="flex items-center gap-2">
+                              {candidate.id === "custom" ? (
+                                <ServerIcon className="size-4" aria-hidden />
+                              ) : (
+                                <ProviderInstanceIcon
+                                  driverKind={textGeneratorBrand(candidate)}
+                                  displayName={candidate.label}
+                                  badgeContent="none"
+                                />
+                              )}
+                              {candidate.id === "custom" ? gt("Custom") : candidate.label}
+                            </span>
+                          </SelectItem>
+                        ))}
+                      </SelectPopup>
+                    </Select>
                   </div>
                 ) : null}
                 {showBaseUrl ? (

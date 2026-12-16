@@ -109,7 +109,11 @@ export function V2LifecycleRow(props: {
     return (
       <TimelineSystemDivider
         label={
-          item.source.type === "run" ? gt("Forked from conversation") : gt("Conversation fork")
+          item.source.type !== "run"
+            ? gt("Conversation fork")
+            : item.source.contextLimit
+              ? gt("Continued from a summary because the context window was nearly full")
+              : gt("Forked from conversation")
         }
         icon={GitForkIcon}
         actionLabel={item.source.type === "run" ? gt("Open source conversation") : gt("Open fork")}

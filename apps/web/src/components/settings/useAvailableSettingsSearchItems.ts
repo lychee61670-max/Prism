@@ -11,8 +11,10 @@ import { useEnvironmentQuery } from "~/state/query";
 import { useEnvironmentScope } from "~/state/session";
 import { isWslSettingsRowVisible } from "./ConnectionsSettings.logic";
 import { isProviderSettingsEnvironmentAvailable } from "./ProviderSettingsPanel.logic";
+import { useOptionalSettingsScope } from "./SettingsScopeContext";
 import {
   filterAvailableSettingsSearchItems,
+  hasComputerUseInSettingsScope,
   getThreadAutoSettlementSearchAvailability,
 } from "./settingsSearch";
 
@@ -26,6 +28,8 @@ export function useHasSecretProvidersEnvironment() {
 
 export function useAvailableSettingsSearchItems() {
   const { environments } = useEnvironments();
+  const settingsScope = useOptionalSettingsScope();
+  const primaryEnvironmentId = usePrimaryEnvironmentId();
   // Explicit booleans keep flags out of the filter cache so environment updates do not rebuild the list.
   const hasEnvironment =
     environments.some((environment) => environment.serverConfig !== null) === true;
@@ -58,7 +62,6 @@ export function useAvailableSettingsSearchItems() {
   const hasSecretProvidersEnvironment = useHasSecretProvidersEnvironment();
   const hasThreadAutoSettlement =
     getThreadAutoSettlementSearchAvailability(environments).eligibleEnvironmentIds.length > 0;
-  const primaryEnvironmentId = usePrimaryEnvironmentId();
   const canMaintain = useEnvironmentScope(primaryEnvironmentId, AuthEnvironmentMaintainScope);
   const hasPeerLinkHost = usePeerLinkHosts().length > 0;
   const localEnvironmentDisabled = isLocalEnvironmentDisabled() === true;
@@ -82,6 +85,11 @@ export function useAvailableSettingsSearchItems() {
     hasPeerLinkHost,
     hasFastWorktreeCheckoutEnvironment,
     hasAgentFeedbackEnvironment,
+    hasComputerUseEnvironment: hasComputerUseInSettingsScope(
+      settingsScope,
+      environments,
+      primaryEnvironmentId,
+    ),
     hasTextGeneratorsEnvironment,
     hasPrimaryEnvironment: primaryEnvironmentId !== null,
     hasSecretProvidersEnvironment,
