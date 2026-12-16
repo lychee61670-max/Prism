@@ -36,11 +36,12 @@
 
 ## 核心亮点
 
-1. **多引擎接入**：使用自己的订阅或 API Key 连接 Codex、Antigravity、DeepSeek 等引擎，按任务选择模型。
-2. **项目与会话管理**：按项目组织并行任务，保留对话记录，也可以通过[可移植交接](./docs/user/portable-handoffs.md)把任务上下文带到新会话。
-3. **可视化 Git**：查看代码差异，在工作台内管理分支、提交变更和创建 Pull Request。详见[源代码管理](./docs/user/source-control.md)。
-4. **内置终端与网页预览**：使用[项目终端](./docs/user/terminal.md)运行命令，在桌面端预览本地开发服务，不用离开工作台。
-5. **MCP 工具扩展**：在设置中连接 Stdio 或 HTTP MCP 服务器，让代理使用外部文档、搜索和自动化工具。
+1. **用本地模型驱动 Codex**：在「设置 → 供应商 → Local Models」填入 Ollama、LM Studio 或 MLX-LM 的 OpenAI 兼容地址，让 Codex 使用本地模型推理，同时保留文件操作和 MCP 工具。
+2. **跨平台电脑操控（Computer Use）**：在「设置 → MCP → Computer Use」开启后，代理可在 macOS 和 Windows 上截屏、操作鼠标键盘、打开应用。macOS 需授予屏幕录制和辅助功能权限；Windows 需保持桌面会话解锁。
+3. **Windows ↔ Mac 对等远控**：在「设置 → 连接」关联两台装有 Relay 的电脑，再从聊天顶部切换目标机器，在对端开启会话、浏览文件或截取屏幕；也可在对端启用 Computer Use，让代理操作那台电脑。
+4. **在线规划 → 本地自动执行 → 在线审查**：在「设置 → 聊天 → 自动本地执行」选定执行机器和本地模型。用在线 Codex 制订计划，确认后由它自动把步骤交给本地模型执行，再回到同一会话审查执行结果。
+
+工作台也支持多引擎接入、项目与会话管理（含[可移植交接](./docs/user/portable-handoffs.md)）、[可视化 Git](./docs/user/source-control.md)、[内置终端](./docs/user/terminal.md)与网页预览，以及 Stdio / HTTP MCP 扩展。
 
 ## 下载与安装
 
