@@ -141,7 +141,7 @@ function strictSecretReferencePaths(
 
 it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings", (it) => {
   it.effect.each(["darwin", "linux", "win32"] as const)(
-    "saves Mac Computer Use only on macOS (%s)",
+    "saves Computer Use only on macOS and Windows (%s)",
     (platform) =>
       Effect.gen(function* () {
         const settings = yield* ServerSettingsModule.ServerSettingsService;
@@ -154,8 +154,8 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
         });
         const persisted = yield* decodeServerSettingsJson(yield* fs.readFileString(settingsPath));
 
-        assert.equal(updated.computerUseEnabled, platform === "darwin");
-        assert.equal(persisted.computerUseEnabled, platform === "darwin");
+        assert.equal(updated.computerUseEnabled, platform === "darwin" || platform === "win32");
+        assert.equal(persisted.computerUseEnabled, platform === "darwin" || platform === "win32");
         assert.equal(persisted.defaultAutoPull, defaultAutoPull);
       }).pipe(
         Effect.provide(

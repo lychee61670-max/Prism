@@ -8876,7 +8876,6 @@
   "6447d18e36447191": "Headers",
   "43414f7e7e3a43a2": "Optional Header-Name: value pairs, one per line.",
   "27b44316eab62b46": "Add server",
-  "8d355f1dc4c85468": "Mac Computer Use",
   "f9eb523d285775ce": "Expose les outils MCP macOS intégrés de capture d'écran, souris, clavier et contrôle d'applications aux sessions d'agents (compatible Codex et modèles locaux de vision). Nécessite les autorisations Enregistrement de l'écran et Accessibilité dans Réglages Système.",
   "39c867df2123e76b": "Activer Mac Computer Use",
   "afcb5ac7c7a0054d": "No MCP servers configured.",
@@ -12610,5 +12609,15 @@
   "27d76249d09eb69f": "Guide de revue prêt",
   "faa3bb26abb39c93": "Échec du guide de revue",
   "b7df38b7d8792d78": "Ouvrir le guide",
-  "9e91e9a77b664e4e": "Impossible de démarrer un guide de revue"
+  "9e91e9a77b664e4e": "Impossible de démarrer un guide de revue",
+  "698451a5aa8bc1e1": "Expose aux sessions d’agent des outils MCP Windows intégrés pour la capture d’écran, la souris, le clavier et le contrôle des apps (compatible Codex et modèles de vision locaux). Relay doit s’exécuter dans une session de bureau déverrouillée ; lancez-le en tant qu’administrateur pour contrôler les apps élevées.",
+  "5965a3e6fecdfc88": "Activer Windows Computer Use",
+  "e8c758d3aa31284c": "Computer Use",
+  "74f833da0e76970e": "computer use windows bureau capture souris clavier contrôle automatisation modèle local",
+  "f71f4095b6b7a5b4": "Let agents see and control this computer: take screenshots, move the mouse, type, open apps, and wait for the screen to update.",
+  "488a011b461e7659": "Connect a Mac or Windows environment to use Computer Use.",
+  "ba428c8050363abf": "Tools: screenshot, mouse, keyboard, screen info, open apps and links, wait.",
+  "9c89de82182ded9d": "Computer Use now has its own page.",
+  "f50e1afb5c816a80": "Open Computer Use",
+  "a3fdf2a3dcc9e3a3": "Let agents take screenshots and control the mouse and keyboard on your Mac or Windows computer."
 }

@@ -192,7 +192,7 @@ describe("searchSettings", () => {
     expect(available.map((item) => item.id).filter((id) => gatedIds.has(id))).toEqual([]);
   });
 
-  it.each([true, false])("lists Mac Computer Use only with a supported host (%s)", (supported) => {
+  it.each([true, false])("lists Computer Use only with a supported host (%s)", (supported) => {
     const available = filterAvailableSettingsSearchItems({
       hasCloudPublicConfig: false,
       hasEnvironment: true,
@@ -212,6 +212,8 @@ describe("searchSettings", () => {
     { machine: undefined, primary: "mac", supported: true },
     { machine: "offline-mac", primary: "mac", supported: false },
     { machine: "old-mac", primary: "mac", supported: false },
+    { machine: "windows", primary: "linux", supported: true },
+    { machine: undefined, primary: "windows", supported: true },
   ])(
     "follows the MCP page's host selection ($machine, primary $primary)",
     ({ machine, primary, supported }) => {
@@ -221,6 +223,7 @@ describe("searchSettings", () => {
           { id: "mac", os: "darwin", phase: "connected", mcpServerSettings: true },
           { id: "offline-mac", os: "darwin", phase: "offline", mcpServerSettings: true },
           { id: "old-mac", os: "darwin", phase: "connected", mcpServerSettings: false },
+          { id: "windows", os: "windows", phase: "connected", mcpServerSettings: true },
         ] as const
       ).map(({ id, os, phase, mcpServerSettings }) => ({
         environmentId: EnvironmentId.make(id),

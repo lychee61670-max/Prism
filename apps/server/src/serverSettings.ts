@@ -8,6 +8,7 @@ import {
   type ProviderInstanceConfig,
   type ProviderInstanceMutation,
   defaultInstanceIdForDriver,
+  isComputerUsePlatform,
   isProviderDriverKind,
   ProviderDriverKind,
   ProviderInstanceId,
@@ -1230,7 +1231,9 @@ const make = Effect.gen(function* () {
   ): Effect.Effect<ServerSettings, ServerSettingsError> => {
     const { computerUseEnabled, ...otherSettings } = requestedPatch;
     const patch =
-      platform !== "darwin" && computerUseEnabled !== undefined ? otherSettings : requestedPatch;
+      !isComputerUsePlatform(platform) && computerUseEnabled !== undefined
+        ? otherSettings
+        : requestedPatch;
     return writeSemaphore.withPermits(1)(
       Effect.gen(function* () {
         const { settings: current, parseFailure } = yield* reloadSettings;

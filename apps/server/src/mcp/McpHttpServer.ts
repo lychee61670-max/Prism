@@ -21,6 +21,7 @@ import {
   AuthSessionId,
   ComputerUseToolError,
   DeviceToolError,
+  isComputerUsePlatform,
   OrchestratorMcpFailure,
   PreviewAutomationError,
   ProviderInteractionMode,
@@ -35,7 +36,7 @@ import * as SessionStore from "../auth/SessionStore.ts";
 import * as ServerConfig from "../config.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as DeviceService from "../device/DeviceService.ts";
-import * as MacComputerUseService from "../computerUse/MacComputerUseService.ts";
+import { ComputerUseService } from "../computerUse/ComputerUseService.ts";
 import * as HtmlRender from "../htmlRender/HtmlRender.ts";
 import * as MilestoneEvents from "../milestones/MilestoneEvents.ts";
 import * as ThreadCommandExecutor from "../orchestration-v2/ThreadCommandExecutor.ts";
@@ -296,7 +297,7 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
       linkedEnvironments: settings.linkedEnvironmentsEnabled,
       agentFeedback: "off" as const,
       workflows: settings.workflowsEnabled,
-      computerUse: settings.computerUseEnabled && platform === "darwin",
+      computerUse: settings.computerUseEnabled && isComputerUsePlatform(platform),
     };
   }).pipe(
     Effect.orElseSucceed(() => ({
@@ -973,7 +974,7 @@ const isComputerUseToolError = Schema.is(ComputerUseToolError);
 
 const registerComputerScreenshot = Effect.fn("McpHttpServer.registerComputerScreenshot")(
   function* () {
-    const computerUse = yield* MacComputerUseService.ComputerUseService;
+    const computerUse = yield* ComputerUseService;
     const threads = yield* ThreadManagementService.ThreadManagementService;
     const built = yield* decodeAsAdvertised(ComputerUseScreenshotToolkit);
     yield* registerImageTool(
@@ -984,7 +985,7 @@ const registerComputerScreenshot = Effect.fn("McpHttpServer.registerComputerScre
           .pipe(Stream.unwrap, Stream.run(Sink.last()), Effect.flatMap(Effect.fromOption)),
       (effect) =>
         effect.pipe(
-          Effect.provideService(MacComputerUseService.ComputerUseService, computerUse),
+          Effect.provideService(ComputerUseService, computerUse),
           Effect.provideService(ThreadManagementService.ThreadManagementService, threads),
         ),
       "screenshot",

@@ -8882,7 +8882,6 @@
   "6447d18e36447191": "Headers",
   "43414f7e7e3a43a2": "Optional Header-Name: value pairs, one per line.",
   "27b44316eab62b46": "Add server",
-  "8d355f1dc4c85468": "Mac Computer Use",
   "f9eb523d285775ce": "Exponerar inbyggda macOS MCP-verktyg för skärmdumpar, mus, tangentbord och appstyrning till agentsessioner (fungerar med Codex och lokala vision-modeller). Kräver behörighet för Skärminspelning och Hjälpmedel i Systeminställningar.",
   "39c867df2123e76b": "Aktivera Mac Computer Use",
   "afcb5ac7c7a0054d": "No MCP servers configured.",
@@ -12617,5 +12616,15 @@
   "27d76249d09eb69f": "Granskningsguiden är klar",
   "faa3bb26abb39c93": "Granskningsguiden misslyckades",
   "b7df38b7d8792d78": "Öppna guiden",
-  "9e91e9a77b664e4e": "Kunde inte starta en granskningsguide"
+  "9e91e9a77b664e4e": "Kunde inte starta en granskningsguide",
+  "698451a5aa8bc1e1": "Ger agentsessioner inbyggda MCP-verktyg för skärmdumpar, mus, tangentbord och appstyrning i Windows (fungerar med Codex och lokala visionsmodeller). Relay måste köras i en upplåst skrivbordssession; kör det som administratör för att styra appar med förhöjda rättigheter.",
+  "5965a3e6fecdfc88": "Aktivera Windows Computer Use",
+  "e8c758d3aa31284c": "Computer Use",
+  "74f833da0e76970e": "computer use windows skrivbord skärmdump mus tangentbord styrning automatisering lokal modell",
+  "f71f4095b6b7a5b4": "Let agents see and control this computer: take screenshots, move the mouse, type, open apps, and wait for the screen to update.",
+  "488a011b461e7659": "Connect a Mac or Windows environment to use Computer Use.",
+  "ba428c8050363abf": "Tools: screenshot, mouse, keyboard, screen info, open apps and links, wait.",
+  "9c89de82182ded9d": "Computer Use now has its own page.",
+  "f50e1afb5c816a80": "Open Computer Use",
+  "a3fdf2a3dcc9e3a3": "Let agents take screenshots and control the mouse and keyboard on your Mac or Windows computer."
 }
