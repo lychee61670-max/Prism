@@ -11,11 +11,11 @@ import {
 } from "@t3tools/contracts";
 
 export const DEFAULT_SANS_FONT_STACK =
-  '-apple-system, BlinkMacSystemFont, "Inter Variable", "Segoe UI", "Microsoft YaHei UI", "PingFang SC", system-ui, sans-serif';
+  '"Inter Variable", "Noto Sans SC Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei UI", "PingFang SC", system-ui, sans-serif';
 
 // Some engines map `ui-monospace` to a proportional font, so prefer concrete names.
 export const DEFAULT_CODE_FONT_STACK =
-  '"SF Mono", "SFMono-Regular", Menlo, "Cascadia Mono", Consolas, "Liberation Mono", ui-monospace, monospace';
+  '"JetBrains Mono Variable", "Noto Sans SC Variable", "SF Mono", "SFMono-Regular", Menlo, "Cascadia Mono", Consolas, "Liberation Mono", ui-monospace, monospace';
 
 export const TYPOGRAPHY_ADVANCED_STORAGE_KEY = "t3code:typography-advanced";
 
@@ -289,6 +289,9 @@ export function displayFontFamily(family: string): string {
 }
 
 export function resolveDefaultFamilyLabel(stack: string): string | null {
+  const webFontFamilies = new Set(
+    Array.from(document.fonts, (face) => face.family.replace(/^(['"])(.*)\1$/, "$2").toLowerCase()),
+  );
   for (const raw of stack.split(",")) {
     const family = raw.trim().replace(/^(['"])(.*)\1$/, "$2");
     if (family.length === 0) continue;
@@ -301,7 +304,8 @@ export function resolveDefaultFamilyLabel(stack: string): string | null {
       if (resolved !== null) return resolved;
       continue;
     }
-    if (isFontFamilyAvailable(family)) return family;
+    // A bundled face may not have been used yet; its fallback metrics are not its name.
+    if (webFontFamilies.has(family.toLowerCase()) || isFontFamilyAvailable(family)) return family;
   }
   return null;
 }

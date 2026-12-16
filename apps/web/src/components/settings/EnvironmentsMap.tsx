@@ -3,7 +3,6 @@ import {
   type ConnectionRouteKind,
   connectionRouteId,
   connectionRouteKind,
-  connectionRouteLabelText,
   connectionRoutes,
   routeHttpBaseUrl,
 } from "@t3tools/client-runtime/connection";
@@ -130,6 +129,7 @@ import {
 import { LinkEnvironmentDialog, type LinkEnvironmentPrefill } from "./LinkedEnvironmentsSettings";
 import { LinkSeveralEnvironmentsDialog } from "./LinkSeveralEnvironments";
 import { savedBackendStatus } from "./SavedEnvironmentRows";
+import { settingsRouteLabel } from "./EnvironmentRow";
 import { SettingsSearchTarget } from "./settingsLayout";
 
 type GT = ReturnType<typeof useGT>;
@@ -200,7 +200,7 @@ const ROUTE_STYLES: Record<
 function routeKindLabel(kind: ConnectionRouteKind, gt: GT): string {
   switch (kind) {
     case "relay":
-      return "T3 Connect";
+      return gt("Relay tunnel");
     case "loopback":
       return gt("This device");
     case "lan":
@@ -295,7 +295,7 @@ function useFleetGraph() {
         kind: connectionRouteKind(route),
         ...(connectionRouteKind(route) === "tailnet" &&
         routeHttpBaseUrl(route)?.startsWith("https:") === true
-          ? { label: connectionRouteLabelText(route, m) }
+          ? { label: settingsRouteLabel(route, m) }
           : {}),
       })),
       activeRouteId: active === null ? null : connectionRouteId(active.target),
@@ -2092,7 +2092,7 @@ const FleetScene = memo(function FleetScene({
               {...focusProps(
                 target,
                 rect,
-                gt("{label}, on your T3 Connect account, not added to this app. {status}", {
+                gt("{label}, on your Relay account, not added to this app. {status}", {
                   label: node.label,
                   status: connectAvailabilityText(node.availability, gt),
                 }),

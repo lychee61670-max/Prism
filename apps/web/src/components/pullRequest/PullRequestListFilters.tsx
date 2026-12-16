@@ -29,6 +29,7 @@ import { useDebouncedValue } from "~/state/queries";
 import { type EnvironmentQueryTarget, usePullRequestFilterOptions } from "~/state/pullRequests";
 import { ProjectFavicon, type ProjectFaviconProject } from "../ProjectFavicon";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "../ui/input-group";
+import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 
 import {
@@ -620,9 +621,9 @@ export function PullRequestFiltersMenu({
           <T>Filters</T>
         </span>
         {filterCount > 0 ? (
-          <span className="rounded-full bg-muted px-1.5 text-xs text-muted-foreground tabular-nums">
+          <Badge size="sm" variant="secondary">
             {filterCount}
-          </span>
+          </Badge>
         ) : null}
       </MenuTrigger>
       <MenuPopup align="end" side="bottom">

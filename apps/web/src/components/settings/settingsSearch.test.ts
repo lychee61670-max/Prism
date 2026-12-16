@@ -8,10 +8,13 @@ import { UNKNOWN_SOURCE_CONTROL_CLIENT } from "@t3tools/client-runtime/source-co
 import * as Schema from "effect/Schema";
 import { decodeMsg } from "gt-react";
 
+import german from "../../i18n/translations/de.json";
+import english from "../../i18n/translations/en.json";
 import {
   filterAvailableSettingsSearchItems,
   getSettingsSearchTargetScope,
   getThreadAutoSettlementSearchAvailability,
+  hasComputerUseInSettingsScope,
   isSettingsSearchScopeAvailable,
   movedSettingsPath,
   searchSettings,
@@ -21,6 +24,7 @@ import {
   sourceControlHostSettingsSearchId,
   type SettingsSearchItem,
 } from "./settingsSearch";
+import { resolveSettingsScope } from "./settingsScope";
 
 const ITEMS: ReadonlyArray<SettingsSearchItem> = [
   {
@@ -107,6 +111,10 @@ describe("searchSettings", () => {
     });
   });
 
+  it("finds Guest links by its Relay tunnel requirement", () => {
+    expect(searchSettings("relay tunnel").map((item) => item.id)).toContain("guest-links");
+  });
+
   it("matches normalized title substrings", () => {
     expect(searchSettings("  WORD   WRAP  ", ITEMS).map((item) => item.id)).toEqual(["word-wrap"]);
     expect(searchSettings("glass").map((item) => item.id)).toEqual(["setting-glass-opacity"]);
@@ -131,6 +139,17 @@ describe("searchSettings", () => {
         .slice(0, 2)
         .map((item) => item.id),
     ).toEqual(["network-access", "connections-environment"]);
+  });
+
+  it("finds Environments by the German pairing keyword", () => {
+    const key = "3e48a5fec2ccd77b";
+    const translate = (message: string) => {
+      const source = decodeMsg(message);
+      return source === english[key] ? german[key] : source;
+    };
+    expect(
+      searchSettings("koppeln", SETTINGS_SEARCH_ITEMS, translate).map((item) => item.id),
+    ).toContain("remote-environments");
   });
 
   it("hides desktop-only settings from browser search", () => {
@@ -172,6 +191,53 @@ describe("searchSettings", () => {
     ]);
     expect(available.map((item) => item.id).filter((id) => gatedIds.has(id))).toEqual([]);
   });
+
+  it.each([true, false])("lists Mac Computer Use only with a supported host (%s)", (supported) => {
+    const available = filterAvailableSettingsSearchItems({
+      hasCloudPublicConfig: false,
+      hasEnvironment: true,
+      hasProviderSettingsEnvironment: true,
+      canManageLocalBackend: false,
+      isWslSettingsRowVisible: false,
+      hasThreadAutoSettlement: false,
+      hasComputerUseEnvironment: supported,
+    });
+    expect(available.some((item) => item.id === "mcp-computer-use")).toBe(supported);
+  });
+
+  it.each([
+    { machine: "linux", primary: "mac", supported: false },
+    { machine: "mac", primary: "linux", supported: true },
+    { machine: undefined, primary: "linux", supported: false },
+    { machine: undefined, primary: "mac", supported: true },
+    { machine: "offline-mac", primary: "mac", supported: false },
+    { machine: "old-mac", primary: "mac", supported: false },
+  ])(
+    "follows the MCP page's host selection ($machine, primary $primary)",
+    ({ machine, primary, supported }) => {
+      const environments = (
+        [
+          { id: "linux", os: "linux", phase: "connected", mcpServerSettings: true },
+          { id: "mac", os: "darwin", phase: "connected", mcpServerSettings: true },
+          { id: "offline-mac", os: "darwin", phase: "offline", mcpServerSettings: true },
+          { id: "old-mac", os: "darwin", phase: "connected", mcpServerSettings: false },
+        ] as const
+      ).map(({ id, os, phase, mcpServerSettings }) => ({
+        environmentId: EnvironmentId.make(id),
+        label: id,
+        connection: { phase },
+        serverConfig: { environment: { platform: { os } }, mcpServerSettings },
+      }));
+      const search = { machine };
+      const scope = resolveSettingsScope(search, [], environments);
+      expect(
+        hasComputerUseInSettingsScope({ search, scope }, environments, EnvironmentId.make(primary)),
+      ).toBe(supported);
+      expect(hasComputerUseInSettingsScope(null, environments, EnvironmentId.make(primary))).toBe(
+        true,
+      );
+    },
+  );
 
   it("finds linked environments on a remote host without local maintenance access", () => {
     const availability = {

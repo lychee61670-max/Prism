@@ -34,6 +34,8 @@ export interface EnvironmentOption {
   label: string;
   isPrimary: boolean;
   machine: EnvironmentMachineKind;
+  /** True when this peer does not have the active project checked out and will run in its scratch workspace. */
+  isScratchFallback?: boolean;
 }
 
 /** "Add to another machine" stays muted until hovered: easy to find, quieter than the machines. */

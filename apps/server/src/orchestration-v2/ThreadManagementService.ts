@@ -1386,6 +1386,19 @@ const make = Effect.gen(function* () {
         runId: input.runId,
       });
     }
+    if (
+      explicitRun?.contextLimitHandoff?.state === "pending" ||
+      explicitRun?.contextLimitHandoff?.state === "continued"
+    ) {
+      const dispatch = yield* orchestrator.dispatch({
+        type: "run.interrupt",
+        commandId: input.commandId,
+        threadId: input.threadId,
+        runId: explicitRun.id,
+        ...(input.reason === undefined ? {} : { reason: input.reason }),
+      });
+      return { type: "interrupt_requested", run: explicitRun, dispatch } as const;
+    }
     if (explicitRun !== undefined && isTerminalRunStatus(explicitRun.status)) {
       return {
         type: "already_terminal",

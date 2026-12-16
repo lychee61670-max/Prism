@@ -1,5 +1,6 @@
 import { msg } from "gt-react";
 import { m } from "../i18n/messages";
+import { threadDisplayTitle } from "@t3tools/client-runtime/operations";
 import {
   type EnvironmentThreadShell,
   type PendingSubagentRequest,
@@ -144,6 +145,7 @@ export function startThreadNotifications(
       return;
     const { notificationMode: mode, inAppNotificationsEnabled } = getClientSettings();
     const active = activeThread();
+    const displayTitle = threadDisplayTitle(thread, m);
     const title =
       kind === "completion"
         ? m(msg("Thread completed"))
@@ -172,7 +174,7 @@ export function startThreadNotifications(
         onRemove: (): void => forgetToast(toastKey, toastId),
         type: kind === "completion" ? "success" : status === "failed" ? "error" : "warning",
         title,
-        description: thread.title,
+        description: displayTitle,
         data: {
           hideCopyButton: true,
           leadingIcon:
@@ -211,7 +213,7 @@ export function startThreadNotifications(
       return;
     try {
       const notification = new Notification(title, {
-        body: thread.title,
+        body: displayTitle,
         tag: threadNotificationTag(environmentId, thread.id),
         silent: true,
         // Windows drops clicks after a toast moves into Notification Center.

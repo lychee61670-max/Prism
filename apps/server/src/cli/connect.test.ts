@@ -7,7 +7,7 @@ import { assert, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import { Command } from "effect/cli";
+import { CliError, Command } from "effect/cli";
 
 import { makeCli } from "../binCli.ts";
 import { acquireRelayClientForLink } from "./connect.ts";
@@ -56,13 +56,13 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer))
         const failure = yield* Effect.flip(
           Command.runWith(makeCli(), { version: "0.0.0" })(["connect"]),
         );
-        assert.equal(failure._tag, "ShowHelp");
-        if (failure._tag === "ShowHelp") {
-          assert.include(
-            failure.errors.map((error) => error.message).join("\n"),
-            "T3 Connect has been removed from Relay",
-          );
+        if (!CliError.isCliError(failure) || failure._tag !== "ShowHelp") {
+          assert.fail("Expected the removed command to show help");
         }
+        assert.include(
+          failure.errors.map((error) => error.message).join("\n"),
+          "T3 Connect has been removed from Relay",
+        );
       }).pipe(Effect.provideService(HostProcess.Environment, {})),
     );
   },

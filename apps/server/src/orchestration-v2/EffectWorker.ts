@@ -713,6 +713,48 @@ export const layerExecutor: Layer.Layer<
                     }),
                 ),
               );
+          case "context-limit.stop": {
+            const { threadId, runId, reason } = effect.request;
+            return Effect.gen(function* () {
+              const { runs } = yield* projectionStore.getThreadRecords(threadId, ["runs"], {
+                runIds: [runId],
+              });
+              const run = runs[0];
+              if (run === undefined) return;
+              if (run.status === "queued") {
+                yield* threads.dispatch({
+                  type: "queued-run.cancel",
+                  commandId: effect.commandId,
+                  threadId,
+                  runId,
+                });
+              } else if (
+                run.contextLimitHandoff?.state === "pending" ||
+                run.contextLimitHandoff?.state === "continued" ||
+                run.status === "preparing" ||
+                run.status === "starting" ||
+                run.status === "running" ||
+                run.status === "waiting"
+              ) {
+                yield* threads.dispatch({
+                  type: "run.interrupt",
+                  commandId: effect.commandId,
+                  threadId,
+                  runId,
+                  ...(reason === undefined ? {} : { reason }),
+                });
+              }
+            }).pipe(
+              Effect.mapError(
+                (cause) =>
+                  new OrchestrationEffectExecutionError({
+                    effectId: effect.id,
+                    effectType: effect.request.type,
+                    cause,
+                  }),
+              ),
+            );
+          }
         }
       }),
     });

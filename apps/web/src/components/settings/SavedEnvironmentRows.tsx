@@ -36,7 +36,7 @@ import { Menu, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } from "../ui/men
 import { Switch } from "../ui/switch";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
-import { Button } from "../ui/button";
+import { Button, InlineButton } from "../ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "../ui/empty";
 import {
   resolveServerConfigVersionMismatch,
@@ -286,11 +286,10 @@ export function SavedBackendListRow({
           <span aria-hidden className="shrink-0">
             ·
           </span>
-          <button
-            type="button"
+          <InlineButton
+            tone="muted"
             aria-expanded={routesOpen}
             onClick={() => setRoutesOpen((open) => !open)}
-            className="inline-flex shrink-0 items-center gap-0.5 rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
           >
             {routeCount === 1 ? gt("Routes") : `${routeCount} routes`}
             <ChevronRightIcon
@@ -300,16 +299,15 @@ export function SavedBackendListRow({
                 routesOpen && "rotate-90",
               )}
             />
-          </button>
+          </InlineButton>
           <span aria-hidden className="shrink-0">
             ·
           </span>
-          <button
-            type="button"
+          <InlineButton
+            tone="muted"
             aria-expanded={permissionsOpen}
             aria-controls={`remote-permissions-${environmentId}`}
             onClick={() => setPermissionsOpen((open) => !open)}
-            className="inline-flex shrink-0 items-center gap-0.5 rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
           >
             <T>Permissions</T>
             <ChevronRightIcon
@@ -319,7 +317,7 @@ export function SavedBackendListRow({
                 permissionsOpen && "rotate-90",
               )}
             />
-          </button>
+          </InlineButton>
         </span>
       }
       below={

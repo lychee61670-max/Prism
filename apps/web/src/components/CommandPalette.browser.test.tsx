@@ -1,5 +1,6 @@
 import { threadKey } from "@t3tools/client-runtime/state/entities";
-import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ProjectId, RunId, ThreadId } from "@t3tools/contracts";
+import { GTProvider } from "gt-react";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
@@ -8,6 +9,7 @@ import { openCommandPalette } from "../commandPaletteBus";
 import { useCommandPaletteStore } from "../commandPaletteStore";
 import { LAST_USED_PROJECT_STORAGE_KEY } from "../hooks/useHandleNewThread";
 import { removeLocalStorageItem } from "../hooks/useLocalStorage";
+import zh from "../i18n/translations/zh.json";
 import { makeThreadFixture } from "../test-fixtures";
 import type { Project, Thread } from "../types";
 import { CommandPalette } from "./CommandPalette";
@@ -78,6 +80,15 @@ function makeProject(title: string): Project {
 }
 
 describe("CommandPalette open intents", () => {
+  it("searches settings outside the Settings scope provider", async () => {
+    setup();
+    await using _screen = await render(<CommandPalette>{null}</CommandPalette>);
+
+    openCommandPalette({ query: "open settings" });
+
+    await expect.element(page.getByRole("option", { name: /Open settings/ })).toBeVisible();
+  });
+
   it("drags a searched thread into the current composer without navigating", async () => {
     const environmentId = EnvironmentId.make("remote");
     const threadId = ThreadId.make("dragged-thread");
@@ -307,5 +318,37 @@ describe("CommandPalette open intents", () => {
         projectId: ProjectId.make("lima"),
       }),
     );
+  });
+
+  it("localizes the current continuation title in the empty-query Copy thread action", async () => {
+    setup({
+      activeThread: makeThreadFixture({
+        title: "深蓝演示 (continued)",
+        forkedFrom: {
+          type: "run",
+          threadId: ThreadId.make("source-thread"),
+          runId: RunId.make("source-run"),
+          contextLimit: true,
+        },
+      }),
+    });
+    await using _screen = await render(
+      <GTProvider
+        locale="zh"
+        translations={{
+          zh: {
+            a1fcc064a5cece14: zh.a1fcc064a5cece14,
+            "035771043f30f671": zh["035771043f30f671"],
+          },
+        }}
+      >
+        <CommandPalette>{null}</CommandPalette>
+      </GTProvider>,
+    );
+
+    openCommandPalette();
+
+    const action = page.getByRole("option").filter({ hasText: "复制会话" });
+    await expect.element(action.getByText("深蓝演示（续）", { exact: true })).toBeVisible();
   });
 });

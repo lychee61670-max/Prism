@@ -1,6 +1,7 @@
 import { deriveProviderInstanceConfigMap } from "./provider/ProviderInstanceRegistryHydration.ts";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import {
   DEFAULT_SERVER_SETTINGS,
   globalIdleCompaction,
@@ -139,6 +140,30 @@ function strictSecretReferencePaths(
 }
 
 it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings", (it) => {
+  it.effect.each(["darwin", "linux", "win32"] as const)(
+    "saves Mac Computer Use only on macOS (%s)",
+    (platform) =>
+      Effect.gen(function* () {
+        const settings = yield* ServerSettingsModule.ServerSettingsService;
+        const { settingsPath } = yield* ServerConfig.ServerConfig;
+        const fs = yield* FileSystem.FileSystem;
+        const defaultAutoPull = !DEFAULT_SERVER_SETTINGS.defaultAutoPull;
+        const updated = yield* settings.updateSettings({
+          computerUseEnabled: true,
+          defaultAutoPull,
+        });
+        const persisted = yield* decodeServerSettingsJson(yield* fs.readFileString(settingsPath));
+
+        assert.equal(updated.computerUseEnabled, platform === "darwin");
+        assert.equal(persisted.computerUseEnabled, platform === "darwin");
+        assert.equal(persisted.defaultAutoPull, defaultAutoPull);
+      }).pipe(
+        Effect.provide(
+          layerServerSettings().pipe(Layer.provide(Layer.succeed(HostProcess.Platform, platform))),
+        ),
+      ),
+  );
+
   it.effect("serializes concurrent model preference edits without cancelling duplicate adds", () =>
     Effect.gen(function* () {
       const service = yield* ServerSettingsModule.ServerSettingsService;

@@ -711,33 +711,36 @@ function sortSettledThreadsReusingLast(
   return lastSettledOutput;
 }
 
-export function buildThreadListV2Items(input: {
-  readonly pendingOrder?: PendingThreadOrder | null;
-  readonly threads: ReadonlyArray<EnvironmentThreadShell>;
-  readonly environmentId: EnvironmentId | null;
-  readonly projectRefs?: ReadonlyArray<{
-    readonly environmentId: EnvironmentId;
-    readonly projectId: ProjectId;
-  }> | null;
-  readonly searchQuery: string;
-  readonly matchedThreadKeys?: ReadonlySet<string>;
-  readonly settlementEnvironmentIds?: ReadonlySet<EnvironmentId>;
-  readonly snoozeEnvironmentIds?: ReadonlySet<EnvironmentId>;
-  readonly settledLimit?: number;
-  readonly now: string;
-  readonly workingShelfEnabled?: boolean;
-  readonly workingShelfExpanded?: boolean;
-  readonly isWorking?: (thread: EnvironmentThreadShell) => boolean;
-  readonly inboxReturnAt?: (thread: EnvironmentThreadShell) => number | undefined;
-  readonly snoozedShelfExpanded?: boolean;
-  readonly settledShelfExpanded?: boolean;
-  readonly selectedThreadKey?: string | null;
-  readonly queuedThreadKeys?: ReadonlySet<string>;
-  /** Whether the shelf may list a settled row yet; older settled rows load in pages. */
-  readonly isListedSettled?: (thread: EnvironmentThreadShell) => boolean;
-  /** Settled threads in scope that are not local (older settled threads not loaded). */
-  readonly unloadedSettledCount?: number;
-}): ThreadListV2Layout {
+export function buildThreadListV2Items(
+  input: {
+    readonly pendingOrder?: PendingThreadOrder | null;
+    readonly threads: ReadonlyArray<EnvironmentThreadShell>;
+    readonly environmentId: EnvironmentId | null;
+    readonly projectRefs?: ReadonlyArray<{
+      readonly environmentId: EnvironmentId;
+      readonly projectId: ProjectId;
+    }> | null;
+    readonly searchQuery: string;
+    readonly matchedThreadKeys?: ReadonlySet<string>;
+    readonly settlementEnvironmentIds?: ReadonlySet<EnvironmentId>;
+    readonly snoozeEnvironmentIds?: ReadonlySet<EnvironmentId>;
+    readonly settledLimit?: number;
+    readonly now: string;
+    readonly workingShelfEnabled?: boolean;
+    readonly workingShelfExpanded?: boolean;
+    readonly isWorking?: (thread: EnvironmentThreadShell) => boolean;
+    readonly inboxReturnAt?: (thread: EnvironmentThreadShell) => number | undefined;
+    readonly snoozedShelfExpanded?: boolean;
+    readonly settledShelfExpanded?: boolean;
+    readonly selectedThreadKey?: string | null;
+    readonly queuedThreadKeys?: ReadonlySet<string>;
+    /** Whether the shelf may list a settled row yet; older settled rows load in pages. */
+    readonly isListedSettled?: (thread: EnvironmentThreadShell) => boolean;
+    /** Settled threads in scope that are not local (older settled threads not loaded). */
+    readonly unloadedSettledCount?: number;
+  },
+  resolve?: MessageResolver,
+): ThreadListV2Layout {
   const now = input.now;
   const pending =
     input.pendingOrder == null
@@ -776,7 +779,7 @@ export function buildThreadListV2Items(input: {
   const rankedMatches =
     query.length > 0
       ? rankSearchItems(listedThreads, (thread, options) =>
-          scoreThreadSearch(query, threadSearchSubject(thread, null), nowMs, {
+          scoreThreadSearch(query, threadSearchSubject(thread, null, null, resolve), nowMs, {
             ...options,
             picks: false,
           }),

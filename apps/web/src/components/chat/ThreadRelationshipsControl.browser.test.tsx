@@ -1,6 +1,7 @@
 import "~/index.css";
 import * as DateTime from "effect/DateTime";
-import { EnvironmentId, NodeId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, NodeId, RunId, ThreadId } from "@t3tools/contracts";
+import { GTProvider } from "gt-react";
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";
@@ -73,6 +74,7 @@ import { makeThreadProjectionFixture } from "../../test-fixtures";
 import { ScrollArea } from "../ui/scroll-area";
 import { ToastProvider } from "../ui/toast";
 import { ThreadRelationshipsPanel } from "./ThreadRelationshipsControl";
+import zh from "../../i18n/translations/zh.json";
 
 const environmentId = EnvironmentId.make("environment");
 const threadId = ThreadId.make("fork");
@@ -552,6 +554,38 @@ it("hides a deleted fork and keeps unloaded and archived forks with their curren
   await expect.element(screen.getByText("Unloaded fork", { exact: true })).toBeVisible();
   await expect.element(screen.getByText("Archived fork", { exact: true })).toBeVisible();
   await expect.element(screen.getByText("deleted-fork", { exact: true })).not.toBeInTheDocument();
+});
+
+it("shows a continuation's localized title in the source thread's related rows", async () => {
+  setup();
+  const projection = makeThreadProjectionFixture();
+  const continuation = ThreadId.make("continuation");
+  state.projection = projection;
+  state.relatedShells = [
+    {
+      ...projection.thread,
+      id: continuation,
+      title: "深蓝演示 (continued)",
+      lineage: { parentThreadId: projection.thread.id, relationshipToParent: "fork" },
+      forkedFrom: {
+        type: "run",
+        threadId: projection.thread.id,
+        runId: RunId.make("source-run"),
+        contextLimit: true,
+      },
+    },
+  ];
+  await using screen = await render(
+    <GTProvider locale="zh" translations={{ zh: { "035771043f30f671": zh["035771043f30f671"] } }}>
+      <ThreadRelationshipsPanel
+        environmentId={environmentId}
+        threadId={projection.thread.id}
+        showLineage
+        showSideChats
+      />
+    </GTProvider>,
+  );
+  await expect.element(screen.getByText("深蓝演示（续）", { exact: true })).toBeVisible();
 });
 
 it.each([1, 18])("continues scrolling the panel past a list of %i subagents", async (count) => {
