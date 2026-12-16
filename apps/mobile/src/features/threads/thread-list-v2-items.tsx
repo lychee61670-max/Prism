@@ -21,6 +21,7 @@ import type {
   EnvironmentThreadShell,
 } from "@t3tools/client-runtime/state/shell";
 import type { EnvironmentThreadSearchMatch } from "@t3tools/client-runtime/state/thread-search";
+import { threadDisplayTitle } from "@t3tools/client-runtime/operations";
 import {
   formatWorkingDurationLabel,
   resolveThreadWorkingStartedAt,
@@ -885,13 +886,14 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
   };
   const recede = shouldRecedeThreadRow({ status, selected });
   const isRegeneratingTitle = thread.titleRegeneration != null;
+  const displayTitle = threadDisplayTitle(thread, m);
   // List items keep marked text so they stay the same objects across a language switch.
   const timeLabel = props.timeLabel && m(props.timeLabel);
   const snoozeWakeLabelText =
     props.snoozeWakeLabelText === undefined ? undefined : m(props.snoozeWakeLabelText);
   const rowAccessibilityLabel = threadListV2RowAccessibilityLabel(
     {
-      title: thread.title,
+      title: displayTitle,
       variant,
       woke: showsWoke,
       // Working and waiting rows show only an icon and a duration, so name them for speech.
@@ -1403,7 +1405,7 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
               : undefined
           }
         >
-          {thread.title}
+          {displayTitle}
         </Text>
         <View className="flex-row items-center gap-1.5" style={{ minHeight: titleLineHeight }}>
           {props.hasQueuedMessages ? <QueuedMessageIcon selected={selected} /> : null}
@@ -1713,7 +1715,7 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
               )}
               numberOfLines={1}
             >
-              {thread.title}
+              {displayTitle}
             </Text>
             {providerNameLabel ? (
               <Text

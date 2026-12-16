@@ -1,12 +1,14 @@
 import { msg, useMessages } from "gt-react-native";
 import { useAtomValue } from "@effect/atom-react";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { threadDisplayTitle } from "@t3tools/client-runtime/operations";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { useMemo, useCallback, type Dispatch, type SetStateAction } from "react";
 
 import { useProjects, useServerConfigs, useThreadShell } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
 import { threadFamilies } from "../../state/threads";
+import type { MessageResolver } from "../../i18n/messages";
 import { createDraft, scheduledTaskDefaultModel } from "./scheduledTaskDraft";
 import { useSettingsEnvironmentFilter } from "./settings-environment-filter";
 import { settingsTargetsForProject } from "./settings-environment-filter.logic";
@@ -45,8 +47,19 @@ export function useScheduledTaskDestinationLabel(
 ): string {
   const m = useMessages();
   const thread = useScheduledTaskThread(environmentId, threadId);
+  return scheduledTaskDestinationLabel(environmentId, threadId, thread, m);
+}
+
+export function scheduledTaskDestinationLabel(
+  environmentId: EnvironmentId | null,
+  threadId: ThreadId | null,
+  thread: Parameters<typeof threadDisplayTitle>[0] | null,
+  m: MessageResolver,
+): string {
   if (environmentId === null || threadId === null) return m(NEW_THREAD_DESTINATION_LABEL);
-  return thread?.title.trim() || m(msg("Thread {id}", { id: threadId }));
+  return (
+    (thread && threadDisplayTitle(thread, m).trim()) || m(msg("Thread {id}", { id: threadId }))
+  );
 }
 
 /** The form draft lives in an atom, so it survives while its native picker routes are on top. */

@@ -60,6 +60,7 @@ import type {
   TurnItemId,
 } from "@t3tools/contracts";
 import { idleCompactionOf, isCompactionCommandMessage, RunId, ThreadId } from "@t3tools/contracts";
+import { isContextLimitContinuationPrompt } from "@t3tools/shared/orchestrationV2Timeline";
 import {
   classifyToolActivity,
   collectToolFilePaths,
@@ -700,7 +701,9 @@ function itemSummary(
     case "handoff":
       return resolve(msg("Context handed off"));
     case "fork":
-      return resolve(msg("Thread forked"));
+      return item.source.type === "run" && item.source.contextLimit
+        ? resolve(msg("Continued from a summary because the context window was nearly full"))
+        : resolve(msg("Thread forked"));
     case "thread_created":
       return resolve(msg("Thread created"));
     case "secret_request":
@@ -2592,6 +2595,7 @@ export function buildThreadFeed(
   for (let index = restart?.row ?? 0; index < visibleTurnItems.length; index += 1) {
     const row = visibleTurnItems[index]!;
     const item = row.item;
+    if (isContextLimitContinuationPrompt(item)) continue;
     if (turnItemIsWorkspacePreparation(item) && !item.deferredWork) continue;
     if (item.type === "todo_list" || item.type === "checkpoint") continue;
     if (

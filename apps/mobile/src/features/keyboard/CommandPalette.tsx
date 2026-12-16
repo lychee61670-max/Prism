@@ -21,6 +21,7 @@ import {
 } from "@t3tools/shared/paletteSearch";
 import { searchMatchHintLabel } from "@t3tools/shared/paletteSearchCopy";
 import { T, useGT, useMessages } from "gt-react-native";
+import { threadDisplayTitle } from "@t3tools/client-runtime/operations";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   KeyboardAvoidingView,
@@ -228,6 +229,7 @@ export function CommandPalette(props: {
 }) {
   const navigation = useNavigation();
   const gt = useGT();
+  const messages = useMessages();
   const selectTab = useSelectWorkspaceTab();
   const { themeVariables } = useAppearancePreferences();
   const selectDetail = useSelectWorkspaceDetail();
@@ -467,13 +469,14 @@ export function CommandPalette(props: {
         return {
           key: scopedThreadKey(thread.environmentId, thread.id),
           kind: "thread",
-          title: thread.title || gt("Untitled thread"),
+          title: threadDisplayTitle(thread, messages) || gt("Untitled thread"),
           detail: [project?.title, environment].filter(Boolean).join(" · "),
           searchTerms: [],
           threadSearch: threadSearchSubject(
             thread,
             project?.title,
             environments.length > 1 ? environment : null,
+            messages,
           ),
           // Last among threads: picking the thread already open does nothing.
           ...(thread.environmentId === activeThread?.environmentId && thread.id === activeThread.id
@@ -510,6 +513,7 @@ export function CommandPalette(props: {
     delegatedUnderParent,
     triageEnvironmentId,
     gt,
+    messages,
   ]);
   const rankedMessageKeys = useMemo(() => {
     const subjectByKey = new Map(

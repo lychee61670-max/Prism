@@ -1,8 +1,10 @@
 import { ConversationUsage } from "./chat/ConversationUsage";
+import { threadDisplayTitle } from "@t3tools/client-runtime/operations";
 import { m } from "../i18n/messages";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { useGT, useMessages } from "gt-react";
 import { ChildThreadApprovals } from "./chat/ChildThreadApprovals";
+import { ContextLimitContinuation } from "./chat/ContextLimitContinuation";
 import { draftSupportedRuntimeModes } from "./chat/runtimeModeConfig";
 import { workspaceAreaProps } from "../lib/workspaceFocus";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
@@ -231,7 +233,6 @@ import {
   shouldShowInstanceBadge,
 } from "../providerInstances";
 import {
-  updateClientSettings,
   useClientSettings,
   useClientSettingsHydrated,
   useEnvironmentSettings,
@@ -301,7 +302,6 @@ import {
 import { useEnvironmentShellHasSnapshot } from "../state/shell";
 import { ChatComposer, type ChatComposerHandle } from "./chat/ChatComposer";
 import { DraftHeroHeadline } from "./chat/DraftHeroHeadline";
-import { DraftBeginnerStarter } from "./beginner/DraftBeginnerStarter";
 import { ExpandedImageDialogHost, openExpandedImagePreview } from "./chat/ExpandedImageDialog";
 import {
   BranchRestoreConfirmHost,
@@ -318,6 +318,10 @@ import { NativeChildWorkDialog } from "./chat/NativeChildWorkDialog";
 import { ProviderSubagentBar } from "./chat/ProviderSubagentBar";
 import { getTriggerDisplayModelName } from "./chat/providerIconUtils";
 import { resolveScrollToEndClearance } from "./composerFooterLayout";
+import {
+  subscribeRemoteChatAttachment,
+  subscribeRemoteChatPathInsert,
+} from "./remoteHost/remoteHostToolsBus";
 import { ChatHeader } from "./chat/ChatHeader";
 import { useSideChat } from "./chat/useSideChat";
 import { sideThreadComposer, sideThreadKindOf } from "@t3tools/client-runtime/side-thread";
@@ -674,10 +678,6 @@ export default function ChatView(props: ChatViewProps) {
     const draft = store.getComposerDraft(composerDraftTarget);
     return draft ? composerDraftHasUserContent({ ...draft, prompt: "" }) : false;
   });
-  const composerHasPromptText = useComposerDraftStore(
-    (store) => (store.getComposerDraft(composerDraftTarget)?.prompt.trim().length ?? 0) > 0,
-  );
-  const showBeginnerHints = useClientSettings((settings) => settings.showBeginnerHints);
   const setComposerDraftPrompt = useComposerDraftStore((store) => store.setPrompt);
   const setDraftThreadContext = useComposerDraftStore((store) => store.setDraftThreadContext);
   const composerImagesRef = useRef<ComposerImageAttachment[]>([]);
@@ -1315,9 +1315,14 @@ export default function ChatView(props: ChatViewProps) {
   const logicalProjectEnvironments = useLogicalProjectEnvironments(
     activeProject,
     activeProjectIsScratch && draftId !== null,
+    draftId !== null,
+    draftThread?.logicalProjectKey ?? null,
   );
   const hasMultipleEnvironments = logicalProjectEnvironments.length > 1;
-  const canAutoBalanceEnvironments = hasMultipleEnvironments && !activeProjectIsScratch;
+  const matchingProjectEnvironmentCount = logicalProjectEnvironments.filter(
+    (environment) => !environment.isScratchFallback,
+  ).length;
+  const canAutoBalanceEnvironments = matchingProjectEnvironmentCount > 1 && !activeProjectIsScratch;
   const activeEnvironmentOption =
     logicalProjectEnvironments.find(
       (environment) => environment.environmentId === activeThread?.environmentId,
@@ -1419,7 +1424,8 @@ export default function ChatView(props: ChatViewProps) {
     !draftThread?.worktreePath,
   );
   const autoUpdateEnvironments = automaticEnvironment
-    ? logicalProjectEnvironments.flatMap(({ environmentId }) => {
+    ? logicalProjectEnvironments.flatMap(({ environmentId, isScratchFallback }) => {
+        if (isScratchFallback) return [];
         const environment = environmentById.get(environmentId);
         return environment ? [environment] : [];
       })
@@ -2011,6 +2017,33 @@ export default function ChatView(props: ChatViewProps) {
     () => (embedded ? undefined : subscribeSnapShotComposerFocus(focusComposerStable)),
     [embedded, focusComposerStable],
   );
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribe active chat composer to Remote Desktop & Files actions
+  useEffect(() => {
+    if (embedded || backgroundThread) return undefined;
+    const unsubscribeAttachment = subscribeRemoteChatAttachment(async (file) => {
+      const composer = composerRef.current;
+      if (!composer) return false;
+      const attached = await composer.addDroppedFiles([file]);
+      if (attached) {
+        scheduleComposerFocusStable();
+      }
+      return attached;
+    });
+    const unsubscribePath = subscribeRemoteChatPathInsert((remotePath) => {
+      const formatted = /\s/.test(remotePath) ? `"${remotePath}"` : remotePath;
+      const inserted = Boolean(
+        composerRef.current?.insertTextAtEnd(formatted, { ensureLeadingBoundary: true }),
+      );
+      if (inserted) {
+        scheduleComposerFocusStable();
+      }
+      return inserted;
+    });
+    return () => {
+      unsubscribeAttachment();
+      unsubscribePath();
+    };
+  }, [backgroundThread, composerRef, embedded, scheduleComposerFocusStable]);
   const insertArtifactTemplate = (template: CodexArtifactTemplate) => {
     const composer = composerRef.current;
     if (!composer) return;
@@ -3593,6 +3626,11 @@ export default function ChatView(props: ChatViewProps) {
               activeThreadId={activeThread.id}
               isServerThread={isServerThread}
               activeThreadTitle={activeThread.title}
+              displayThreadTitle={
+                activeThreadShell
+                  ? threadDisplayTitle(activeThreadShell, messages)
+                  : activeThread.title
+              }
               activeThreadLinkOrigin={activeThreadShell?.linkOrigin?.label ?? null}
               activeProject={activeProject ?? null}
               parentThreadLink={headerParentThreadLink}
@@ -3603,6 +3641,8 @@ export default function ChatView(props: ChatViewProps) {
                 ? { onOpenProjectSettings: handleOpenDraftProjectSettingsStable }
                 : {})}
               {...(threadFindEnabled ? { onFindInThread: openThreadFindStable } : {})}
+              canSwitchDraftEnvironment={!envLocked && draftId !== null && !draftThread?.promotedTo}
+              onSwitchDraftEnvironment={onEnvironmentChangeStable}
             />
           </header>
         )}
@@ -3819,6 +3859,15 @@ export default function ChatView(props: ChatViewProps) {
                         : undefined
                     }
                   >
+                    {activeThreadRef && (
+                      <ContextLimitContinuation
+                        threadRef={activeThreadRef}
+                        autoOpen={
+                          !embedded && routeKind === "server" && activeThreadKey === routeThreadKey
+                        }
+                        onOpenThread={onOpenRelatedThreadStable}
+                      />
+                    )}
                     <ChildThreadApprovals threadRef={activeThreadRef} />
                     <div className="relative">
                       <ComposerSurface.Shell contextRow={showComposerContextStrip}>
@@ -4094,33 +4143,12 @@ export default function ChatView(props: ChatViewProps) {
                           </div>
                         </div>
                       </ComposerSurface.Shell>
-                      {isDraftHeroState &&
-                      (composerBannerItems.length > 0 ||
-                        (showBeginnerHints &&
-                          !composerHasPromptText &&
-                          !composerHasNonPromptContent)) ? (
+                      {isDraftHeroState && composerBannerItems.length > 0 ? (
                         // Out of flow, like the headline, so a notice never moves the centered composer.
                         // Short windows pin the composer to the bottom, where an out-of-flow notice
                         // would fall off-screen, so there it takes space and lifts the composer.
                         <div className="absolute inset-x-0 top-full flex flex-col gap-3 pt-4 [@media(max-height:34rem)]:static">
-                          {composerBannerItems.length > 0 ? (
-                            <ComposerBannerStack items={composerBannerItems} detached />
-                          ) : null}
-                          {showBeginnerHints &&
-                          !composerHasPromptText &&
-                          !composerHasNonPromptContent ? (
-                            <div className="max-h-[35dvh] overflow-y-auto overscroll-y-contain p-1">
-                              <DraftBeginnerStarter
-                                onPickPrompt={(prompt) => {
-                                  setComposerDraftPrompt(composerDraftTarget, prompt);
-                                  scheduleComposerFocusStable();
-                                }}
-                                onHide={() => {
-                                  void updateClientSettings({ showBeginnerHints: false });
-                                }}
-                              />
-                            </div>
-                          ) : null}
+                          <ComposerBannerStack items={composerBannerItems} detached />
                         </div>
                       ) : null}
                     </div>

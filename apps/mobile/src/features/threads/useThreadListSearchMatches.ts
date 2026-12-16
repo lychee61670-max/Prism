@@ -8,6 +8,7 @@ import {
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { foldSearchQuery, rankMessageMatches } from "@t3tools/shared/paletteSearch";
 import { useMemo, useState } from "react";
+import { useMessages } from "gt-react-native";
 
 const NO_MATCHES: ReadonlyMap<string, EnvironmentThreadSearchMatch> = new Map();
 
@@ -25,13 +26,14 @@ export function useThreadListSearchMatches(
   },
 ): ReadonlyMap<string, EnvironmentThreadSearchMatch> {
   const [now] = useState(() => Date.now());
+  const messages = useMessages();
   const [shownOrder, setShownOrder] = useState<ShownOrder | null>(null);
   const rankedKeys = useMemo(() => {
     if (search.matches.length === 0) return [];
     const subjectByKey = new Map(
       threads.map((thread) => [
         threadSearchMatchKey({ environmentId: thread.environmentId, threadId: thread.id }),
-        threadSearchSubject(thread, null),
+        threadSearchSubject(thread, null, null, messages),
       ]),
     );
     return rankMessageMatches(
@@ -41,7 +43,7 @@ export function useThreadListSearchMatches(
       now,
       { picks: false },
     ).map(threadSearchMatchKey);
-  }, [now, search.matches, search.query, threads]);
+  }, [messages, now, search.matches, search.query, threads]);
   // A list shows every match, so nothing is cut; late ones go below.
   const order = nextShownOrder(shownOrder, search.query, rankedKeys, Number.POSITIVE_INFINITY);
   if (order !== shownOrder) setShownOrder(order);

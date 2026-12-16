@@ -586,6 +586,13 @@ describe("V2 session presentation", () => {
       errorItem,
       threadCreatedItem,
       workspacePreparationItem,
+      {
+        ...userItem,
+        id: TurnItemId.make("context-limit-prompt"),
+        messageId: MessageId.make("server:context-limit:source:run"),
+        createdBy: "agent" as const,
+        creationSource: "server" as const,
+      },
     ].map((item, position) => ({
       position,
       visibility: "local" as const,

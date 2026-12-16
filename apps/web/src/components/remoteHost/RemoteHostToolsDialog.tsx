@@ -26,7 +26,9 @@ import {
   HomeIcon,
   Link2Icon,
   MonitorIcon,
+  PaperclipIcon,
   RefreshCwIcon,
+  SendHorizontalIcon,
 } from "lucide-react";
 
 import { useStableCallback } from "~/hooks/useStableCallback";
@@ -50,7 +52,13 @@ import { Input } from "../ui/input";
 import { Spinner } from "../ui/spinner";
 import { toastManager } from "../ui/toast";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
-import { type RemoteHostToolsTab, subscribeRemoteHostTools } from "./remoteHostToolsBus";
+import {
+  type RemoteHostToolsTab,
+  dispatchRemoteChatAttachment,
+  dispatchRemoteChatPathInsert,
+  subscribeRemoteHostTools,
+  useHasActiveRemoteChatComposer,
+} from "./remoteHostToolsBus";
 
 function extractCommandErrorMessage(cause: Cause.Cause<unknown>, fallback: string): string {
   const squashed = Cause.squash(cause);
@@ -90,12 +98,26 @@ function formatShortTimestamp(iso: string): string {
   });
 }
 
-function buildBreadcrumbs(
+export function buildBreadcrumbs(
   dirPath: string,
 ): ReadonlyArray<{ readonly label: string; readonly path: string }> {
   const normalized = dirPath.replace(/\\/g, "/");
   if (normalized === "/" || normalized.length === 0) {
     return [{ label: "/", path: "/" }];
+  }
+  const driveMatch = /^([a-zA-Z]:)(?:\/(.*))?$/.exec(normalized);
+  if (driveMatch) {
+    const drive = driveMatch[1]!;
+    const rest = (driveMatch[2] ?? "").split("/").filter((part) => part.length > 0);
+    const crumbs: Array<{ readonly label: string; readonly path: string }> = [
+      { label: `${drive}\\`, path: `${drive}\\` },
+    ];
+    let acc = drive;
+    for (const segment of rest) {
+      acc = `${acc}\\${segment}`;
+      crumbs.push({ label: segment, path: acc });
+    }
+    return crumbs;
   }
   const isPosixAbsolute = normalized.startsWith("/");
   const segments = normalized.split("/").filter((part) => part.length > 0);
@@ -103,7 +125,7 @@ function buildBreadcrumbs(
   if (isPosixAbsolute) {
     crumbs.push({ label: "/", path: "/" });
   }
-  let acc = isPosixAbsolute ? "" : "";
+  let acc = "";
   for (const segment of segments) {
     acc = isPosixAbsolute ? `${acc}/${segment}` : acc ? `${acc}/${segment}` : segment;
     crumbs.push({ label: segment, path: acc });
@@ -117,7 +139,10 @@ export function environmentSupportsDesktopScreenshot(
   if (environment.connection.phase !== "connected") return false;
   const descriptor = environment.serverConfig?.environment;
   if (!descriptor) return false;
-  return descriptor.capabilities.desktopScreenshot === true || descriptor.platform.os === "darwin";
+  if (descriptor.capabilities.desktopScreenshot !== undefined) {
+    return descriptor.capabilities.desktopScreenshot;
+  }
+  return descriptor.platform.os === "darwin";
 }
 
 export function environmentSupportsFilesystemList(environment: EnvironmentPresentation): boolean {
@@ -125,6 +150,16 @@ export function environmentSupportsFilesystemList(environment: EnvironmentPresen
   const descriptor = environment.serverConfig?.environment;
   if (!descriptor) return false;
   return descriptor.capabilities.filesystemListDirectory === true;
+}
+
+export function environmentSupportsComputerUse(environment: EnvironmentPresentation): boolean {
+  if (environment.connection.phase !== "connected") return false;
+  const descriptor = environment.serverConfig?.environment;
+  if (!descriptor) return false;
+  if (descriptor.capabilities.computerUse !== undefined) {
+    return descriptor.capabilities.computerUse;
+  }
+  return descriptor.platform.os === "darwin";
 }
 
 function pickDefaultEnvironment(
@@ -199,7 +234,10 @@ export function RemoteHostToolsDialogHost() {
   const supportsFiles = selectedEnvironment
     ? environmentSupportsFilesystemList(selectedEnvironment)
     : false;
-  const isDarwinHost = selectedEnvironment?.serverConfig?.environment.platform.os === "darwin";
+  const hostOs = selectedEnvironment?.serverConfig?.environment.platform.os ?? null;
+  const isDarwinHost = hostOs === "darwin";
+  const isWindowsHost = hostOs === "windows";
+  const canSendToChat = useHasActiveRemoteChatComposer();
 
   const runCapture = useStableCallback(async (envId: EnvironmentId) => {
     setIsCapturing(true);
@@ -320,23 +358,70 @@ export function RemoteHostToolsDialogHost() {
 
   const handleCopyScreenshot = async () => {
     if (!screenshot) return;
-    try {
-      const response = await fetch(screenshot.dataUrl);
-      const blob = await response.blob();
-      if (typeof ClipboardItem !== "undefined" && navigator.clipboard?.write) {
-        await navigator.clipboard.write([new ClipboardItem({ [blob.type]: blob })]);
-        setCopiedImage(true);
-        setTimeout(() => setCopiedImage(false), 1800);
-        return;
-      }
-      throw new Error("Clipboard image write is unavailable.");
-    } catch {
+    const reportCopyFailure = () => {
       toastManager.add({
         type: "error",
         title: gt("Could not copy screenshot"),
         description: gt("Use Download to save the image instead."),
       });
+    };
+    if (typeof ClipboardItem === "undefined" || !navigator.clipboard?.write) {
+      reportCopyFailure();
+      return;
     }
+    try {
+      const response = await fetch(screenshot.dataUrl);
+      const blob = await response.blob();
+      await navigator.clipboard.write([new ClipboardItem({ [blob.type]: blob })]);
+      setCopiedImage(true);
+      setTimeout(() => setCopiedImage(false), 1800);
+    } catch {
+      reportCopyFailure();
+    }
+  };
+
+  const handleAttachScreenshotToChat = async () => {
+    if (!screenshot) return;
+    try {
+      const response = await fetch(screenshot.dataUrl);
+      const blob = await response.blob();
+      const ext = screenshot.mimeType === "image/png" ? "png" : "jpg";
+      const safeLabel = (selectedEnvironment?.label ?? "remote").replace(/[^a-zA-Z0-9_-]+/g, "-");
+      const timestamp = screenshot.capturedAt.replace(/[:.]/g, "-");
+      const file = new File([blob], `${safeLabel}-desktop-${timestamp}.${ext}`, {
+        type: screenshot.mimeType,
+      });
+      if (await dispatchRemoteChatAttachment(file)) {
+        setOpen(false);
+        toastManager.add({
+          type: "success",
+          title: gt("Screenshot attached to chat"),
+        });
+        return;
+      }
+      toastManager.add({
+        type: "warning",
+        title: gt("No active chat composer"),
+        description: gt("Open a chat thread first, then attach the screenshot."),
+      });
+    } catch {
+      toastManager.add({
+        type: "error",
+        title: gt("Could not attach screenshot"),
+      });
+    }
+  };
+
+  const handleInsertEntryPathInChat = (fullPath: string) => {
+    if (dispatchRemoteChatPathInsert(fullPath)) {
+      setOpen(false);
+      return;
+    }
+    toastManager.add({
+      type: "warning",
+      title: gt("No active chat composer"),
+      description: gt("Open a chat thread first, then insert the path."),
+    });
   };
 
   const handleCopyEntryPath = async (fullPath: string) => {
@@ -384,23 +469,35 @@ export function RemoteHostToolsDialogHost() {
   const breadcrumbs = listing ? buildBreadcrumbs(listing.path) : [];
 
   const homeShortcutPath = listing?.homePath ?? "~";
-  const homeShortcutLabel = gt("Home", { $context: "macOS user home directory" });
+  const homeShortcutLabel = gt("Home", { $context: "user home directory" });
+  const pathSep = isWindowsHost ? "\\" : "/";
+  const joinHomeChild = (child: string) =>
+    homeShortcutPath === "~"
+      ? `~/${child}`
+      : `${homeShortcutPath.replace(/[\\/]+$/, "")}${pathSep}${child}`;
+  const windowsDriveRoot =
+    isWindowsHost && listing?.homePath && /^[a-zA-Z]:/.test(listing.homePath)
+      ? `${listing.homePath.slice(0, 2)}\\`
+      : "C:\\";
   const quickShortcuts: Array<{ readonly label: string; readonly path: string }> = [
     { label: homeShortcutLabel, path: homeShortcutPath },
     {
-      label: gt("Desktop", { $context: "macOS Desktop folder" }),
-      path: homeShortcutPath === "~" ? "~/Desktop" : `${homeShortcutPath}/Desktop`,
+      label: gt("Desktop", { $context: "Desktop folder" }),
+      path: joinHomeChild("Desktop"),
     },
     {
       label: gt("Documents"),
-      path: homeShortcutPath === "~" ? "~/Documents" : `${homeShortcutPath}/Documents`,
+      path: joinHomeChild("Documents"),
     },
     {
       label: gt("Downloads"),
-      path: homeShortcutPath === "~" ? "~/Downloads" : `${homeShortcutPath}/Downloads`,
+      path: joinHomeChild("Downloads"),
     },
     ...(isDarwinHost ? [{ label: gt("Applications"), path: "/Applications" }] : []),
-    { label: gt("Root"), path: "/" },
+    {
+      label: isWindowsHost ? windowsDriveRoot : gt("Root"),
+      path: isWindowsHost ? windowsDriveRoot : "/",
+    },
   ];
 
   return (
@@ -411,7 +508,7 @@ export function RemoteHostToolsDialogHost() {
             <div className="flex items-center gap-2">
               <MonitorIcon className="size-4 text-primary" aria-hidden />
               <DialogTitle>
-                <T>Mac Desktop &amp; System Folders</T>
+                <T>Remote Desktop &amp; Files</T>
               </DialogTitle>
               {selectedEnvironment ? (
                 <Badge size="sm" variant="secondary">
@@ -422,8 +519,7 @@ export function RemoteHostToolsDialogHost() {
           </div>
           <DialogDescription>
             <T>
-              Capture a single screenshot of your connected Mac desktop or browse its system
-              directories.
+              Capture a desktop screenshot or browse system folders on any connected Relay machine.
             </T>
           </DialogDescription>
         </DialogHeader>
@@ -483,8 +579,8 @@ export function RemoteHostToolsDialogHost() {
               </p>
               <p className="max-w-md text-xs text-muted-foreground">
                 <T>
-                  Pair and connect your Mac in Settings → Environments to capture its desktop or
-                  browse system folders.
+                  Pair and connect another machine in Settings → Environments to capture its desktop
+                  or browse system folders.
                 </T>
               </p>
             </div>
@@ -520,6 +616,17 @@ export function RemoteHostToolsDialogHost() {
 
                   {screenshot ? (
                     <>
+                      {canSendToChat ? (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => void handleAttachScreenshotToChat()}
+                        >
+                          <PaperclipIcon className="size-3.5" aria-hidden />
+                          <T>Attach to chat</T>
+                        </Button>
+                      ) : null}
                       <Button
                         type="button"
                         size="sm"
@@ -569,13 +676,15 @@ export function RemoteHostToolsDialogHost() {
                   <AlertCircleIcon className="mt-0.5 size-4 shrink-0" aria-hidden />
                   <div className="space-y-1">
                     <p className="font-medium">{captureError}</p>
-                    <p className="text-muted-foreground">
-                      <T>
-                        If your Mac blocks screen capture, enable Screen Recording for Relay or the
-                        host terminal in System Settings → Privacy &amp; Security → Screen
-                        Recording.
-                      </T>
-                    </p>
+                    {isDarwinHost ? (
+                      <p className="text-muted-foreground">
+                        <T>
+                          If this Mac blocks screen capture, enable Screen Recording for Relay or
+                          the host terminal in System Settings → Privacy &amp; Security → Screen
+                          Recording.
+                        </T>
+                      </p>
+                    ) : null}
                   </div>
                 </div>
               ) : null}
@@ -593,14 +702,14 @@ export function RemoteHostToolsDialogHost() {
                   <div className="flex flex-col items-center gap-2 py-16 text-xs text-muted-foreground">
                     <Spinner size="md" />
                     <span>
-                      <T>Capturing Mac desktop…</T>
+                      <T>Capturing desktop…</T>
                     </span>
                   </div>
                 ) : (
                   <div className="flex flex-col items-center gap-2 py-16 text-center">
                     <CameraIcon className="size-8 text-muted-foreground/50" aria-hidden />
                     <p className="text-xs text-muted-foreground">
-                      <T>Click “Capture desktop” to pull a fresh screenshot from this Mac.</T>
+                      <T>Click “Capture desktop” to pull a fresh screenshot from this machine.</T>
                     </p>
                   </div>
                 )}
@@ -668,7 +777,11 @@ export function RemoteHostToolsDialogHost() {
                   size="sm"
                   value={pathInput}
                   onChange={(event) => setPathInput(event.target.value)}
-                  placeholder={gt("Enter a Mac folder path, e.g. /Applications or ~/Desktop")}
+                  placeholder={
+                    isWindowsHost
+                      ? gt("Enter a folder path, e.g. C:\\Users or Desktop")
+                      : gt("Enter a folder path, e.g. /Applications or ~/Desktop")
+                  }
                   className="flex-1"
                   aria-label={gt("Folder path")}
                 />
@@ -830,6 +943,29 @@ export function RemoteHostToolsDialogHost() {
                           <span className="hidden w-28 shrink-0 text-right text-2xs text-muted-foreground sm:inline">
                             {entry.modifiedAt ? formatShortTimestamp(entry.modifiedAt) : "-"}
                           </span>
+
+                          {canSendToChat ? (
+                            <Tooltip>
+                              <TooltipTrigger
+                                render={
+                                  <Button
+                                    type="button"
+                                    size="icon-xs"
+                                    variant="ghost-muted"
+                                    aria-label={gt("Insert path for {name} in chat", {
+                                      name: entry.name,
+                                    })}
+                                    onClick={() => handleInsertEntryPathInChat(entry.fullPath)}
+                                  />
+                                }
+                              >
+                                <SendHorizontalIcon className="size-3" aria-hidden />
+                              </TooltipTrigger>
+                              <TooltipPopup side="top">
+                                <T>Insert path in chat</T>
+                              </TooltipPopup>
+                            </Tooltip>
+                          ) : null}
 
                           <Tooltip>
                             <TooltipTrigger

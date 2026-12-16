@@ -379,12 +379,10 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
           {remoteHostToolsSupported ? (
             <SidebarUtilityItem
               icon={<MonitorIcon />}
-              label={gt("Mac Desktop & System Folders")}
+              label={gt("Remote Desktop & Files")}
               hint={
                 showBeginnerHints
-                  ? gt(
-                      "Capture a screenshot of your connected Mac desktop or browse its system folders.",
-                    )
+                  ? gt("Capture a screenshot of a connected machine or browse its system folders.")
                   : undefined
               }
               onClick={handleRemoteHostToolsClick}

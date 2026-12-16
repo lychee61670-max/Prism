@@ -116,6 +116,7 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
   const loadBalancingCandidates = automaticEnvironment
     ? logicalProjectEnvironments
         .filter((candidate) => {
+          if (candidate.isScratchFallback) return false;
           const environment = environmentById.get(candidate.environmentId);
           return (
             environment?.connection.phase === "connected" &&
@@ -331,7 +332,10 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
       }
       carryFanoutSelections(currentDraft, target.environmentId);
       const projectRef = scopeProjectRef(target.environmentId, project.id);
-      if (activeProjectIsScratch) {
+      const currentIsScratchFallback = logicalProjectEnvironments.some(
+        (env) => env.environmentId === currentDraft.environmentId && env.isScratchFallback,
+      );
+      if (activeProjectIsScratch && !currentIsScratchFallback) {
         setLogicalProjectDraftThreadId(
           deriveLogicalProjectKeyFromSettings(project, projectGroupingSettings),
           projectRef,
@@ -343,6 +347,7 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
           projectRef,
           environmentSelection: "manual",
           loadBalancedEnvironmentId: null,
+          ...(target.isScratchFallback ? { branch: null, worktreePath: null } : {}),
         });
       }
       seedDraftModelSelection(draftId, projectRef);
