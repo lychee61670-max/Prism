@@ -201,8 +201,8 @@ function selectOpenCodeRuntimeAdapter(input: {
 
 function selectOpenCodeRuntimeTextGeneration(
   resolve: Effect.Effect<ProbedOpenCode, OpenCodeRuntime.OpenCodeRuntimeError>,
-  v1: ProviderTextGeneration,
-  v2: ProviderTextGeneration,
+  v1: ProviderTextGeneration & Required<Pick<ProviderTextGeneration, "generateContextHandoff">>,
+  v2: ProviderTextGeneration & Required<Pick<ProviderTextGeneration, "generateContextHandoff">>,
 ): ProviderTextGeneration {
   return {
     generateCommitMessage: (input) =>
@@ -234,6 +234,11 @@ function selectOpenCodeRuntimeTextGeneration(
       byOpenCodeRuntime(resolve, {
         v1: v1.generateTranscriptionPostProcessing(input),
         v2: v2.generateTranscriptionPostProcessing(input),
+      }),
+    generateContextHandoff: (input) =>
+      byOpenCodeRuntime(resolve, {
+        v1: v1.generateContextHandoff(input),
+        v2: v2.generateContextHandoff(input),
       }),
   };
 }
