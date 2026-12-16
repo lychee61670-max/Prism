@@ -1,4 +1,5 @@
 import { msg, T, useGT, useMessages } from "gt-react-native";
+import { threadDisplayTitle } from "@t3tools/client-runtime/operations";
 import { NativeScrollView } from "../../native/NativeScrollViewMarker";
 import { LegendList } from "@legendapp/list/react-native";
 import { useNavigation } from "@react-navigation/native";
@@ -25,8 +26,9 @@ import { ThreadSettingsPickerScreen } from "../threads/ThreadSettingsSheet";
 import { SettingsScreen } from "./components/SettingsScreen";
 import {
   NEW_THREAD_DESTINATION_LABEL,
-  useScheduledTaskDestinationLabel,
+  scheduledTaskDestinationLabel,
   useScheduledTaskEditor,
+  useScheduledTaskThread,
 } from "./scheduled-task-editor";
 import { moveDraftToThread, unbindDraftFromThread } from "./scheduledTaskDraft";
 
@@ -203,7 +205,8 @@ export function ScheduledTaskThreadPickerRouteScreen() {
   const environmentId = editor?.environmentId ?? null;
   const projectId = editor?.draft.projectId ?? null;
   const threadId = editor?.draft.threadId ?? null;
-  const currentLabel = useScheduledTaskDestinationLabel(environmentId, threadId);
+  const currentThread = useScheduledTaskThread(environmentId, threadId);
+  const currentLabel = scheduledTaskDestinationLabel(environmentId, threadId, currentThread, m);
   const shells = useVisibleThreadShells();
   const [query, setQuery] = useState("");
   const search = {
@@ -230,7 +233,9 @@ export function ScheduledTaskThreadPickerRouteScreen() {
     ...(needle
       ? []
       : [{ key: "new-thread", title: m(NEW_THREAD_DESTINATION_LABEL), thread: null }]),
-    ...(threadId !== null && currentLabel.toLocaleLowerCase().includes(needle)
+    ...(threadId !== null &&
+    (currentLabel.toLocaleLowerCase().includes(needle) ||
+      currentThread?.title.toLocaleLowerCase().includes(needle))
       ? [{ key: threadId, title: currentLabel, thread: null }]
       : []),
     ...shells
@@ -241,12 +246,13 @@ export function ScheduledTaskThreadPickerRouteScreen() {
           thread.id !== threadId &&
           thread.archivedAt === null &&
           isListedThreadLineage(thread.lineage) &&
-          thread.title.toLocaleLowerCase().includes(needle),
+          (thread.title.toLocaleLowerCase().includes(needle) ||
+            threadDisplayTitle(thread, m).toLocaleLowerCase().includes(needle)),
       )
       .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt))
       .map((thread) => ({
         key: thread.id,
-        title: thread.title.trim() || gt("Untitled thread"),
+        title: threadDisplayTitle(thread, m).trim() || gt("Untitled thread"),
         thread,
       })),
   ];

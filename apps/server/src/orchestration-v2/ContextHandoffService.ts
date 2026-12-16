@@ -79,6 +79,7 @@ export interface ContextHandoffServiceV2Shape {
     readonly toProviderInstanceId: ProviderInstanceId;
     readonly coveredRunOrdinals: OrchestrationV2ContextHandoff["coveredRunOrdinals"];
     readonly runs?: ReadonlyArray<OrchestrationV2Run>;
+    readonly summaryOnly?: boolean;
     readonly strategy: Extract<
       OrchestrationV2ContextHandoff["strategy"],
       "delta_since_target_last_seen" | "full_thread_summary"
@@ -107,7 +108,10 @@ export class ContextHandoffServiceV2 extends Context.Service<
 >()("t3/orchestration-v2/ContextHandoffService/ContextHandoffServiceV2") {}
 
 function compactText(text: string, maxLength = 240): string {
-  const compacted = text.replace(/\s+/g, " ").trim();
+  return clipText(text.replace(/\s+/g, " ").trim(), maxLength);
+}
+
+function clipText(compacted: string, maxLength: number): string {
   if (compacted.length <= maxLength) {
     return compacted;
   }
@@ -498,6 +502,7 @@ const makeContextHandoffService = Effect.fn("orchestrationV2.ContextHandoffServi
       readonly toProviderInstanceId: ProviderInstanceId;
       readonly coveredRunOrdinals: OrchestrationV2ContextHandoff["coveredRunOrdinals"];
       readonly runs?: ReadonlyArray<OrchestrationV2Run>;
+      readonly summaryOnly?: boolean;
       readonly strategy: Extract<
         OrchestrationV2ContextHandoff["strategy"],
         "delta_since_target_last_seen" | "full_thread_summary"
@@ -528,20 +533,36 @@ const makeContextHandoffService = Effect.fn("orchestrationV2.ContextHandoffServi
         ...input,
         threadId: input.sourceThreadId ?? input.threadId,
       });
+      const summaryBudget = Math.min(2_000, tokenCap);
+      const summaryItemLimit = Math.min(600, Math.floor(summaryBudget / 2));
       const selected = selectHistory({
         messages: input.items.flatMap((item) => {
           const message = historicalMessage(item);
-          return message === null
-            ? []
-            : [
-                {
-                  ...message,
-                  ...(item.runId === null ? {} : { runStatus: runStatuses.get(item.runId) }),
-                },
-              ];
+          if (
+            message === null ||
+            (input.summaryOnly &&
+              item.type !== "user_message" &&
+              item.type !== "assistant_message" &&
+              item.type !== "file_change")
+          )
+            return [];
+          const content = input.summaryOnly
+            ? message.text.replace(/\s+/g, " ").trim()
+            : message.text;
+          const text = input.summaryOnly ? clipText(content, summaryItemLimit) : content;
+          return [
+            {
+              ...message,
+              text,
+              ...(text === content ? {} : { truncated: true as const }),
+              ...(item.runId === null ? {} : { runStatus: runStatuses.get(item.runId) }),
+            },
+          ];
         }),
         coverage,
-        budget: tokenCap,
+        ...(input.summaryOnly
+          ? { budget: summaryBudget, budgetUnit: "summary_tokens" }
+          : { budget: tokenCap }),
       });
       return {
         id: handoffId,

@@ -575,6 +575,7 @@
   "e74cdce826fd94ab": "Saisissez le chemin d’un projet.",
   "4eebe8bbc5907330": "Les chemins de style Windows ne sont pris en charge que dans les environnements Windows.",
   "ea78342e7872513d": "Les chemins relatifs nécessitent un projet actif dans cet environnement.",
+  "035771043f30f671": "{title} (suite)",
   "f489a8ac81c2f3e8": "Image jointe",
   "9cad397f779cc665": "Images jointes",
   "cc8d3962de35e0ec": "Fichier : {name}",
@@ -4577,6 +4578,7 @@
     }
   ],
   "a2aaca7ff8310186": "Ouvrir la discussion",
+  "e027e0afea246717": "Ouvrir la discussion",
   "a3048aaa541b7744": "Activité",
   "4a3cbccb2beedeb0": "image",
   "36fb7b9046d2e288": "Appels d’outils",
@@ -4676,6 +4678,7 @@
   "b82e7048f8e39cdb": "Exécution interrompue",
   "761afeb881bd5ac8": "Fork d’une conversation",
   "a02a5c40dfd8c806": "Fork de conversation",
+  "07860e8bf03b4dbb": "Reprise à partir d’un résumé, car la fenêtre de contexte était presque pleine",
   "717498f2abb43bfe": "Ouvrir la conversation source",
   "81cbd4ade23efc77": "Ouvrir le fork",
   "c026ded437a942ee": "sur {environment}",

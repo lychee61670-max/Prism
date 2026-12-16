@@ -1,8 +1,10 @@
 import { ConversationUsage } from "./chat/ConversationUsage";
+import { threadDisplayTitle } from "@t3tools/client-runtime/operations";
 import { m } from "../i18n/messages";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { useGT, useMessages } from "gt-react";
 import { ChildThreadApprovals } from "./chat/ChildThreadApprovals";
+import { ContextLimitContinuation } from "./chat/ContextLimitContinuation";
 import { draftSupportedRuntimeModes } from "./chat/runtimeModeConfig";
 import { workspaceAreaProps } from "../lib/workspaceFocus";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
@@ -3587,6 +3589,11 @@ export default function ChatView(props: ChatViewProps) {
               activeThreadId={activeThread.id}
               isServerThread={isServerThread}
               activeThreadTitle={activeThread.title}
+              displayThreadTitle={
+                activeThreadShell
+                  ? threadDisplayTitle(activeThreadShell, messages)
+                  : activeThread.title
+              }
               activeThreadLinkOrigin={activeThreadShell?.linkOrigin?.label ?? null}
               activeProject={activeProject ?? null}
               parentThreadLink={headerParentThreadLink}
@@ -3813,6 +3820,15 @@ export default function ChatView(props: ChatViewProps) {
                         : undefined
                     }
                   >
+                    {activeThreadRef && (
+                      <ContextLimitContinuation
+                        threadRef={activeThreadRef}
+                        autoOpen={
+                          !embedded && routeKind === "server" && activeThreadKey === routeThreadKey
+                        }
+                        onOpenThread={onOpenRelatedThreadStable}
+                      />
+                    )}
                     <ChildThreadApprovals threadRef={activeThreadRef} />
                     <div className="relative">
                       <ComposerSurface.Shell contextRow={showComposerContextStrip}>

@@ -1450,7 +1450,11 @@ export const layer: Layer.Layer<
             (candidate) => candidate.ordinal > sourceRun.ordinal && isActiveRun(candidate),
           );
           let nativeForkFailure: string | undefined;
+          const contextLimit =
+            projection.thread.forkedFrom?.type === "run" &&
+            projection.thread.forkedFrom.contextLimit === true;
           if (
+            !contextLimit &&
             (sourceRun.status === "completed" || sourceRun.status === "waiting") &&
             (!sourceBusy ||
               canForkBusySourceNatively(
@@ -1517,6 +1521,7 @@ export const layer: Layer.Layer<
           const createdAt = yield* DateTime.now;
           const handoff = yield* contextHandoffService.prepareProviderHandoff({
             threadId: projection.thread.id,
+            sourceThreadId: sourceProjection.thread.id,
             targetRunId: run.id,
             transferId: nativeForkTransfer.id,
             fromProviderThreadIds: [sourceProviderThread.id],
@@ -1528,6 +1533,7 @@ export const layer: Layer.Layer<
               sourceItems,
             ),
             strategy: "full_thread_summary",
+            summaryOnly: contextLimit,
             items: sourceItems,
             runs: sourceProjection.runs,
             createdAt,

@@ -1,6 +1,7 @@
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { CheckIcon, MessageSquareIcon } from "lucide-react";
-import { T, useGT } from "gt-react";
+import { T, useGT, useMessages } from "gt-react";
+import { threadDisplayTitle } from "@t3tools/client-runtime/operations";
 import { useState } from "react";
 
 import { useProjects, useVisibleThreadShells } from "~/state/entities";
@@ -24,6 +25,7 @@ export function ThreadLinkPicker({
   onSelect: (threadId: ThreadId) => void;
 }) {
   const gt = useGT();
+  const messages = useMessages();
   const threads = useVisibleThreadShells();
   const projects = useProjects();
   const [query, setQuery] = useState("");
@@ -40,7 +42,9 @@ export function ThreadLinkPicker({
       (thread) =>
         thread.environmentId === environmentId &&
         thread.archivedAt === null &&
-        matches(`${thread.title} ${projectNames.get(thread.projectId) ?? ""}`),
+        matches(
+          `${threadDisplayTitle(thread, messages)} ${thread.title} ${projectNames.get(thread.projectId) ?? ""}`,
+        ),
     )
     .toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   return (
@@ -63,7 +67,9 @@ export function ThreadLinkPicker({
               >
                 <MessageSquareIcon aria-hidden className="size-4 shrink-0" />
                 <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="truncate">{thread.title || gt("Untitled thread")}</span>
+                  <span className="truncate">
+                    {threadDisplayTitle(thread, messages) || gt("Untitled thread")}
+                  </span>
                   <span className="truncate text-xs text-muted-foreground">
                     {projectNames.get(thread.projectId)}
                   </span>

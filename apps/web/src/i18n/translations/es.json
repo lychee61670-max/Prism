@@ -575,6 +575,7 @@
   "e74cdce826fd94ab": "Introduce la ruta de un proyecto.",
   "4eebe8bbc5907330": "Las rutas de estilo Windows solo son compatibles en entornos Windows.",
   "ea78342e7872513d": "Las rutas relativas requieren un proyecto activo en este entorno.",
+  "035771043f30f671": "{title} (continuación)",
   "f489a8ac81c2f3e8": "Imagen adjunta",
   "9cad397f779cc665": "Imágenes adjuntas",
   "cc8d3962de35e0ec": "Archivo: {name}",
@@ -4576,6 +4577,7 @@
     }
   ],
   "a2aaca7ff8310186": "Abrir chat",
+  "e027e0afea246717": "Abrir chat",
   "a3048aaa541b7744": "Actividad",
   "4a3cbccb2beedeb0": "imagen",
   "36fb7b9046d2e288": "Llamadas a herramientas",
@@ -4675,6 +4677,7 @@
   "b82e7048f8e39cdb": "Ejecución interrumpida",
   "761afeb881bd5ac8": "Bifurcado de la conversación",
   "a02a5c40dfd8c806": "Bifurcación de la conversación",
+  "07860e8bf03b4dbb": "Se continuó a partir de un resumen porque la ventana de contexto estaba casi llena",
   "717498f2abb43bfe": "Abrir la conversación original",
   "81cbd4ade23efc77": "Abrir bifurcación",
   "c026ded437a942ee": "en {environment}",

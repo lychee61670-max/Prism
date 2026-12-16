@@ -5,6 +5,15 @@ import type {
   OrchestrationV2UserMessageInputIntent,
 } from "@t3tools/contracts";
 
+export function isContextLimitContinuationPrompt(item: OrchestrationV2TurnItem): boolean {
+  return (
+    item.type === "user_message" &&
+    item.createdBy === "agent" &&
+    item.creationSource === "server" &&
+    item.messageId.startsWith("server:context-limit:")
+  );
+}
+
 type TimelineRun = Pick<OrchestrationV2Run, "id" | "status"> &
   Partial<Pick<OrchestrationV2Run, "startedAt">>;
 type TimelineRunAttempt = Pick<OrchestrationV2RunAttempt, "runId" | "rootNodeId" | "status">;

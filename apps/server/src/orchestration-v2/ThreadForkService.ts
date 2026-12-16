@@ -60,6 +60,7 @@ export interface ThreadForkServiceV2Shape {
     readonly targetThreadId: ThreadId;
     readonly title?: string;
     readonly sideChat?: boolean;
+    readonly contextLimit?: true;
     readonly createdBy: OrchestrationV2Actor;
     readonly creationSource: OrchestrationV2CreationSource;
     readonly createdAt: DateTime.Utc;
@@ -102,12 +103,13 @@ export const layer: Layer.Layer<ThreadForkServiceV2> = Layer.succeed(
       // The remote parent delegated the source thread, not its forks.
       // Nor is a fork a step of the run its source was one of.
       const {
-        delegatedFrom: _delegatedFrom,
+        delegatedFrom,
         workflowRun: _workflowRun,
         ...inherited
       } = input.sourceProjection.thread;
       const targetThread: OrchestrationV2AppThread = {
         ...inherited,
+        ...(input.contextLimit && delegatedFrom != null ? { delegatedFrom } : {}),
         // PR context follows the conversation; watching remains the source thread's responsibility.
         pullRequests: input.sourceProjection.thread.pullRequests?.map(
           ({ watch: _watch, ...link }) => link,
@@ -115,21 +117,31 @@ export const layer: Layer.Layer<ThreadForkServiceV2> = Layer.succeed(
         createdBy: input.createdBy,
         creationSource: input.creationSource,
         id: input.targetThreadId,
-        title: input.title ?? `${input.sourceProjection.thread.title} fork`,
+        title:
+          input.title ??
+          (input.contextLimit ? `${inherited.title} (continued)` : `${inherited.title} fork`),
         // The source's title job and rename stay with the source thread.
         titleRegeneration: null,
         titleRenamed: false,
         activeProviderThreadId: null,
-        lineage: {
-          parentThreadId: input.sourceProjection.thread.id,
-          relationshipToParent: "fork",
-          rootThreadId: input.sourceProjection.thread.lineage.rootThreadId,
-          ...(input.sideChat ? { sideChat: true } : {}),
-        },
+        lineage:
+          input.contextLimit && sourceLineage.relationshipToParent === "subagent"
+            ? sourceLineage
+            : {
+                parentThreadId: input.sourceProjection.thread.id,
+                relationshipToParent: "fork",
+                rootThreadId: input.sourceProjection.thread.lineage.rootThreadId,
+                ...(input.sideChat ? { sideChat: true } : {}),
+              },
         forkedFrom:
           sourceRun === null
             ? null
-            : { type: "run", threadId: input.sourceProjection.thread.id, runId: sourceRun.id },
+            : {
+                type: "run",
+                threadId: inherited.id,
+                runId: sourceRun.id,
+                ...(input.contextLimit ? { contextLimit: true } : {}),
+              },
         createdAt: input.createdAt,
         updatedAt: input.createdAt,
         archivedAt: null,
@@ -160,6 +172,7 @@ export const layer: Layer.Layer<ThreadForkServiceV2> = Layer.succeed(
           sourceRun?.providerInstanceId ?? input.sourceProjection.thread.providerInstanceId,
         // Only native forks retain this context; portable handoffs rebuild it.
         sourceTokenUsage:
+          !input.contextLimit &&
           (sourceRun?.status === "completed" || sourceRun?.status === "waiting") &&
           input.sourceProviderThread?.nativeThreadRef?.strength === "strong"
             ? input.sourceTokenUsage

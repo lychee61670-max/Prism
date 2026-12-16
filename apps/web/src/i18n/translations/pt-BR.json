@@ -575,6 +575,7 @@
   "e74cdce826fd94ab": "Informe o caminho de um projeto.",
   "4eebe8bbc5907330": "Caminhos no estilo Windows só são compatíveis com ambientes Windows.",
   "ea78342e7872513d": "Caminhos relativos exigem um projeto ativo neste ambiente.",
+  "035771043f30f671": "{title} (continuação)",
   "f489a8ac81c2f3e8": "Imagem anexada",
   "9cad397f779cc665": "Imagens anexadas",
   "cc8d3962de35e0ec": "Arquivo: {name}",
@@ -4576,6 +4577,7 @@
     }
   ],
   "a2aaca7ff8310186": "Abrir chat",
+  "e027e0afea246717": "Abrir chat",
   "a3048aaa541b7744": "Atividade",
   "4a3cbccb2beedeb0": "imagem",
   "36fb7b9046d2e288": "Chamadas de ferramenta",
@@ -4675,6 +4677,7 @@
   "b82e7048f8e39cdb": "Execução interrompida",
   "761afeb881bd5ac8": "Fork da conversa",
   "a02a5c40dfd8c806": "Fork da conversa",
+  "07860e8bf03b4dbb": "A conversa continuou a partir de um resumo porque a janela de contexto estava quase cheia",
   "717498f2abb43bfe": "Abrir a conversa de origem",
   "81cbd4ade23efc77": "Abrir fork",
   "c026ded437a942ee": "em {environment}",

@@ -575,6 +575,7 @@
   "e74cdce826fd94ab": "Ange en projektsökväg.",
   "4eebe8bbc5907330": "Sökvägar i Windows-stil stöds bara i Windows-miljöer.",
   "ea78342e7872513d": "Relativa sökvägar kräver ett aktivt projekt i den här miljön.",
+  "035771043f30f671": "{title} (fortsättning)",
   "f489a8ac81c2f3e8": "Bifogad bild",
   "9cad397f779cc665": "Bifogade bilder",
   "cc8d3962de35e0ec": "Fil: {name}",
@@ -4577,6 +4578,7 @@
     }
   ],
   "a2aaca7ff8310186": "Öppna chatt",
+  "e027e0afea246717": "Öppna chatt",
   "a3048aaa541b7744": "Aktivitet",
   "4a3cbccb2beedeb0": "bild",
   "36fb7b9046d2e288": "Verktygsanrop",
@@ -4676,6 +4678,7 @@
   "b82e7048f8e39cdb": "Körningen avbröts",
   "761afeb881bd5ac8": "Forkad från konversation",
   "a02a5c40dfd8c806": "Konversationsfork",
+  "07860e8bf03b4dbb": "Konversationen fortsatte från en sammanfattning eftersom kontextfönstret nästan var fullt",
   "717498f2abb43bfe": "Öppna källkonversation",
   "81cbd4ade23efc77": "Öppna fork",
   "c026ded437a942ee": "på {environment}",

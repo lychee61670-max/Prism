@@ -17,6 +17,7 @@ import {
 } from "@t3tools/client-runtime/work-log/item-detail";
 import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { T, useGT, useLocale, useMessages } from "gt-react-native";
+import { threadDisplayTitle } from "@t3tools/client-runtime/operations";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type * as React from "react";
 import { AppState, Pressable, ScrollView, View } from "react-native";
@@ -320,7 +321,11 @@ export function LinkedThreadView(props: {
     <View collapsable={false} className={inInspector ? "flex-1 bg-screen" : "flex-1 bg-sheet"}>
       <ThreadInspectorHeader
         {...presentation}
-        title={projection?.thread.title || target.title || gt("Thread on {label}", { label })}
+        title={
+          (projection && threadDisplayTitle(projection.thread, m)) ||
+          target.title ||
+          gt("Thread on {label}", { label })
+        }
       />
       <ScreenContent>
         <ScrollView

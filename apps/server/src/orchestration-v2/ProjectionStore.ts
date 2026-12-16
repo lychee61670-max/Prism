@@ -192,7 +192,8 @@ export type ProjectionRecoveryKind =
   | "restart-continuations"
   | "subagent-results"
   | "delegated-completions"
-  | "unread-steers";
+  | "unread-steers"
+  | "context-limit-handoffs";
 
 export type ProjectionLimitRecoveryCandidate = Pick<
   OrchestrationV2ThreadShell,
@@ -993,6 +994,9 @@ function preserveRunRecordedFields(
     current.restartCancelledBackgroundWork !== undefined
       ? { restartCancelledBackgroundWork: current.restartCancelledBackgroundWork }
       : {}),
+    ...(next.contextLimitHandoff === undefined && current.contextLimitHandoff !== undefined
+      ? { contextLimitHandoff: current.contextLimitHandoff }
+      : {}),
     // Only a submission sets the output; a lifecycle write carries it as it was when read.
     ...(current.output !== undefined ? { output: current.output } : {}),
   };
@@ -1646,7 +1650,15 @@ function makeForkMarkerTurnItem(input: {
     completedAt: createdAt,
     updatedAt: createdAt,
     type: "fork",
-    source: { type: "run", threadId: input.sourceThreadId, runId: input.sourceRunId },
+    source: {
+      type: "run",
+      threadId: input.sourceThreadId,
+      runId: input.sourceRunId,
+      ...(input.targetProjection.thread.forkedFrom?.type === "run" &&
+      input.targetProjection.thread.forkedFrom.contextLimit
+        ? { contextLimit: true }
+        : {}),
+    },
     targetThreadId: input.targetProjection.thread.id,
   };
 }
@@ -2627,7 +2639,10 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, SqlClient.SqlClient> =
                 completed_at = excluded.completed_at,
                 payload_json = ${keepRecordedRunOutput(
                   keepRecordedRunField(
-                    keepRecordedRunField(sql`excluded.payload_json`, "$.delegatedCompletion"),
+                    keepRecordedRunField(
+                      keepRecordedRunField(sql`excluded.payload_json`, "$.delegatedCompletion"),
+                      "$.contextLimitHandoff",
+                    ),
                     "$.restartCancelledBackgroundWork",
                   ),
                 )}
@@ -5163,6 +5178,13 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, SqlClient.SqlClient> =
                   AND CASE WHEN json_valid(item.payload_json)
                     THEN json_extract(item.payload_json, '$.inputIntent') IN ('steer', 'promoted_queued_to_steer')
                     ELSE 0 END
+              `;
+            case "context-limit-handoffs":
+              return sql`
+                SELECT thread_id FROM orchestration_v2_projection_runs
+                WHERE CASE WHEN json_valid(payload_json)
+                  THEN json_extract(payload_json, '$.contextLimitHandoff.state') = 'pending'
+                  ELSE 0 END
               `;
             case "delegated-completions":
               return sql`
