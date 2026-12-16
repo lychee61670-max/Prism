@@ -36,7 +36,6 @@ import {
 
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 
-import { ProjectFavicon } from "../../components/ProjectFavicon";
 import { GlassSurface } from "../../components/ui/GlassSurface";
 import { RowPressable } from "../../components/ui/RowPressable";
 import { AppText as Text } from "../../components/ui/AppText";
@@ -140,16 +139,7 @@ function PaletteRow(props: {
       style={{ height: ROW_HEIGHT }}
     >
       <View className="w-7 items-center">
-        {props.item.project ? (
-          <ProjectFavicon
-            environmentId={props.item.project.environmentId}
-            faviconPath={props.item.project.faviconPath}
-            projectIcon={props.item.project.projectIcon}
-            projectTitle={props.item.project.title}
-            size={20}
-            workspaceRoot={props.item.project.workspaceRoot}
-          />
-        ) : (
+        {props.item.project ? null : (
           <SymbolView
             name={itemIcon(props.item)}
             size={20}

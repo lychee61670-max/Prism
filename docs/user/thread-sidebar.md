@@ -61,6 +61,20 @@ in a new thread's model picker to add or remove them. A regular click returns to
 single model. Choose a base branch and send. Each selection starts a separate thread
 and worktree while you stay in the new thread composer. This requires a Git project.
 
+## Follow a task across sessions
+
+When a task continues after reaching its context limit or delegates work to another
+model, its sessions stay together in the thread list. On web and desktop, expand
+**Task** for a compact row for the main model and another for delegated execution.
+Continuations stay behind the segment count instead of adding rows to the sidebar.
+Click that count to open **Task history** in thread details on the right, where you
+can open any segment in a compact relationship list. Choose **Details** there
+to show the complete titles, models and environments.
+The main and delegated rows open the current segment, or the latest when none in
+that row is selected. File drops and context menus act on that same segment.
+On mobile, expand the task to open an individual session. Manual forks remain
+separate tasks, and search still finds individual sessions on every client.
+
 ## Pin and reorder threads
 
 Pin a thread from its menu to keep it above your active work.

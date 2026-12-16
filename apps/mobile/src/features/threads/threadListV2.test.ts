@@ -1,4 +1,5 @@
 import { threadSearchMatchKey } from "@t3tools/client-runtime/state/thread-search";
+import { groupTaskSessions } from "@t3tools/client-runtime/state/thread-relationships";
 import { createInboxReturnTracker } from "@t3tools/client-runtime/state/thread-inbox";
 import { presentThreadShell } from "@t3tools/client-runtime/state/models";
 import * as DateTime from "effect/DateTime";
@@ -62,6 +63,65 @@ function makeThread(
 }
 
 const NOW = "2026-06-02T00:00:00.000Z";
+
+it("groups automatic continuations into one task row while search can find each session", () => {
+  const main = makeThread({ id: ThreadId.make("task-main"), title: "Export task" });
+  const next = makeThread({
+    id: ThreadId.make("task-next"),
+    title: "Export continuation",
+    createdAt: "2026-06-01T00:00:00.000Z",
+    forkedFrom: { type: "run", contextLimit: true, threadId: main.id, runId: RunId.make("run") },
+  });
+  const manual = makeThread({
+    id: ThreadId.make("manual"),
+    title: "Manual experiment",
+    forkedFrom: { type: "run", threadId: main.id, runId: RunId.make("run") },
+  });
+  const input = { threads: [main, next, manual], environmentId: null, searchQuery: "", now: NOW };
+  const layout = buildThreadListV2Items(input);
+  expect(layout.items.map(({ thread }) => thread.id)).toEqual([next.id, manual.id]);
+  expect(layout.items[0]?.taskGroup?.sessions).toHaveLength(2);
+  const matches = buildThreadListV2Items({ ...input, searchQuery: "Export" });
+  expect(new Set(matches.items.map(({ thread }) => thread.id))).toEqual(
+    new Set([main.id, next.id]),
+  );
+});
+
+it("searches grouped workers omitted from navigation by title and message content", () => {
+  const main = makeThread({ id: ThreadId.make("main"), title: "Export task" });
+  const worker = makeThread({
+    id: ThreadId.make("worker"),
+    title: "Local implementation",
+    lineage: { rootThreadId: main.id, parentThreadId: main.id, relationshipToParent: "subagent" },
+  });
+  const next = makeThread({
+    id: ThreadId.make("next"),
+    title: "Worker continuation",
+    lineage: worker.lineage,
+    forkedFrom: { type: "run", contextLimit: true, threadId: worker.id, runId: RunId.make("run") },
+  });
+  const input = {
+    threads: [main],
+    taskGroups: groupTaskSessions([main, worker, next]).byThreadKey,
+    environmentId: null,
+    searchQuery: "Local implementation",
+    now: NOW,
+  };
+  expect(buildThreadListV2Items(input).items.map(({ thread }) => thread.id)).toEqual([worker.id]);
+  expect(
+    buildThreadListV2Items({ ...input, searchQuery: "Worker continuation" }).items.map(
+      ({ thread }) => thread.id,
+    ),
+  ).toEqual([next.id]);
+  const key = threadSearchMatchKey({ environmentId, threadId: next.id });
+  const byContent = buildThreadListV2Items({
+    ...input,
+    searchQuery: "unique transcript text",
+    matchedThreadKeys: new Set([key]),
+  });
+  expect(byContent.items.map(({ thread }) => thread.id)).toEqual([next.id]);
+  expect(byContent.contentOnlyThreadKeys.has(key)).toBe(true);
+});
 
 describe("resolveThreadListV2SnoozeMenuSelection", () => {
   it("recomputes the environment's presets instead of using old timestamps", () => {
@@ -1337,7 +1397,7 @@ describe("cross-section thread drops", () => {
   });
 });
 
-it("excludes subagents from navigation, search and ordering while retaining user forks", () => {
+it("keeps subagents grouped in navigation and ordering but searchable while retaining user forks", () => {
   const root = makeThread({ id: ThreadId.make("root"), title: "Root" });
   const child = makeThread({
     id: ThreadId.make("child"),
@@ -1356,8 +1416,13 @@ it("excludes subagents from navigation, search and ordering while retaining user
     ),
   ).toEqual([fork.id, root.id]);
   expect(
-    buildThreadListV2Items({ threads, environmentId: null, searchQuery: "Child", now: NOW }).items,
-  ).toEqual([]);
+    buildThreadListV2Items({
+      threads,
+      environmentId: null,
+      searchQuery: "Child",
+      now: NOW,
+    }).items.map((item) => item.thread.id),
+  ).toEqual([child.id]);
   expect(
     getThreadListV2OrderedSection({ threads, section: "active", now: NOW }).map(
       (thread) => thread.id,

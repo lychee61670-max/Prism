@@ -4,6 +4,7 @@ import { parseThreadKey, threadKey } from "@t3tools/client-runtime/state/entitie
 import { visibilityParentKey } from "@t3tools/client-runtime/state/threads";
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import * as Option from "effect/Option";
+import { Atom } from "effect/reactivity";
 import { Navigate, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 
@@ -19,7 +20,12 @@ import {
 } from "../state/entities";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { useEnvironmentShellStatus } from "../state/shell";
-import { environmentThreadShells, threadFamilies, useEnvironmentThread } from "../state/threads";
+import {
+  environmentThreadDetails,
+  environmentThreadShells,
+  threadFamilies,
+  useEnvironmentThread,
+} from "../state/threads";
 import {
   buildThreadRouteParams,
   isThreadRouteSnapshotAuthoritative,
@@ -28,20 +34,24 @@ import {
 } from "../threadRoutes";
 
 /**
- * Keeps the family of an open thread the shell leaves out (an older settled thread) in the shell
- * rows until the route leaves it, so every reader of its shell row finds it.
+ * Keeps the open task's persisted family in shell-only views, including idle children that the
+ * shell leaves out even when their parent is listed.
  */
-export function useOpenThreadFamily(threadRef: ScopedThreadRef | null, missing: boolean) {
+export function useOpenThreadFamily(threadRef: ScopedThreadRef | null, enabled: boolean) {
   const key = threadRef === null ? null : scopedThreadKey(threadRef);
   // Sticks to the route thread, so the row the family brings in does not release it.
   const [mountedKey, setMountedKey] = useState<string | null>(null);
-  const nextKey = missing || mountedKey === key ? key : null;
+  const nextKey = enabled || mountedKey === key ? key : null;
   if (nextKey !== mountedKey) setMountedKey(nextKey);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- holds the open thread's family in the thread family registry until the route leaves it
   useEffect(() => {
     const ref = mountedKey === null ? null : parseScopedThreadKey(mountedKey);
     if (ref === null) return;
-    return threadFamilies.mount(appAtomRegistry, ref.environmentId, ref.threadId);
+    const subagents = Atom.map(
+      environmentThreadDetails.quietThreadAtom(ref),
+      (thread) => thread?.projection.subagents ?? [],
+    );
+    return threadFamilies.mountHistory(appAtomRegistry, ref.environmentId, ref.threadId, subagents);
   }, [mountedKey]);
 }
 
@@ -108,7 +118,7 @@ export function ThreadRouteView({
     unlistedThreadRef?.environmentId ?? null,
     unlistedThreadRef?.threadId ?? null,
   );
-  useOpenThreadFamily(serverThreadRef, bootstrapComplete && unlistedThreadRef !== null);
+  useOpenThreadFamily(serverThreadRef, bootstrapComplete);
   const hiddenKeys = useAtomValue(environmentThreadShells.hiddenThreadKeysAtom);
   const unlistedThread = Option.getOrNull(Option.map(unlistedThreadDetail.data, (p) => p.thread));
   const unlistedParentKey =

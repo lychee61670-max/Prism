@@ -14,10 +14,7 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
 import * as MobileDatabase from "../persistence/mobile-database";
-import {
-  attachProjectFaviconDatabase,
-  projectFaviconDatabaseCache,
-} from "../lib/projectFaviconDatabaseCache";
+
 import { decodeStoredShellSnapshot } from "./shell-cache-decoding";
 
 const SERVER_CONFIG_CACHE_SCHEMA_VERSION = 1;
@@ -95,7 +92,7 @@ function loadDecodedCache<A, B, E>(input: {
 
 export const make = Effect.fn("MobileEnvironmentCacheStore.make")(function* () {
   const database = yield* MobileDatabase.MobileDatabase;
-  attachProjectFaviconDatabase(database);
+
   const encodeStoredShellSnapshot = makeStoredShellSnapshotEncoder();
   const encodeStoredThreadSnapshot = makeStoredThreadSnapshotEncoder({ format: "compact" });
   const threadWriteOrder = makeThreadCacheWriteOrder();
@@ -116,13 +113,7 @@ export const make = Effect.fn("MobileEnvironmentCacheStore.make")(function* () {
                   : { ...stored.snapshot, origin: stored.origin },
               )
             : Option.none(),
-      }).pipe(
-        Effect.zipWith(
-          Effect.promise(() => projectFaviconDatabaseCache.hydrate()),
-          (snapshot) => snapshot,
-          { concurrent: true },
-        ),
-      ),
+      }),
     ),
     saveShell: Effect.fn("MobileEnvironmentCache.saveShell")(
       function* (environmentId, snapshot, origin) {
@@ -254,10 +245,9 @@ export const make = Effect.fn("MobileEnvironmentCacheStore.make")(function* () {
     ),
     clear: Effect.fn("MobileEnvironmentCache.clear")((environmentId) => {
       threadWriteOrder.clearEnvironment(environmentId);
-      return Effect.promise(() => projectFaviconDatabaseCache.clearEnvironment(environmentId)).pipe(
-        Effect.andThen(database.clearEnvironmentCache(environmentId)),
-        Effect.mapError(mapDatabaseError("clear-environment")),
-      );
+      return database
+        .clearEnvironmentCache(environmentId)
+        .pipe(Effect.mapError(mapDatabaseError("clear-environment")));
     }),
   });
 });

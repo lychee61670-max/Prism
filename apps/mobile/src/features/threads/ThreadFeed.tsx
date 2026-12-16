@@ -23,7 +23,6 @@ import { useMarkdownImageSource } from "../../native/useMarkdownImageSource";
 import {
   enrichedContextLinkCustomization,
   enrichedThreadLinkCustomization,
-  withChipIcon,
 } from "../../native/useEnrichedLinkVariants";
 import {
   enrichedSkillInstructionsPath,
@@ -295,7 +294,6 @@ import {
   useEnvironmentPreviewTunnelOff,
   useLiveThreadLinkLabels,
   useQuietThreadShell,
-  useThreadChipIcons,
 } from "../../state/entities";
 import { useEnvironmentPresentation } from "../../state/presentation";
 import { useThreadSelection } from "../../state/use-thread-selection";
@@ -1343,7 +1341,7 @@ const AssistantMarkdownContent = memo(function AssistantMarkdownContent(props: {
     });
   };
   const models = useModelMentions(props.environmentId, props.markdown);
-  const threadIcons = useThreadChipIcons(props.environmentId, liveMarkdown);
+
   const withGallery = useFilePreviewGallery();
   const onImagePress = props.linkHandlers.onImagePress;
   const linkHandlers: MarkdownLinkHandlers = {
@@ -1352,8 +1350,6 @@ const AssistantMarkdownContent = memo(function AssistantMarkdownContent(props: {
     onLinkPress: (href) => props.linkHandlers.onLinkPress(href, props.reply),
     onFileContextMenuAction: (href, actionId) =>
       props.linkHandlers.onFileContextMenuAction(href, actionId, props.reply),
-    linkCustomization: (href) =>
-      withChipIcon(props.linkHandlers.linkCustomization?.(href), threadIcons.get(href)),
   };
 
   return (
@@ -2764,7 +2760,7 @@ function UserMessageContent(props: UserMessageContentProps) {
       linkedThreadEnvironmentIds(props.text, props.environmentId),
     ),
   );
-  const threadIcons = useThreadChipIcons(props.environmentId, liveText, props.context?.records);
+
   const text = replaceComposerContextReferences(liveText, (ref) => {
     const available = props.context?.records.some((record) => record.contextId === ref.contextId);
     const label = available ? ref.label : gt("{label} (unavailable)", { label: ref.label });
@@ -2849,11 +2845,8 @@ function UserMessageContent(props: UserMessageContentProps) {
             }
           },
           linkCustomization: (href) =>
-            withChipIcon(
-              enrichedContextLinkCustomization(href, props.context?.records ?? []) ??
-                props.linkHandlers.linkCustomization?.(href),
-              threadIcons.get(href),
-            ),
+            enrichedContextLinkCustomization(href, props.context?.records ?? []) ??
+            props.linkHandlers.linkCustomization?.(href),
         }}
       />
       {selected ? (

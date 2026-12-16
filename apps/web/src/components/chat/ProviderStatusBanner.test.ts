@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vite-plus/test";
 import { ProviderDriverKind, ProviderInstanceId, type ServerProvider } from "@t3tools/contracts";
+import { mFallback } from "gt-react";
+import type { MessageResolver } from "../../i18n/messages";
 import {
   dismissProviderStatusBannerForSession,
   getProviderStatusBannerKey,
   getProviderStatusDismissalKey,
+  getProviderStatusDisplayName,
   getProviderStatusMessage,
   isProviderStatusBannerDismissedForSession,
   shouldShowProviderStatusBanner,
@@ -35,6 +38,38 @@ function shownAfterDismissing(dismissed: ServerProvider, shown: ServerProvider):
     getProviderStatusBannerKey(shown) === getProviderStatusBannerKey(dismissed),
   );
 }
+
+it("localizes default local-provider names and setup guidance, not custom names or diagnostics", () => {
+  const local = { ...provider, driver: ProviderDriverKind.make("local") };
+  const guidance =
+    "Choose a preset (Ollama, LM Studio, MLX-LM) or enter an OpenAI-compatible local endpoint to discover models.";
+  const resolve = ((message: string | null | undefined) => {
+    if (message == null) return message;
+    const text = mFallback(message);
+    return text === "Local models"
+      ? "本地模型"
+      : text === guidance
+        ? "选择预设以发现本地模型。"
+        : text;
+  }) as MessageResolver;
+  expect(getProviderStatusDisplayName(local, resolve)).toBe("本地模型");
+  expect(getProviderStatusDisplayName({ ...local, displayName: "Local Models" }, resolve)).toBe(
+    "本地模型",
+  );
+  expect(getProviderStatusDisplayName({ ...local, displayName: "Local" }, resolve)).toBe(
+    "本地模型",
+  );
+  expect(getProviderStatusDisplayName({ ...local, displayName: "My Ollama" }, resolve)).toBe(
+    "My Ollama",
+  );
+  expect(getProviderStatusMessage({ ...local, message: guidance }, resolve)).toBe(
+    "选择预设以发现本地模型。",
+  );
+  expect(getProviderStatusMessage({ ...local, message: "Custom endpoint error" }, resolve)).toBe(
+    "Custom endpoint error",
+  );
+  expect(getProviderStatusMessage({ ...provider, message: guidance }, resolve)).toBe(guidance);
+});
 
 describe("compatibility banners", () => {
   it("shows and dismisses a warning on a healthy provider, then clears it after policy relaxation", () => {

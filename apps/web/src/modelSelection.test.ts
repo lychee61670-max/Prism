@@ -419,6 +419,11 @@ describe("instance-scoped model selection", () => {
       availableModel: "auto-smart",
       missingModel: "claude-opus-5-5",
     },
+    {
+      driverName: "local",
+      availableModel: "llama3.3:latest",
+      missingModel: "qwen3-coder:30b",
+    },
   ])("$driverName catalog gaps", ({ driverName, availableModel, missingModel }) => {
     it("preserves a selected model when a catalog refresh no longer contains it", () => {
       const providers = [
@@ -492,6 +497,23 @@ describe("instance-scoped model selection", () => {
         }),
       ).toBeNull();
     });
+  });
+
+  it("keeps an existing Qwen thread's model when the local catalog is empty", () => {
+    const instanceId = ProviderInstanceId.make("local");
+    const driver = ProviderDriverKind.make("local");
+    const selection = createModelSelection(instanceId, "qwen3-coder:30b");
+    const state = deriveEffectiveComposerModelState({
+      threadStarted: true,
+      draft: null,
+      providers: [provider({ provider: driver, instanceId, models: [] })],
+      selectedProvider: driver,
+      selectedInstanceId: instanceId,
+      threadModelSelection: selection,
+      projectModelSelection: null,
+      settings: settingsWithProviderInstances(),
+    });
+    expect(state.selectedModel).toBe(selection.model);
   });
 
   it("falls back from an explicit non-OpenCode draft with a missing model", () => {

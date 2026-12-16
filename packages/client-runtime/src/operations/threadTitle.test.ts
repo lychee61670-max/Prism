@@ -10,6 +10,15 @@ describe("threadDisplayTitle", () => {
     runId: RunId.make("source-run"),
   } as const;
 
+  it("normalizes repeated automatic rollover suffixes but preserves manual fork titles", () => {
+    const thread = {
+      title: "本地执行 (continued) (continued)",
+      forkedFrom: { ...source, contextLimit: true as const },
+    };
+    expect(threadDisplayTitle(thread)).toBe("本地执行 (continued)");
+    expect(threadDisplayTitle({ ...thread, forkedFrom: source })).toBe(thread.title);
+  });
+
   it("preserves authored titles and ordinary forks", () => {
     const resolve = () => {
       throw new Error("Unexpected translation of an authored title");

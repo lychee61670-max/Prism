@@ -1,4 +1,7 @@
 import type { OlderSettledScope } from "@t3tools/client-runtime/state/threads";
+import { groupTaskSessions } from "@t3tools/client-runtime/state/thread-relationships";
+import { useAtomValue } from "@effect/atom-react";
+import { environmentThreadShells } from "../../state/threads";
 import type { EnvironmentId } from "@t3tools/contracts";
 import { useMemo, useSyncExternalStore } from "react";
 import { useMessages } from "gt-react-native";
@@ -69,6 +72,11 @@ export function useThreadListV2(input: {
   readonly selectedThreadKey: string | null;
 }) {
   const { threads, workingShelfEnabled } = input;
+  const taskShells = useAtomValue(environmentThreadShells.quietThreadShellsAtom);
+  const taskGroups = useMemo(
+    () => groupTaskSessions([...taskShells, ...threads]).byThreadKey,
+    [taskShells, threads],
+  );
   const messages = useMessages();
   const searchMessages = input.searchQuery.trim().length > 0 ? messages : undefined;
   const layoutTime = useMemo(
@@ -95,6 +103,7 @@ export function useThreadListV2(input: {
           section === "pinned" ? input.pinReorderEnvironmentIds : input.activeReorderEnvironmentIds,
         ordered: getThreadListV2OrderedSection({
           threads,
+          taskGroups,
           section,
           pendingOrder: input.pendingOrder,
           now: layoutTime,
@@ -109,6 +118,7 @@ export function useThreadListV2(input: {
     ]);
   }, [
     threads,
+    taskGroups,
     input.pendingOrder,
     input.pinReorderEnvironmentIds,
     input.activeReorderEnvironmentIds,
@@ -141,6 +151,7 @@ export function useThreadListV2(input: {
         {
           pendingOrder: input.pendingOrder,
           threads: threads.filter((thread) => thread.archivedAt === null),
+          taskGroups,
           environmentId: input.environmentId,
           projectRefs: input.projectRefs,
           searchQuery: input.searchQuery,
@@ -176,6 +187,7 @@ export function useThreadListV2(input: {
       searchMessages,
       input.pendingOrder,
       threads,
+      taskGroups,
       input.environmentId,
       input.projectRefs,
       input.searchQuery,
