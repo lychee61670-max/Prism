@@ -7193,6 +7193,74 @@ describe("CodexAdapterV2 post-settle continuation", () => {
     ],
   });
 
+  it.effect(
+    "defers a background compaction reload while a previous turn's command is running",
+    () =>
+      Effect.gen(function* () {
+        const setting = yield* Ref.make(false);
+        const nextTurnId = `${BG_NATIVE_TURN}-next`;
+        const nextPrompt = "Keep working";
+        const harness = yield* makeCodexReplayHarness(
+          makeCodexReplayTranscript({
+            scenario: "background-compaction-with-running-command",
+            entries: [
+              ...backgroundExecTranscript.entries.slice(0, -1),
+              ...codexReplayPreamble({
+                nativeThreadId: BG_NATIVE_THREAD,
+                nativeTurnId: nextTurnId,
+                prompt: nextPrompt,
+              })
+                .slice(5)
+                .map((entry) =>
+                  entry.type !== "runtime_exit" && entry.label === "turn/start"
+                    ? withReplayRequestId(entry, 4)
+                    : entry,
+                ),
+            ],
+          }),
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          { backgroundCompaction: Ref.get(setting), explicitConfigReads: false },
+        );
+        const startTurn = (attempt: string, text: string) =>
+          DateTime.now.pipe(
+            Effect.flatMap((now) =>
+              harness.runtime.startTurn(
+                makeCodexTestTurnInput({
+                  threadId: harness.threadId,
+                  providerThread: harness.providerThread,
+                  now,
+                  attemptId: RunAttemptId.make(attempt),
+                  text,
+                }),
+              ),
+            ),
+          );
+        yield* startTurn("running-command", BG_PROMPT);
+        yield* harness.firstTerminal;
+        assert.isTrue(yield* harness.hasPendingBackgroundWork);
+        yield* Ref.set(setting, true);
+        yield* startTurn("during-running-command", nextPrompt);
+        assert.isTrue(yield* harness.hasPendingBackgroundWork);
+      }).pipe(
+        Effect.scoped,
+        Effect.provide(
+          Layer.mergeAll(
+            IdAllocator.layer,
+            McpProviderSessions.layer,
+            NodeServices.layer,
+            NodeCrypto.layer,
+          ),
+        ),
+      ),
+  );
+
   it.effect("marks a root command it wakes the agent for once the command finishes", () =>
     Effect.gen(function* () {
       const harness = yield* makeCodexReplayHarness({
