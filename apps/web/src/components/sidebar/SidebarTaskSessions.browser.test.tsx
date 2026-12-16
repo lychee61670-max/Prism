@@ -140,3 +140,38 @@ it("drops files on the exact grouped session without forwarding them to its repr
   ]);
   expect(representativeDrop).not.toHaveBeenCalled();
 });
+
+it("opens pointer and keyboard action menus for the exact grouped session", async () => {
+  const onContextMenu = vi.fn();
+  await using screen = await render(
+    <SidebarTaskSessions
+      group={group}
+      routeThreadKey={taskSessionKey(next)}
+      providers={new Map()}
+      environmentLabels={new Map()}
+      onOpen={vi.fn()}
+      onContextMenu={onContextMenu}
+    />,
+  );
+  const button = screen.getByRole("button", { name: /Context continued · 1/ }).element();
+  button.dispatchEvent(
+    new MouseEvent("contextmenu", {
+      bubbles: true,
+      cancelable: true,
+      button: 2,
+      clientX: 20,
+      clientY: 30,
+    }),
+  );
+  expect(onContextMenu).toHaveBeenCalledExactlyOnceWith(
+    { environmentId, threadId: next.id },
+    { x: 20, y: 30 },
+    "mouse",
+  );
+  button.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key: "ContextMenu" }));
+  expect(onContextMenu).toHaveBeenLastCalledWith(
+    { environmentId, threadId: next.id },
+    expect.any(Object),
+    "keyboard",
+  );
+});

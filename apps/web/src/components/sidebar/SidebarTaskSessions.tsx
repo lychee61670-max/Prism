@@ -1,4 +1,4 @@
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { ContextMenuSource, ScopedThreadRef } from "@t3tools/contracts";
 import { PROVIDER_DISPLAY_NAMES } from "@t3tools/contracts";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import {
@@ -17,6 +17,7 @@ import type { SidebarProviderEntry } from "./SidebarThreadRow";
 import { getTriggerDisplayModelName } from "../chat/providerIconUtils";
 import { Tooltip, TooltipTrigger, TooltipPopup } from "../ui/tooltip";
 import { makeWorkspaceFileDropHandlers } from "../chat/workspaceFileDrop";
+import { contextMenuSourceOf, openContextMenuFromKeyboard } from "../../contextMenuSource";
 
 export function SidebarTaskSessions(props: {
   group: TaskSessionGroup<EnvironmentThreadShell>;
@@ -25,6 +26,11 @@ export function SidebarTaskSessions(props: {
   environmentLabels: ReadonlyMap<string, string>;
   onOpen: (ref: ScopedThreadRef) => void;
   onFileDropThreads?: (ref: ScopedThreadRef, files: File[]) => void;
+  onContextMenu?: (
+    ref: ScopedThreadRef,
+    position: { x: number; y: number },
+    source: ContextMenuSource,
+  ) => void;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -119,6 +125,16 @@ export function SidebarTaskSessions(props: {
                         onClick={() =>
                           props.onOpen({ environmentId: thread.environmentId, threadId: thread.id })
                         }
+                        onKeyDown={openContextMenuFromKeyboard}
+                        onContextMenu={(event) => {
+                          event.preventDefault();
+                          event.stopPropagation();
+                          props.onContextMenu?.(
+                            { environmentId: thread.environmentId, threadId: thread.id },
+                            { x: event.clientX, y: event.clientY },
+                            contextMenuSourceOf(event),
+                          );
+                        }}
                       />
                     }
                   >
