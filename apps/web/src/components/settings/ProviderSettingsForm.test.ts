@@ -35,17 +35,17 @@ describe("ProviderSettingsForm helpers", () => {
   });
 
   it("preserves unknown config keys while omitting empty configurable fields", () => {
-    const opencode = providerClients.get(ProviderDriverKind.make("opencode"));
-    expect(opencode).toBeDefined();
+    const local = providerClients.get(ProviderDriverKind.make("local"));
+    expect(local).toBeDefined();
 
-    const serverUrl = deriveProviderSettingsFields(opencode!).find(
-      (field) => field.key === "serverUrl",
+    const localBaseUrl = deriveProviderSettingsFields(local!).find(
+      (field) => field.key === "localBaseUrl",
     );
-    expect(serverUrl).toBeDefined();
+    expect(localBaseUrl).toBeDefined();
 
     const next = nextProviderConfigWithFieldValue(
-      { forkOwned: 1, serverUrl: "http://127.0.0.1:4096" },
-      serverUrl!,
+      { forkOwned: 1, localBaseUrl: "http://127.0.0.1:11434/v1" },
+      localBaseUrl!,
       "",
     );
 
@@ -53,21 +53,23 @@ describe("ProviderSettingsForm helpers", () => {
   });
 
   it("does not store a text value its field's schema rejects", () => {
-    const claude = providerClients.get(ProviderDriverKind.make("claudeAgent"));
-    expect(claude).toBeDefined();
-    const autoCompactWindow = deriveProviderSettingsFields(claude!).find(
-      (field) => field.key === "autoCompactWindow",
+    const settingsSchema = makeProviderSettingsSchema({
+      limit: TrimmedString.check(Schema.isPattern(/^\d{6}$/)),
+    });
+    const limit = deriveProviderSettingsFields({ settingsSchema }).find(
+      (field) => field.key === "limit",
     );
-    expect(autoCompactWindow).toBeDefined();
+    expect(limit).toBeDefined();
 
     for (const invalid of ["300k", "50000"]) {
-      expect(
-        nextProviderConfigWithFieldValue({ launchArgs: "--x" }, autoCompactWindow!, invalid),
-      ).toEqual({ launchArgs: "--x" });
+      expect(nextProviderConfigWithFieldValue({ launchArgs: "--x" }, limit!, invalid)).toEqual({
+        launchArgs: "--x",
+      });
     }
-    expect(
-      nextProviderConfigWithFieldValue({ launchArgs: "--x" }, autoCompactWindow!, "300000"),
-    ).toEqual({ launchArgs: "--x", autoCompactWindow: "300000" });
+    expect(nextProviderConfigWithFieldValue({ launchArgs: "--x" }, limit!, "300000")).toEqual({
+      launchArgs: "--x",
+      limit: "300000",
+    });
   });
 
   it("stores false boolean fields when true is the default", () => {

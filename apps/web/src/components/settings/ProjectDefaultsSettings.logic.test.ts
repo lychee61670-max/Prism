@@ -6,9 +6,9 @@ import { describe, expect, it } from "vite-plus/test";
 import { providerInstanceEntriesFor } from "../../providerInstances";
 import { resolveDefaultModelSettingsPresentation } from "./ProjectDefaultsSettings.logic";
 
-const claudeId = ProviderInstanceId.make("claudeAgent");
-const high = [{ id: "effort", value: "high" }];
-const savedClaude = createModelSelection(claudeId, "claude-opus-4-8", high);
+const codexId = ProviderInstanceId.make("codex");
+const high = [{ id: "reasoningEffort", value: "high" }];
+const savedCodex = createModelSelection(codexId, "gpt-5.6", high);
 function provider(input: {
   instanceId: string;
   driver: string;
@@ -38,9 +38,9 @@ function provider(input: {
   };
 }
 
-const claudeAndCodex = [
+const codexAndDeepSeek = [
   provider({ instanceId: "codex", driver: "codex", models: ["gpt-5.6"] }),
-  provider({ instanceId: "claudeAgent", driver: "claudeAgent", models: ["claude-opus-4-8"] }),
+  provider({ instanceId: "deepseek", driver: "deepseek", models: ["deepseek-chat"] }),
 ];
 
 function present(
@@ -49,7 +49,7 @@ function present(
 ) {
   const settings = {
     ...DEFAULT_UNIFIED_SETTINGS,
-    defaultModelSelection: savedClaude,
+    defaultModelSelection: savedCodex,
     ...overrides,
   };
   return resolveDefaultModelSettingsPresentation({
@@ -60,53 +60,53 @@ function present(
   });
 }
 
-const claudeOff: Partial<UnifiedSettings> = {
+const codexOff: Partial<UnifiedSettings> = {
   providerInstances: {
-    [claudeId]: { driver: ProviderDriverKind.make("claudeAgent"), enabled: false },
+    [codexId]: { driver: ProviderDriverKind.make("codex"), enabled: false },
   },
 };
 
 describe("resolveDefaultModelSettingsPresentation", () => {
   it("keeps the saved model and explains why when its provider cannot run", () => {
-    const withoutClaude = claudeAndCodex.filter((entry) => entry.instanceId !== claudeId);
-    const claudeUnavailable = claudeAndCodex.map((entry) =>
-      entry.instanceId === claudeId ? { ...entry, availability: "unavailable" as const } : entry,
+    const withoutCodex = codexAndDeepSeek.filter((entry) => entry.instanceId !== codexId);
+    const codexUnavailable = codexAndDeepSeek.map((entry) =>
+      entry.instanceId === codexId ? { ...entry, availability: "unavailable" as const } : entry,
     );
-    // Settings turn Claude off before the server snapshot reflects it.
-    expect(present(claudeAndCodex, claudeOff)).toEqual({
-      selection: savedClaude,
-      providerNote: "Claude is turned off.",
+    // Settings turn Codex off before the server snapshot reflects it.
+    expect(present(codexAndDeepSeek, codexOff)).toEqual({
+      selection: savedCodex,
+      providerNote: "Codex is turned off.",
     });
-    expect(present(claudeUnavailable)).toEqual({
-      selection: savedClaude,
-      providerNote: "Claude is unavailable.",
+    expect(present(codexUnavailable)).toEqual({
+      selection: savedCodex,
+      providerNote: "Codex is unavailable.",
     });
-    expect(present(withoutClaude)).toEqual({
-      selection: savedClaude,
+    expect(present(withoutCodex)).toEqual({
+      selection: savedCodex,
       providerNote: "This provider is not available on this environment.",
     });
   });
 
   it("leaves effort editable when the saved provider can run", () => {
-    expect(present(claudeAndCodex)).toEqual({ selection: savedClaude, providerNote: null });
+    expect(present(codexAndDeepSeek)).toEqual({ selection: savedCodex, providerNote: null });
   });
 
   it("still follows a hidden model on the same provider", () => {
     const row = present(
       [
         provider({
-          instanceId: "claudeAgent",
-          driver: "claudeAgent",
-          models: ["claude-sonnet-5", "claude-opus-4-8"],
+          instanceId: "codex",
+          driver: "codex",
+          models: ["gpt-5.5", "gpt-5.6"],
         }),
       ],
       {
         providerModelPreferences: {
-          [claudeId]: { hiddenModels: ["claude-opus-4-8"], modelOrder: [] },
+          [codexId]: { hiddenModels: ["gpt-5.6"], modelOrder: [] },
         },
       },
     );
     expect(row.providerNote).toBeNull();
-    expect(row.selection).toMatchObject({ instanceId: claudeId, model: "claude-sonnet-5" });
+    expect(row.selection).toMatchObject({ instanceId: codexId, model: "gpt-5.5" });
   });
 });
