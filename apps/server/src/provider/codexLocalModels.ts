@@ -61,21 +61,19 @@ export function codexLocalModelLaunchArgs(
   config: Pick<LocalModelsSettings, "localBaseUrl" | "localWireApi" | "localApiKey">,
   launchArgs: string,
 ): string {
-  const rawBaseUrl = config.localBaseUrl.trim();
-  if (rawBaseUrl.length === 0) return launchArgs;
-  const baseUrl = normalizeCodexLocalBaseUrl(rawBaseUrl);
+  const baseUrl = normalizeCodexLocalBaseUrl(config.localBaseUrl);
+  if (baseUrl === null) return launchArgs;
 
   const wireApi = config.localWireApi === "chat" ? "chat" : "responses";
-  const apiKey =
-    baseUrl !== null && allowsBearerTokenForEndpoint(baseUrl)
-      ? resolveCodexLocalApiKey(config.localApiKey)
-      : undefined;
+  const apiKey = allowsBearerTokenForEndpoint(baseUrl)
+    ? resolveCodexLocalApiKey(config.localApiKey)
+    : undefined;
   const overrides = [
     `model_provider=${JSON.stringify(CODEX_LOCAL_MODEL_PROVIDER_ID)}`,
     // Codex rollouts can reference the provider ID they were created with.
     ...[CODEX_LOCAL_MODEL_PROVIDER_ID, LEGACY_CODEX_LOCAL_MODEL_PROVIDER_ID].flatMap((id) => [
       `model_providers.${id}.name=${JSON.stringify("Local Model")}`,
-      `model_providers.${id}.base_url=${JSON.stringify(baseUrl ?? rawBaseUrl)}`,
+      `model_providers.${id}.base_url=${JSON.stringify(baseUrl)}`,
       `model_providers.${id}.wire_api=${JSON.stringify(wireApi)}`,
       `model_providers.${id}.requires_openai_auth=false`,
       ...(apiKey !== undefined

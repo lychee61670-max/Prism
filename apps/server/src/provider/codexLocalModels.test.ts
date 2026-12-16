@@ -100,21 +100,23 @@ describe("codexLocalModels", () => {
     expect(env).toEqual({ EXISTING: "1" });
   });
 
-  it("does not fall back to OpenAI when localBaseUrl is non-empty but invalid", () => {
-    const parsed = codexAppServerArgs(
+  it("does not pass an invalid endpoint or its credentials to Codex", () => {
+    expect(
       codexLocalModelLaunchArgs(
         {
           localBaseUrl: "127.0.0.1:11434/v1",
           localWireApi: "responses",
           localApiKey: "unused-token",
         },
-        "",
+        "--search",
       ),
-    );
-    expect(parsed).toContain(`model_provider=${JSON.stringify(CODEX_LOCAL_MODEL_PROVIDER_ID)}`);
-    expect(parsed).toContain(
-      `model_providers.${CODEX_LOCAL_MODEL_PROVIDER_ID}.requires_openai_auth=false`,
-    );
+    ).toBe("--search");
+    expect(
+      codexLocalModelEnvironment(
+        { localBaseUrl: "127.0.0.1:11434/v1", localApiKey: "unused-token" },
+        { A: "1" },
+      ),
+    ).toEqual({ A: "1" });
   });
 
   it("passes through unchanged when no localBaseUrl is configured", () => {

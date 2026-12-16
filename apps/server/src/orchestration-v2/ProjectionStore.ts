@@ -450,6 +450,7 @@ const inheritsForkConversation = ({
   contextHandoffs,
 }: Pick<OrchestrationV2ThreadProjection, "thread" | "contextTransfers" | "contextHandoffs">) => {
   if (thread.forkedFrom?.type !== "run") return false;
+  const contextLimit = thread.forkedFrom.contextLimit === true;
   const resolution = contextTransfers.find(
     (transfer) => transfer.type === "fork" && transfer.targetThreadId === thread.id,
   )?.resolution;
@@ -457,7 +458,10 @@ const inheritsForkConversation = ({
     resolution?.strategy !== "portable_context" ||
     contextHandoffs.some(
       (handoff) =>
-        handoff.id === resolution.contextHandoffId && (handoff.history?.messages.length ?? 0) > 0,
+        handoff.id === resolution.contextHandoffId &&
+        (handoff.history === undefined
+          ? contextLimit && handoff.summaryText.length > 0
+          : handoff.history.messages.length > 0),
     )
   );
 };

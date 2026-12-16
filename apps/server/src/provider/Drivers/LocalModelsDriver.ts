@@ -2,6 +2,7 @@ import {
   CodexSettings,
   LocalModelsSettings,
   ProviderDriverKind,
+  ProviderSetupError,
   type ServerProvider,
   type ServerProviderModel,
 } from "@t3tools/contracts";
@@ -170,20 +171,18 @@ function rebrandSessionRuntime(
 function rebrandCodexAdapter(
   adapter: ProviderAdapter.ProviderAdapterV2["Service"],
   targetDriver: ProviderDriverKind,
-  hasLocalBaseUrl: boolean,
+  endpointError: string | null,
 ): ProviderAdapter.ProviderAdapterV2["Service"] {
   return ProviderAdapter.ProviderAdapterV2.of({
     ...adapter,
     driver: targetDriver,
     openSession: Effect.fn("ProviderAdapter.ProviderAdapterV2.openSession")((input) => {
-      if (!hasLocalBaseUrl) {
+      if (endpointError !== null) {
         return Effect.fail(
           new ProviderAdapter.ProviderAdapterOpenSessionError({
             driver: targetDriver,
             providerSessionId: input.providerSessionId,
-            cause: new Error(
-              "Local Models endpoint is not configured. Set a local endpoint in Settings -> Providers -> Local Models.",
-            ),
+            cause: new Error(endpointError),
           }),
         );
       }
@@ -474,16 +473,33 @@ export const LocalModelsDriver: ProviderDriver<LocalModelsSettings, LocalModelsD
           }),
       ),
     );
+    const invalidEndpoint =
+      config.localBaseUrl.trim().length > 0 &&
+      normalizeCodexLocalBaseUrl(config.localBaseUrl) === null;
+    const invalidEndpointError = "Local Models endpoint must be a valid HTTP or HTTPS URL.";
     const orchestrationAdapter = rebrandCodexAdapter(
       codexAdapter,
       DRIVER_KIND,
-      config.localBaseUrl.trim().length > 0,
+      invalidEndpoint
+        ? invalidEndpointError
+        : config.localBaseUrl.trim().length === 0
+          ? "Local Models endpoint is not configured. Set a local endpoint in Settings -> Providers -> Local Models."
+          : null,
     );
 
     const textGeneration = yield* makeCodexTextGeneration(
       effectiveCodexConfig,
       processEnv,
       snapshot.getSnapshot.pipe(Effect.map((value) => value.models)),
+      invalidEndpoint
+        ? Effect.fail(
+            new ProviderSetupError({
+              instanceId,
+              operation: "textGeneration",
+              detail: invalidEndpointError,
+            }),
+          )
+        : undefined,
     );
 
     return {

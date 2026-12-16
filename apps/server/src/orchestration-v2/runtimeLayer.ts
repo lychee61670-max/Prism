@@ -138,8 +138,11 @@ const layerProviderEventIngestorProvided = ProviderEventIngestor.layer.pipe(
 const layerCheckpointServiceProvided = CheckpointService.layer.pipe(
   Layer.provide(Layer.merge(IdAllocator.layer, layerWorkspaceFoldersProvided)),
 );
+const layerTextGeneration = TextGeneration.layer.pipe(
+  Layer.provide(ProviderInstallationGate.layer),
+);
 const layerContextHandoffServiceProvided = ContextHandoffService.layer.pipe(
-  Layer.provide(IdAllocator.layer),
+  Layer.provide(Layer.merge(IdAllocator.layer, layerTextGeneration)),
 );
 
 const layerProviderSwitchServiceProvided = ProviderSwitchService.layer.pipe(
@@ -366,11 +369,7 @@ const layerProviderContinuationWorkerProvided = ProviderContinuationService.laye
 );
 const layerThreadTitleRegenerationProvided = ThreadTitleRegenerationService.layer.pipe(
   Layer.provide(
-    Layer.mergeAll(
-      layerThreadManagementProvided,
-      ProjectStore.layer,
-      TextGeneration.layer.pipe(Layer.provide(ProviderInstallationGate.layer)),
-    ),
+    Layer.mergeAll(layerThreadManagementProvided, ProjectStore.layer, layerTextGeneration),
   ),
 );
 const layerEffectExecutorProvided = EffectWorker.layerExecutor.pipe(

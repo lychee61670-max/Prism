@@ -464,6 +464,22 @@ describe("handoff budget", () => {
 });
 
 describe("handoff delivery", () => {
+  it.effect("delivers a generated summary instead of replaying source messages", () =>
+    Effect.gen(function* () {
+      const { history: _history, ...record } = handoff;
+      const summary = "Conversation summary: Continue the formatting edit.";
+      const result = yield* deliverContextHandoffs({
+        handoffs: [{ ...record, strategy: "full_thread_summary", summaryText: summary }],
+        providerThread,
+        budget: 16_000,
+        alreadyDeliveredItemIds: new Set(),
+        persist: () => Effect.void,
+      });
+      assert.include(result.context, summary);
+      assert.notInclude(result.context, "[Historical ");
+    }),
+  );
+
   it.effect.each([
     { native: true, label: "injected" },
     { native: false, label: "inline" },

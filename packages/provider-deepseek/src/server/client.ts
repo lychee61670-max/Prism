@@ -13,10 +13,41 @@ export interface DeepSeekConnection {
   readonly apiKey: string;
 }
 
-export interface DeepSeekChatMessage {
-  readonly role: "system" | "user" | "assistant";
-  readonly content: string;
+export interface DeepSeekTool {
+  readonly type: "function";
+  readonly function: {
+    readonly name: string;
+    readonly description?: string | undefined;
+    readonly parameters: object;
+  };
 }
+
+export interface DeepSeekToolCall {
+  readonly id: string;
+  readonly type: "function";
+  readonly function: { readonly name: string; readonly arguments: string };
+}
+
+export type DeepSeekChatMessage =
+  | { readonly role: "system" | "user"; readonly content: string }
+  | {
+      readonly role: "assistant";
+      readonly content: string | null;
+      readonly reasoning_content?: string;
+      readonly tool_calls?: ReadonlyArray<DeepSeekToolCall>;
+    }
+  | { readonly role: "tool"; readonly content: string; readonly tool_call_id: string };
+
+const DeepSeekToolCallDelta = Schema.Struct({
+  index: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
+  id: Schema.optional(Schema.String),
+  function: Schema.optional(
+    Schema.Struct({
+      name: Schema.optional(Schema.String),
+      arguments: Schema.optional(Schema.String),
+    }),
+  ),
+});
 
 export interface DeepSeekUsage {
   readonly promptTokens: number;
@@ -37,6 +68,7 @@ export interface DeepSeekCompletionResult {
 export interface DeepSeekStreamDelta {
   readonly content?: string;
   readonly reasoningContent?: string;
+  readonly toolCalls?: ReadonlyArray<typeof DeepSeekToolCallDelta.Type>;
   readonly model?: string;
   readonly finishReason?: string | null;
   readonly usage?: DeepSeekUsage;
@@ -108,6 +140,7 @@ const DeepSeekStreamChunkResponse = Schema.Struct({
           Schema.Struct({
             content: Schema.optional(Schema.NullOr(Schema.String)),
             reasoning_content: Schema.optional(Schema.NullOr(Schema.String)),
+            tool_calls: Schema.optional(Schema.NullOr(Schema.Array(DeepSeekToolCallDelta))),
           }),
         ),
         finish_reason: Schema.optional(Schema.NullOr(Schema.String)),
@@ -355,6 +388,7 @@ export const streamDeepSeekChat = Effect.fn("DeepSeekClient.streamChat")(functio
   readonly connection: DeepSeekConnection;
   readonly model: string;
   readonly messages: ReadonlyArray<DeepSeekChatMessage>;
+  readonly tools?: ReadonlyArray<DeepSeekTool>;
   readonly onDelta: (delta: DeepSeekStreamDelta) => Effect.Effect<void>;
 }) {
   const baseUrl = yield* validateDeepSeekBaseUrl(input.connection.baseUrl);
@@ -365,6 +399,7 @@ export const streamDeepSeekChat = Effect.fn("DeepSeekClient.streamChat")(functio
       model: input.model,
       messages: input.messages,
       stream: true,
+      ...(input.tools?.length ? { tools: input.tools } : {}),
       stream_options: { include_usage: true },
     }),
   );
@@ -399,6 +434,7 @@ export const streamDeepSeekChat = Effect.fn("DeepSeekClient.streamChat")(functio
     const usage = normalizeUsage(chunk.usage);
     const content = delta?.content ?? undefined;
     const reasoningContent = delta?.reasoning_content ?? undefined;
+    const toolCalls = delta?.tool_calls ?? undefined;
     const finishReason = choice?.finish_reason;
     if (typeof finishReason === "string" && finishReason.length > 0) {
       sawFinishReason = true;
@@ -406,6 +442,7 @@ export const streamDeepSeekChat = Effect.fn("DeepSeekClient.streamChat")(functio
     if (
       content !== undefined ||
       reasoningContent !== undefined ||
+      toolCalls !== undefined ||
       chunk.model !== undefined ||
       finishReason !== undefined ||
       usage !== undefined
@@ -413,6 +450,7 @@ export const streamDeepSeekChat = Effect.fn("DeepSeekClient.streamChat")(functio
       yield* input.onDelta({
         ...(content !== undefined ? { content } : {}),
         ...(reasoningContent !== undefined ? { reasoningContent } : {}),
+        ...(toolCalls !== undefined ? { toolCalls } : {}),
         ...(chunk.model !== undefined ? { model: chunk.model } : {}),
         ...(finishReason !== undefined ? { finishReason } : {}),
         ...(usage !== undefined ? { usage } : {}),

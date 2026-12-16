@@ -41,13 +41,7 @@ export class TextGeneration extends Context.Service<TextGeneration, ProviderText
   "t3/textGeneration/TextGeneration",
 ) {}
 
-type TextGenerationOp =
-  | "generateCommitMessage"
-  | "generatePrContent"
-  | "generateBranchName"
-  | "generateThreadTitle"
-  | "generateReviewGuide"
-  | "generateTranscriptionPostProcessing";
+type TextGenerationOp = TextGenerationOperations.Operation;
 
 const resolveInstance = (
   registry: ProviderInstanceRegistry.ProviderInstanceRegistry["Service"],
@@ -176,6 +170,21 @@ export const make = Effect.gen(function* () {
     );
   });
   return TextGeneration.of({
+    generateContextHandoff: Effect.fn("TextGeneration.generateContextHandoff")(function (input) {
+      return generate(
+        "generateContextHandoff",
+        input.modelSelection,
+        input.projectId,
+        (service, modelSelection) =>
+          service.generateContextHandoff?.({ ...input, modelSelection }) ??
+          Effect.fail(
+            new TextGenerationError({
+              operation: "generateContextHandoff",
+              detail: "The selected provider does not generate context handoff summaries.",
+            }),
+          ),
+      );
+    }),
     generateCommitMessage: Effect.fn("TextGeneration.generateCommitMessage")(function (input) {
       return generate(
         "generateCommitMessage",

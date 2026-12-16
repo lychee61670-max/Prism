@@ -22,8 +22,12 @@ import {
 } from "./sdk.ts";
 import { museModelCapabilities, resolveMuseReasoningEffort } from "./modelCatalog.ts";
 import { isMuseUsageLimitFailure } from "./usageLimits.ts";
-import type { ProviderTextGeneration } from "@t3tools/provider-core/server/textGeneration";
+import type {
+  ContextHandoffGenerationInput,
+  ProviderTextGeneration,
+} from "@t3tools/provider-core/server/textGeneration";
 import {
+  ContextHandoffOutput,
   generatedThreadTitle,
   investigationUnsupported,
   TranscriptionPostProcessingOutput,
@@ -394,7 +398,18 @@ export const makeMuseTextGeneration = Effect.fn("makeMuseTextGeneration")(functi
     });
   const generateReviewGuide: ProviderTextGeneration["generateReviewGuide"] = () =>
     Effect.fail(investigationUnsupported("generateReviewGuide", "Muse Code"));
+  const generateContextHandoff = Effect.fn("MuseTextGeneration.generateContextHandoff")(function* (
+    input: ContextHandoffGenerationInput,
+  ) {
+    return yield* runMuseJson({
+      operation: "generateContextHandoff",
+      prompt: input.prompt,
+      outputSchema: ContextHandoffOutput,
+      modelSelection: input.modelSelection,
+    });
+  });
   return {
+    generateContextHandoff,
     generateCommitMessage,
     generatePrContent,
     generateBranchName,

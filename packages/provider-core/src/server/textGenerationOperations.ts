@@ -5,7 +5,7 @@ import { type ChatAttachment, type ModelSelection, TextGenerationError } from "@
 import { formatGeneratedBranchName, sanitizeFeatureBranchName } from "@t3tools/shared/git";
 import { extractJsonObject } from "@t3tools/shared/schemaJson";
 
-import type { ProviderTextGeneration } from "./textGeneration.ts";
+import type { ContextHandoffGenerationInput, ProviderTextGeneration } from "./textGeneration.ts";
 import {
   buildBranchNamePrompt,
   buildCommitMessagePrompt,
@@ -20,6 +20,7 @@ import {
 } from "./textGenerationUtils.ts";
 
 export const TranscriptionPostProcessingOutput = Schema.Struct({ transcription: Schema.String });
+export const ContextHandoffOutput = Schema.Struct({ summary: Schema.String });
 
 export type Operation = keyof ProviderTextGeneration;
 
@@ -90,7 +91,7 @@ export const generatedThreadTitle = (raw: string) => {
     : Effect.succeed(title);
 };
 
-export function fromRunner(name: string, run: Runner): ProviderTextGeneration {
+export function fromRunner(name: string, run: Runner) {
   const generateCommitMessage: ProviderTextGeneration["generateCommitMessage"] = Effect.fn(
     `${name}.generateCommitMessage`,
   )(function* (input) {
@@ -201,7 +202,20 @@ export function fromRunner(name: string, run: Runner): ProviderTextGeneration {
     });
   });
 
+  const generateContextHandoff = Effect.fn(`${name}.generateContextHandoff`)(function* (
+    input: ContextHandoffGenerationInput,
+  ) {
+    return yield* run({
+      operation: "generateContextHandoff",
+      cwd: input.cwd,
+      prompt: input.prompt,
+      outputSchema: ContextHandoffOutput,
+      modelSelection: input.modelSelection,
+    });
+  });
+
   return {
+    generateContextHandoff,
     generateCommitMessage,
     generatePrContent,
     generateBranchName,

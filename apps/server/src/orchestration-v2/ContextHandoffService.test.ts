@@ -1,3 +1,4 @@
+import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
 import { assert, it } from "@effect/vitest";
 import {
   ContextTransferId,
@@ -6,20 +7,29 @@ import {
   ProviderInstanceId,
   ProviderThreadId,
   RunId,
+  TextGenerationError,
   ThreadId,
   TurnItemId,
   type OrchestrationV2AppThread,
   type OrchestrationV2TurnItem,
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
+import * as TestClock from "effect/testing/TestClock";
+import { vi } from "vite-plus/test";
 
+import * as ServerSettings from "../serverSettings.ts";
+import * as TextGeneration from "../textGeneration/TextGeneration.ts";
 import * as ContextHandoffService from "./ContextHandoffService.ts";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import { ProjectionStoreThreadNotFoundError } from "./ProjectionStore.ts";
 
 const layerTest = ContextHandoffService.layer.pipe(Layer.provide(IdAllocator.layer));
+const summaryProjectId = ProjectId.make("project:context-limit");
+const summaryModel = { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.1-codex" };
 
 function importedItem(
   input:
@@ -194,6 +204,7 @@ it.effect.each(["short reply", "truncated reply"] as const)(
         coveredRunOrdinals: { from: 1, to: 1 },
         strategy: "full_thread_summary",
         summaryOnly: true,
+        summaryProjectId,
         items,
         createdAt: DateTime.makeUnsafe("2026-01-02T00:00:00.000Z"),
       });
@@ -210,6 +221,102 @@ it.effect.each(["short reply", "truncated reply"] as const)(
         assert.include(handoff.summaryText, "Selected 2 intact items; omitted 0 items.");
       }
     }).pipe(Effect.provide(layerTest)),
+);
+
+const prepareContinuation = Effect.gen(function* () {
+  const service = yield* ContextHandoffService.ContextHandoffServiceV2;
+  return yield* service.prepareProviderHandoff({
+    threadId: ThreadId.make("thread:continued"),
+    sourceThreadId: ThreadId.make("thread:source"),
+    targetRunId: RunId.make("run:continued"),
+    transferId: ContextTransferId.make("transfer:continued"),
+    fromProviderThreadIds: [],
+    toProviderThreadId: ProviderThreadId.make("provider-thread:continued"),
+    fromProviderInstanceId: ProviderInstanceId.make("source"),
+    toProviderInstanceId: ProviderInstanceId.make("target"),
+    coveredRunOrdinals: { from: 1, to: 1 },
+    strategy: "full_thread_summary",
+    summaryOnly: true,
+    summaryProjectId,
+    items: [
+      importedItem({
+        role: "user",
+        id: "continue-prompt",
+        text: `Keep the code formatting.\n\n${"x".repeat(700)} End of request.`,
+        ordinal: 1,
+      }),
+    ],
+    createdAt: DateTime.makeUnsafe("2026-01-02T00:00:00.000Z"),
+  });
+});
+
+type GenerateSummary = NonNullable<
+  TextGeneration.TextGeneration["Service"]["generateContextHandoff"]
+>;
+
+const layerSummaryTest = (generateContextHandoff: GenerateSummary) =>
+  layerTest.pipe(
+    Layer.provide(
+      Layer.mergeAll(
+        NodeFileSystem.layer,
+        Layer.mock(TextGeneration.TextGeneration)({ generateContextHandoff }),
+        ServerSettings.layerTest({ textGenerationModelSelection: summaryModel }),
+      ),
+    ),
+  );
+
+it.effect("uses the configured model and preserves formatting in its source transcript", () =>
+  Effect.gen(function* () {
+    const summary = "Keep the code formatting.\n\nNext: finish the edit.";
+    const generate = vi.fn<GenerateSummary>(() => Effect.succeed({ summary }));
+    const handoff = yield* prepareContinuation.pipe(Effect.provide(layerSummaryTest(generate)));
+    assert.strictEqual(generate.mock.calls.length, 1);
+    const input = generate.mock.calls[0]![0];
+    assert.strictEqual(input.projectId, summaryProjectId);
+    assert.include(input.cwd, "t3-context-handoff-");
+    assert.include(input.modelSelection, summaryModel);
+    assert.include(input.prompt, `Keep the code formatting.\n\n${"x".repeat(700)} End of request.`);
+    assert.include(handoff.summaryText, summary);
+    assert.include(handoff.summaryText, "thread:source");
+    assert.notInclude(handoff.summaryText, "End of request.");
+    assert.isUndefined(handoff.history);
+  }),
+);
+
+it.effect.each(["provider error", "blank output", "timeout"] as const)(
+  "falls back to the original clipped transcript after %s",
+  (result) =>
+    Effect.gen(function* () {
+      const started = yield* Deferred.make<void>();
+      const generate = vi.fn(() =>
+        Deferred.succeed(started, undefined).pipe(
+          Effect.andThen(
+            result === "timeout"
+              ? Effect.never
+              : result === "blank output"
+                ? Effect.succeed({ summary: " " })
+                : Effect.fail(
+                    new TextGenerationError({
+                      operation: "generateContextHandoff",
+                      detail: "unavailable",
+                    }),
+                  ),
+          ),
+        ),
+      );
+      const fiber = yield* prepareContinuation.pipe(
+        Effect.provide(layerSummaryTest(generate)),
+        Effect.forkChild,
+      );
+      yield* Deferred.await(started);
+      if (result === "timeout") yield* TestClock.adjust("30 seconds");
+      const handoff = yield* Fiber.join(fiber);
+      assert.strictEqual(generate.mock.calls.length, 1);
+      assert.include(handoff.summaryText, "truncated: tail omitted");
+      assert.notInclude(handoff.summaryText, "End of request.");
+      assert.deepEqual(handoff.history?.omittedItemIds, []);
+      assert.strictEqual(handoff.history?.messages[0]?.text.length, 600);
+    }),
 );
 
 it.effect("caps the side chat context block without summarizing discarded parent history", () =>
