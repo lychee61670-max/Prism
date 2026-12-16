@@ -1,7 +1,7 @@
 # Security
 
-Report vulnerabilities to [security@t3.codes](mailto:security@t3.codes). The
-[security policy](.github/SECURITY.md) covers disclosure and safe harbor.
+Report Relay vulnerabilities privately via [GitHub Security Advisories](https://github.com/lychee61670-max/Relay/security/advisories/new).
+The [security policy](.github/SECURITY.md) covers disclosure. Report upstream T3 Code issues to [upstream](https://github.com/pingdotgg/t3code/security/policy).
 
 The rest of this file is for agents and maintainers auditing T3 Code or triaging
 reports. It defines who is trusted with what, which boundaries a real finding
