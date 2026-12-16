@@ -42,7 +42,11 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 
 import * as McpSessionRegistry from "../mcp/McpSessionRegistry.ts";
-import { contextLimitThreshold, isContextLimitReached } from "./ContextLimit.ts";
+import {
+  defaultContextLimitThreshold,
+  isContextLimitReached,
+  readContextLimitThreshold,
+} from "./ContextLimit.ts";
 import * as McpAppModelContext from "../mcpApps/McpAppModelContext.ts";
 import * as PreviewAgentActivity from "../preview/PreviewAgentActivity.ts";
 import * as ServerSettings from "../serverSettings.ts";
@@ -722,7 +726,7 @@ export const layer: Layer.Layer<
     const turnItemPositions = yield* TurnItemPositionStore.TurnItemPositionStoreV2;
     const finalizationObserver = yield* RunFinalizationService.RunFinalizationObserver;
     const threadCommands = yield* ThreadCommandExecutor.ThreadCommandExecutor;
-    const contextLimitPercent = yield* contextLimitThreshold;
+    const defaultContextLimitPercent = yield* defaultContextLimitThreshold;
 
     const writeFinalRunEvents = Effect.fn("RunExecutionService.writeFinalRunEvents")(
       function* (input: {
@@ -1324,7 +1328,14 @@ export const layer: Layer.Layer<
                 terminal: settledTerminal,
                 contextLimitReached:
                   providerThread.driver === "local" &&
-                  isContextLimitReached(providerTurn?.tokenUsage, contextLimitPercent),
+                  settledTerminal.status === "completed" &&
+                  isContextLimitReached(
+                    providerTurn?.tokenUsage,
+                    yield* readContextLimitThreshold(
+                      serverSettings.getSettings,
+                      defaultContextLimitPercent,
+                    ),
+                  ),
                 failureItemPersisted: settledTerminal.status === "failed",
                 refreshAfterTurn,
               });

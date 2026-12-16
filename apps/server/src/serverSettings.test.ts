@@ -246,6 +246,25 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
       }),
     ).pipe(Effect.provide(layerServerSettings())),
   );
+  it.effect("persists, disables, and resets the context handoff threshold", () =>
+    Effect.gen(function* () {
+      const config = yield* ServerConfig.ServerConfig;
+      const fs = yield* FileSystem.FileSystem;
+      const service = yield* ServerSettingsModule.ServerSettingsService;
+      assert.isNull((yield* service.getSettings).contextLimitHandoffPercent);
+      for (const contextLimitHandoffPercent of [90, 0, null] as const) {
+        yield* service.updateSettings({ contextLimitHandoffPercent });
+        assert.equal(
+          (yield* service.getSettings).contextLimitHandoffPercent,
+          contextLimitHandoffPercent,
+        );
+        const persisted = yield* decodeServerSettingsJson(
+          yield* fs.readFileString(config.settingsPath),
+        );
+        assert.equal(persisted.contextLimitHandoffPercent, contextLimitHandoffPercent);
+      }
+    }).pipe(Effect.provide(layerServerSettings())),
+  );
   it.effect("migrates saved token delivery to paragraph buffering without resetting settings", () =>
     Effect.gen(function* () {
       const config = yield* ServerConfig.ServerConfig;
