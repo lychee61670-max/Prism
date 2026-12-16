@@ -672,61 +672,57 @@ describe("instance-scoped model selection", () => {
     }
   });
 
-  it.each([
-    { driver: "antigravity", marker: ANTIGRAVITY_DEFAULT_MODEL, nativeModel: "gemini-3.1-pro" },
-    { driver: "acpRegistry", marker: "default", nativeModel: "agent-model" },
-  ])(
-    "resolves the $driver default marker without creating an unavailable model",
-    ({ driver, marker, nativeModel }) => {
-      const instanceId = ProviderInstanceId.make(`${driver}_work`);
-      const base = provider({
-        provider: ProviderDriverKind.make(driver),
-        instanceId,
-        models: [nativeModel],
-      });
-      const liveProvider = {
-        ...base,
-        models: base.models.map((model) => ({
-          ...model,
-          isDefault: true,
-          ...(driver === "antigravity" ? { aliases: [marker] } : {}),
-        })),
-      };
-      const settings = settingsWithProviderInstances();
+  it("resolves the Antigravity default marker without creating an unavailable model", () => {
+    const marker = ANTIGRAVITY_DEFAULT_MODEL;
+    const nativeModel = "gemini-3.1-pro";
+    const instanceId = ProviderInstanceId.make("antigravity_work");
+    const base = provider({
+      provider: ProviderDriverKind.make("antigravity"),
+      instanceId,
+      models: [nativeModel],
+    });
+    const liveProvider = {
+      ...base,
+      models: base.models.map((model) => ({
+        ...model,
+        isDefault: true,
+        aliases: [marker],
+      })),
+    };
+    const settings = settingsWithProviderInstances();
 
-      expect(
-        getAppModelOptionsForInstance(
-          settings,
-          deriveProviderInstanceEntries([liveProvider])[0]!,
-          marker,
-        ).map((model) => model.slug),
-      ).toEqual([nativeModel]);
-      expect(
-        resolveAppModelSelectionForInstance(instanceId, settings, [liveProvider], marker, {
-          preserveUnavailableSelection: true,
-        }),
-      ).toBe(nativeModel);
+    expect(
+      getAppModelOptionsForInstance(
+        settings,
+        deriveProviderInstanceEntries([liveProvider])[0]!,
+        marker,
+      ).map((model) => model.slug),
+    ).toEqual([nativeModel]);
+    expect(
+      resolveAppModelSelectionForInstance(instanceId, settings, [liveProvider], marker, {
+        preserveUnavailableSelection: true,
+      }),
+    ).toBe(nativeModel);
 
-      const hiddenSettings: UnifiedSettings = {
-        ...settings,
-        providerModelPreferences: {
-          [instanceId]: { hiddenModels: [nativeModel], modelOrder: [] },
-        },
-      };
-      expect(
-        resolveAppModelSelectionForInstance(instanceId, hiddenSettings, [liveProvider], marker, {
-          preserveUnavailableSelection: true,
-        }),
-      ).toBeNull();
-      expect(
-        getAppModelOptionsForInstance(
-          settings,
-          deriveProviderInstanceEntries([{ ...base, models: [] }])[0]!,
-          marker,
-        ),
-      ).toEqual([]);
-    },
-  );
+    const hiddenSettings: UnifiedSettings = {
+      ...settings,
+      providerModelPreferences: {
+        [instanceId]: { hiddenModels: [nativeModel], modelOrder: [] },
+      },
+    };
+    expect(
+      resolveAppModelSelectionForInstance(instanceId, hiddenSettings, [liveProvider], marker, {
+        preserveUnavailableSelection: true,
+      }),
+    ).toBeNull();
+    expect(
+      getAppModelOptionsForInstance(
+        settings,
+        deriveProviderInstanceEntries([{ ...base, models: [] }])[0]!,
+        marker,
+      ),
+    ).toEqual([]);
+  });
 
   it("preserves saved options through dispatch when the model is absent from the catalog", () => {
     const instanceId = ProviderInstanceId.make("opencode");

@@ -8895,7 +8895,6 @@
   "6447d18e36447191": "Headers",
   "43414f7e7e3a43a2": "Optional Header-Name: value pairs, one per line.",
   "27b44316eab62b46": "Add server",
-  "8d355f1dc4c85468": "Mac Computer Use",
   "f9eb523d285775ce": "Expose built-in macOS screenshot, mouse, keyboard, and app-control MCP tools to agent sessions (works with Codex and local vision models). Requires Screen Recording and Accessibility permissions in System Settings.",
   "39c867df2123e76b": "Enable Mac Computer Use",
   "afcb5ac7c7a0054d": "No MCP servers configured.",
@@ -12630,5 +12629,15 @@
   "27d76249d09eb69f": "Review guide ready",
   "faa3bb26abb39c93": "Review guide failed",
   "b7df38b7d8792d78": "Open guide",
-  "9e91e9a77b664e4e": "Could not start a review guide"
+  "9e91e9a77b664e4e": "Could not start a review guide",
+  "698451a5aa8bc1e1": "Expose built-in Windows screenshot, mouse, keyboard, and app-control MCP tools to agent sessions (works with Codex and local vision models). Relay must run in an unlocked desktop session; run it as administrator to control elevated apps.",
+  "5965a3e6fecdfc88": "Enable Windows Computer Use",
+  "e8c758d3aa31284c": "Computer Use",
+  "74f833da0e76970e": "computer use windows desktop screenshot mouse keyboard control automation local model",
+  "f71f4095b6b7a5b4": "Let agents see and control this computer: take screenshots, move the mouse, type, open apps, and wait for the screen to update.",
+  "488a011b461e7659": "Connect a Mac or Windows environment to use Computer Use.",
+  "ba428c8050363abf": "Tools: screenshot, mouse, keyboard, screen info, open apps and links, wait.",
+  "9c89de82182ded9d": "Computer Use now has its own page.",
+  "f50e1afb5c816a80": "Open Computer Use",
+  "a3fdf2a3dcc9e3a3": "Let agents take screenshots and control the mouse and keyboard on your Mac or Windows computer."
 }

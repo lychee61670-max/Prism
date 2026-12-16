@@ -4,6 +4,7 @@ import {
   BookOpenIcon,
   ChartNoAxesColumnIcon,
   MonitorIcon,
+  MousePointerClickIcon,
   SettingsIcon,
 } from "lucide-react";
 import type { ReactNode } from "react";
@@ -57,6 +58,7 @@ import {
   environmentSupportsFilesystemList,
 } from "../remoteHost/RemoteHostToolsDialog";
 import { openRemoteHostTools } from "../remoteHost/remoteHostToolsBus";
+import { supportsComputerUse } from "../settings/settingsSearch";
 import { observeResize } from "~/lib/observeResize";
 
 export const SidebarChromeHeader = memo(function SidebarChromeHeader({
@@ -258,6 +260,7 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
   const remoteHostToolsSupported = environments.some(
     (env) => environmentSupportsDesktopScreenshot(env) || environmentSupportsFilesystemList(env),
   );
+  const computerUseSupported = environments.some(supportsComputerUse);
   const showBeginnerHints = useClientSettings((settings) => settings.showBeginnerHints);
   const closeMobileSidebar = () => {
     if (isMobile) {
@@ -285,6 +288,11 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
       setOpenMobile(false);
     }
     void navigate({ to: "/usage" });
+  };
+
+  const handleComputerUseClick = () => {
+    closeMobileSidebar();
+    void navigate({ to: "/computer-use" });
   };
 
   const handleBeginnerGuideClick = () => {
@@ -354,6 +362,20 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
             }
             onClick={handleUsageClick}
           />
+          {computerUseSupported ? (
+            <SidebarUtilityItem
+              icon={<MousePointerClickIcon />}
+              label={gt("Computer Use")}
+              hint={
+                showBeginnerHints
+                  ? gt(
+                      "Let agents take screenshots and control the mouse and keyboard on your Mac or Windows computer.",
+                    )
+                  : undefined
+              }
+              onClick={handleComputerUseClick}
+            />
+          ) : null}
           {remoteHostToolsSupported ? (
             <SidebarUtilityItem
               icon={<MonitorIcon />}
