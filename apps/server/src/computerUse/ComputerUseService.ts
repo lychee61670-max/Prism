@@ -61,7 +61,7 @@ export const DEFAULT_MAX_SCREENSHOT_DIMENSION = 1280;
 export const COMMAND_TIMEOUT_MS = 15_000;
 
 export function validateAppName(name: string | undefined): string | ComputerUseToolError {
-  if (!name || !/^[\p{L}\p{N}]/u.test(name) || /[^\p{L}\p{M}\p{N} ._-]/u.test(name)) {
+  if (!name || !/^[\p{L}\p{N}]/u.test(name) || /[^\p{L}\p{M}\p{N} ._+'(),-]/u.test(name)) {
     return new ComputerUseToolError({
       code: "invalid_input",
       message: "App action 'activate' requires an app name, not a path or command.",

@@ -45,7 +45,7 @@ describe("WindowsComputerUseService", () => {
   });
 
   it("accepts app names and absolute HTTP(S) URLs, not paths, commands, or other protocols", () => {
-    for (const name of ["Google Chrome", "notepad.exe", "微信"]) {
+    for (const name of ["Google Chrome", "notepad.exe", "微信", "Notepad++", "Paint (Classic)"]) {
       expect(validateAppName(name)).toBe(name);
     }
     for (const name of [undefined, "-a", "/Applications/Safari", "App; echo", "App&", "App\n"]) {
