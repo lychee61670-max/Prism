@@ -11,6 +11,7 @@ import {
   type ServerSettingsPatch,
   type ThreadEnvMode,
   type WorktreeSubmodules,
+  CONTEXT_LIMIT_HANDOFF_PERCENT_CHOICES,
   PROJECT_SCOPED_SERVER_SETTING_KEYS,
   type ProjectScopedServerSettingKey,
 } from "@t3tools/contracts";
@@ -394,6 +395,42 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                     />
                   ))}
                 </SettingsSection>
+                {projectSelected ? null : (
+                  <SettingsSection
+                    title={gt("Local model context handoff")}
+                    footer={managedSubtitle(
+                      "contextLimitHandoffPercent",
+                      gt(
+                        "Start a new conversation with a summary when a local model reaches this share of its context window.",
+                      ),
+                    )}
+                    trailing={
+                      pendingWrites === 0 && isMixed("contextLimitHandoffPercent") ? (
+                        <MixedValuesLabel projectSelected={false} />
+                      ) : null
+                    }
+                  >
+                    {[null, ...CONTEXT_LIMIT_HANDOFF_PERCENT_CHOICES].map((percent, index) => (
+                      <SettingsChoiceRow
+                        key={String(percent)}
+                        label={
+                          percent === null
+                            ? gt("Server default")
+                            : percent === 0
+                              ? gt("Off")
+                              : gt("{percent}%", { percent })
+                        }
+                        selected={
+                          !isMixed("contextLimitHandoffPercent") &&
+                          uniform("contextLimitHandoffPercent") === percent
+                        }
+                        separated={index > 0}
+                        disabled={disabledFor("contextLimitHandoffPercent")}
+                        onPress={() => write({ contextLimitHandoffPercent: percent })}
+                      />
+                    ))}
+                  </SettingsSection>
+                )}
                 <SettingsSection title={gt("Preview browser")}>
                   <SettingsSwitchRow
                     icon="globe"

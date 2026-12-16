@@ -96,7 +96,23 @@ vi.mock("./components/SettingsEnvironmentFilterHeader", () => ({
 }));
 vi.mock("./components/DatabaseStorageNotice", () => ({ DatabaseStorageNotice: () => null }));
 vi.mock("./components/SettingsSection", () => ({ SettingsSection: Children }));
-vi.mock("../../components/ui/ListChoiceRow", () => ({ ListChoiceRow: () => null }));
+vi.mock("../../components/ui/ListChoiceRow", () => ({
+  ListChoiceRow: ({
+    label,
+    selected,
+    disabled,
+    onPress,
+  }: {
+    label: string;
+    selected: boolean;
+    disabled: boolean;
+    onPress: () => void;
+  }) => (
+    <button aria-pressed={selected} disabled={disabled} onClick={onPress}>
+      {label}
+    </button>
+  ),
+}));
 vi.mock("./components/SettingsSwitchRow", () => ({
   SettingsSwitchRow: ({
     label,
@@ -185,6 +201,20 @@ afterEach(() => {
 });
 
 describe("SettingsServerControlsRouteScreen", () => {
+  it("saves a local context handoff threshold to the selected environment", async () => {
+    act(() => root.render(<SettingsThreadsRouteScreen />));
+    const choice = (label: string) =>
+      [...container.querySelectorAll<HTMLButtonElement>("[aria-pressed]")].find(
+        (button) => button.textContent === label,
+      );
+    expect(choice("Server default")?.getAttribute("aria-pressed")).toBe("true");
+    await act(async () => choice("90%")!.click());
+    expect(mocks.updateSettings).toHaveBeenCalledExactlyOnceWith({
+      environmentId: "local",
+      input: { patch: { contextLimitHandoffPercent: 90 } },
+    });
+  });
+
   it("sends a draft saved during a pending write once that write settles", async () => {
     const pending = Promise.withResolvers<AsyncResult.Success<void>>();
     mocks.updateSettings.mockReturnValueOnce(pending.promise);

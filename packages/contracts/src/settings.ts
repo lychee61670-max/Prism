@@ -1508,7 +1508,17 @@ export type HttpMcpServerConfig = typeof HttpMcpServerConfig.Type;
 export const McpServerConfig = Schema.Union([StdioMcpServerConfig, HttpMcpServerConfig]);
 export type McpServerConfig = typeof McpServerConfig.Type;
 
+export const DEFAULT_CONTEXT_LIMIT_HANDOFF_PERCENT = 85;
+export const CONTEXT_LIMIT_HANDOFF_PERCENT_CHOICES = [0, 70, 80, 85, 90, 95] as const;
+const ContextLimitHandoffPercent = Schema.NullOr(
+  Schema.Literals(CONTEXT_LIMIT_HANDOFF_PERCENT_CHOICES),
+);
+
 export const ServerSettings = Schema.Struct({
+  /** Null inherits the server default; zero disables automatic handoff. */
+  contextLimitHandoffPercent: ContextLimitHandoffPercent.pipe(
+    Schema.withDecodingDefault(Effect.succeed(null)),
+  ),
   // Null means unmigrated; empty is authoritative and must not resurrect cleared preferences.
   favorites: Schema.NullOr(ModelFavorites).pipe(Schema.withDecodingDefault(Effect.succeed(null))),
   providerModelPreferences: Schema.NullOr(ProviderModelPreferences).pipe(
@@ -1960,6 +1970,7 @@ const ModelSelectionPatch = Schema.Struct({
 });
 
 export const ServerSettingsPatch = Schema.Struct({
+  contextLimitHandoffPercent: Schema.optionalKey(ContextLimitHandoffPercent),
   setModelFavorites: Schema.optionalKey(
     Schema.Array(Schema.Struct({ ...ModelFavorite.fields, favorite: Schema.Boolean })),
   ),
