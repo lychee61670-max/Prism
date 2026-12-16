@@ -797,6 +797,12 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("output token paragraph buffered wait turn legacy")],
   },
   {
+    id: "local-model-context-handoff",
+    title: msg("Local model context handoff"),
+    to: "/settings/threads",
+    scope: "environment-defaults",
+  },
+  {
     id: "hide-whitespace-changes",
     title: msg("Hide whitespace changes"),
     to: "/settings/diffs",

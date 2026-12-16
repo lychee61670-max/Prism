@@ -136,7 +136,11 @@ import {
   resolveMessageDispatchIntent,
 } from "./CommandPolicy.ts";
 import { CommandReceiptStoreV2, type CommandReceiptV2 } from "./CommandReceiptStore.ts";
-import { contextLimitThreshold, isContextLimitReached } from "./ContextLimit.ts";
+import {
+  defaultContextLimitThreshold,
+  isContextLimitReached,
+  readContextLimitThreshold,
+} from "./ContextLimit.ts";
 import {
   ContextHandoffServiceV2,
   readForkHistoryItems,
@@ -1686,7 +1690,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
   const serverSettings = yield* ServerSettings.ServerSettingsService;
   const runtimePolicy = yield* RuntimePolicyV2;
   const threadForkService = yield* ThreadForkServiceV2;
-  const contextLimitPercent = yield* contextLimitThreshold;
+  const defaultContextLimitPercent = yield* defaultContextLimitThreshold;
   const threadDispatch = yield* ThreadCommandExecutor.ThreadCommandExecutor;
   const messageIntake = yield* KeyedLock.make<ThreadId>();
   // Read once: the policy is fixed for the server's life, and dispatch takes it as an input.
@@ -6212,7 +6216,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         (yield* stopReachedRun(command, thread.id, sourceRun.id)) ||
         !isContextLimitReached(
           providerTurnForRun(sourceProjection, sourceRun)?.tokenUsage,
-          contextLimitPercent,
+          yield* readContextLimitThreshold(serverSettings.getSettings, defaultContextLimitPercent),
         )
       )
         return null;

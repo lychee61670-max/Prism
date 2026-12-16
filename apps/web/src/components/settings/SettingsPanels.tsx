@@ -17,6 +17,7 @@ import {
   type SidebarProjectGroupingMode,
 } from "@t3tools/contracts";
 import {
+  CONTEXT_LIMIT_HANDOFF_PERCENT_CHOICES,
   DEFAULT_UNIFIED_SETTINGS,
   type DiffLayout,
   MAX_SIDEBAR_AUTO_SETTLE_AFTER_DAYS,
@@ -1993,6 +1994,14 @@ export function ThreadsSettingsPanel() {
   const environmentId = environment?.environmentId ?? null;
   const hasServerTargets = connectedEnvironments.length > 0;
   const mixedResponseStreamingMode = useScopedSettingsMixed(["responseStreamingMode"]);
+  const mixedContextHandoff = useScopedSettingsMixed(["contextLimitHandoffPercent"]);
+  const contextHandoffChoices = [null, ...CONTEXT_LIMIT_HANDOFF_PERCENT_CHOICES] as const;
+  const contextHandoffLabel = (percent: number | null) =>
+    percent === null
+      ? gt("Server default")
+      : percent === 0
+        ? gt("Off")
+        : gt("{percent}%", { percent });
   const providersByEnvironment = useEnvironmentProviders();
   const serverProviders =
     (environment?.serverConfig
@@ -2363,6 +2372,47 @@ export function ThreadsSettingsPanel() {
             )
           }
         />
+        {!isProjectScope ? (
+          <SettingsRow
+            serverScoped
+            settingKeys={["contextLimitHandoffPercent"]}
+            {...setting("local-model-context-handoff")}
+            description={gt(
+              "Start a new conversation with a summary when a local model reaches this share of its context window.",
+            )}
+            control={
+              <Select
+                value={mixedContextHandoff ? null : String(settings.contextLimitHandoffPercent)}
+                onValueChange={(value) => {
+                  const percent = contextHandoffChoices.find((choice) => String(choice) === value);
+                  if (percent !== undefined)
+                    updateSettings({ contextLimitHandoffPercent: percent });
+                }}
+              >
+                <SelectTrigger
+                  size="sm"
+                  className="w-full sm:w-56"
+                  aria-label={gt("Local model context handoff")}
+                >
+                  <SelectValue>
+                    {(value: string | null) =>
+                      value === null
+                        ? gt("Mixed")
+                        : contextHandoffLabel(value === "null" ? null : Number(value))
+                    }
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectPopup align="end" alignItemWithTrigger={false}>
+                  {contextHandoffChoices.map((percent) => (
+                    <SelectItem hideIndicator key={String(percent)} value={String(percent)}>
+                      {contextHandoffLabel(percent)}
+                    </SelectItem>
+                  ))}
+                </SelectPopup>
+              </Select>
+            }
+          />
+        ) : null}
         <AdvancedSettings
           targetIds={[setting("thread-title-instructions").id, setting("response-streaming").id]}
         >
