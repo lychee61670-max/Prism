@@ -108,7 +108,7 @@ export function getProviderStatusDisplayName(
   const name = status.displayName?.trim();
   const driverLabel = formatProviderDriverKindLabel(status.driver);
   return status.driver === "local" &&
-    (!name || name === PROVIDER_DISPLAY_NAMES.local || name === driverLabel)
+    (!name || name === PROVIDER_DISPLAY_NAMES[status.driver] || name === driverLabel)
     ? resolve(msg("Local models"))
     : name || driverLabel;
 }
