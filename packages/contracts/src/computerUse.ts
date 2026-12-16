@@ -27,7 +27,10 @@ export const ComputerUseScreenshotInput = Schema.Struct({
       height: Schema.Number.check(Schema.isGreaterThan(0)).annotate({
         description: "Region height in logical screen points.",
       }),
-    }).annotate({ description: "Optional screen region to capture instead of the full screen." }),
+    }).annotate({
+      description:
+        "Optional region instead of the full screen. On Windows the origin is the top left of the virtual desktop spanning all displays.",
+    }),
   ),
   maxDimension: Schema.optional(
     Schema.Int.check(Schema.isBetween({ minimum: 320, maximum: 2560 })).annotate({
@@ -167,7 +170,7 @@ export type ComputerUseScreenInfoResult = typeof ComputerUseScreenInfoResult.Typ
 export const ComputerUseAppInput = Schema.Struct({
   action: Schema.Literals(["activate", "open_url"]).annotate({
     description:
-      "'activate' brings an app to the foreground (launching if needed); 'open_url' opens an http/https URL or file path.",
+      "'activate' brings an app to the foreground (launching if needed); 'open_url' opens an HTTP or HTTPS URL.",
   }),
   appName: Schema.optional(
     TrimmedNonEmptyString.annotate({
@@ -176,7 +179,7 @@ export const ComputerUseAppInput = Schema.Struct({
   ),
   url: Schema.optional(
     TrimmedNonEmptyString.annotate({
-      description: "URL or file path for 'open_url'.",
+      description: "Absolute HTTP or HTTPS URL for 'open_url'.",
     }),
   ),
 });

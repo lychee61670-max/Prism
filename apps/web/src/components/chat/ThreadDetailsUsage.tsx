@@ -8,6 +8,7 @@ import type {
 import {
   type LimitPace,
   type LimitPoolWindow,
+  formatAccountBalances,
   paceOf,
   paceRemainingPercent,
   remainingPercent,
@@ -90,6 +91,7 @@ function InstanceRows({
   const gt = useGT();
   const m = useMessages();
   const notice = limitsNotice(limits, m);
+  const balance = limits.balances ? formatAccountBalances(limits.balances) : null;
   if (notice) {
     return (
       <UsageRow
@@ -102,7 +104,23 @@ function InstanceRows({
       />
     );
   }
-  return limits.windows.map((window) => <LimitRow key={window.id} window={window} now={now} />);
+  return (
+    <>
+      {limits.windows.map((window) => (
+        <LimitRow key={window.id} window={window} now={now} />
+      ))}
+      {balance ? (
+        <UsageRow
+          label={gt("Account balance")}
+          fill={null}
+          tone={null}
+          value={balance}
+          tooltip={balance}
+          opensUsage
+        />
+      ) : null}
+    </>
+  );
 }
 
 /** The thread's context window. The bar fills as context is used; the tick marks auto-compaction. */

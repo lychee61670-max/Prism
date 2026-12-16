@@ -3,6 +3,7 @@ import {
   collectLimitAccounts,
   collectLimitPools,
   displayLimitWindows,
+  formatAccountBalances,
   type LimitAccount,
   type LimitPool,
   type LimitPoolMember,
@@ -37,13 +38,15 @@ import { Button } from "../ui/button";
 import { OpenAI } from "../Icons";
 import { Alert, AlertTitle } from "../ui/alert";
 import { Popover, PopoverCreateHandle, PopoverPopup, PopoverTrigger } from "../ui/popover";
-import { PaceIcon, ResetCreditDialog, barColor, usePaceMark, useResetCredit } from "./UsageLimits";
+import { PaceIcon, ResetCreditDialog, usePaceMark, useResetCredit } from "./UsageLimits";
+import { barColor } from "./UsageQuotaTrack";
 import {
   collectExternalUsageLinks,
   collectLimitNotices,
   cursorUsageWindowDetails,
   formatResetsIn,
   resetCreditChoices,
+  usageWindowLabel,
 } from "@t3tools/shared/usageLimitsCopy";
 
 function accountInitials(email: string): string {
@@ -641,6 +644,7 @@ function PoolSection({ pool, now }: { readonly pool: LimitPool; readonly now: nu
   const label = providerClients.get(pool.driver)?.label ?? String(pool.driver);
   const windows = displayLimitWindows(pool);
   const m = useMessages();
+  const gt = useGT();
   return (
     <section className="flex flex-col gap-3">
       <h2 className="flex items-center gap-2 text-sm font-medium text-foreground">
@@ -653,6 +657,27 @@ function PoolSection({ pool, now }: { readonly pool: LimitPool; readonly now: nu
         />
         {label}
       </h2>
+      {pool.accounts.map((account) =>
+        account.limits.balances ? (
+          <div
+            key={account.key}
+            className="flex flex-wrap items-baseline justify-between gap-2 rounded-lg border border-border/60 p-4 text-sm"
+          >
+            <div className="flex min-w-0 flex-col gap-1">
+              <AccountName account={account} className="font-medium" />
+              <span className="text-xs text-muted-foreground">
+                {account.environments.map(({ label }) => label).join(" · ")}
+              </span>
+            </div>
+            <div className="text-muted-foreground">
+              {gt("Account balance")}:{" "}
+              <span className="font-medium text-foreground tabular-nums">
+                {formatAccountBalances(account.limits.balances)}
+              </span>
+            </div>
+          </div>
+        ) : null,
+      )}
       {windows.map((window) => {
         const details =
           pool.driver === "cursor" ? cursorUsageWindowDetails(window.id, pool, m) : undefined;
@@ -662,7 +687,7 @@ function PoolSection({ pool, now }: { readonly pool: LimitPool; readonly now: nu
             pool={window}
             color={color}
             now={now}
-            label={details?.label}
+            label={details ? details.label : usageWindowLabel(pool.driver, window, m)}
             description={details?.description}
           />
         );

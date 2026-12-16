@@ -6,6 +6,7 @@ import type {
 import { msg } from "gt-react";
 
 import { m, type MessageResolver } from "../../i18n/messages";
+import { localizeProviderStatusMessage } from "../../i18n/providerStatusMessages";
 
 export const PROVIDER_STATUS_STYLES = {
   disabled: {
@@ -27,12 +28,17 @@ export const PROVIDER_STATUS_STYLES = {
 
 export type ProviderStatusKey = keyof typeof PROVIDER_STATUS_STYLES;
 
-/** The server names a custom endpoint in English; other auth labels are product or plan names. */
 export function providerAuthLabel(
   auth: Pick<ServerProvider["auth"], "label" | "type">,
   resolve: MessageResolver = m,
 ): string | undefined {
   if (auth.type === "customEndpoint") return resolve(msg("Custom API endpoint"));
+  if (auth.type === "apiKey") {
+    if (auth.label === "API key required") return resolve(msg("API key required"));
+    if (auth.label === "Invalid API key") return resolve(msg("Invalid API key"));
+    if (auth.label === "API key") return resolve(msg("API key"));
+  }
+  if (auth.label === "Google account") return resolve(msg("Google account"));
   return auth.label ?? auth.type;
 }
 
@@ -68,18 +74,19 @@ export function getProviderSummary(
       ),
     };
   }
+  const message = localizeProviderStatusMessage(provider, resolve) ?? null;
   if (!provider.enabled || provider.status === "disabled") {
     return {
       headline: resolve(msg("Disabled", { $context: "provider status" })),
       detail:
-        provider.message ??
+        message ??
         resolve(msg("This provider is installed but disabled for new sessions in Relay.")),
     };
   }
   if (!provider.installed) {
     return {
       headline: resolve(msg("Not found", { $context: "provider status, CLI is missing" })),
-      detail: provider.message ?? resolve(msg("CLI not detected on PATH.")),
+      detail: message ?? resolve(msg("CLI not detected on PATH.")),
     };
   }
   if (provider.auth.status === "unauthenticated") {
@@ -88,27 +95,27 @@ export function getProviderSummary(
       headline: authLabel
         ? resolve(msg("Not authenticated · {method}", { method: authLabel }))
         : resolve(msg("Not authenticated")),
-      detail: provider.message ?? null,
+      detail: message,
     };
   }
   if (isAntigravitySignInUnchecked(provider)) {
     return {
       headline: resolve(msg("Installed · Sign-in not checked")),
-      detail: provider.message ?? null,
+      detail: message,
     };
   }
   if (provider.status === "warning") {
     return {
       headline: resolve(msg("Needs attention")),
       detail:
-        provider.message ??
+        message ??
         resolve(msg("The provider is installed, but the server could not fully verify it.")),
     };
   }
   if (provider.status === "error") {
     return {
       headline: resolve(msg("Unavailable", { $context: "provider status" })),
-      detail: provider.message ?? resolve(msg("The provider failed its startup checks.")),
+      detail: message ?? resolve(msg("The provider failed its startup checks.")),
     };
   }
   if (provider.auth.status === "authenticated") {
@@ -117,12 +124,12 @@ export function getProviderSummary(
       headline: authLabel
         ? resolve(msg("Authenticated · {method}", { method: authLabel }))
         : resolve(msg("Authenticated")),
-      detail: provider.message ?? null,
+      detail: message,
     };
   }
   return {
     headline: resolve(msg("Available", { $context: "provider status" })),
-    detail: provider.message ?? null,
+    detail: message,
   };
 }
 

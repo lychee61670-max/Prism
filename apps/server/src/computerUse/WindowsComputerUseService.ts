@@ -1,12 +1,7 @@
-// Native Windows Computer Use drives Windows PowerShell with a cached C# helper (user32 SendInput, GDI+).
 // @effect-diagnostics nodeBuiltinImport:off
-import * as NodeChildProcess from "node:child_process";
-import * as NodeCrypto from "node:crypto";
 import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
-import * as NodeProcess from "node:process";
-import * as NodeUtil from "node:util";
 
 import * as HostProcess from "@t3tools/shared/HostProcess";
 
@@ -26,7 +21,6 @@ import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 
 import {
-  COMMAND_TIMEOUT_MS,
   type ComputerUseServiceShape,
   DEFAULT_MAX_SCREENSHOT_DIMENSION,
   makeScreenshotScopes,
@@ -34,10 +28,10 @@ import {
   type ParsedKeyCombo,
   parseKeyCombo,
   parsePngDimensions,
+  validateAppName,
+  validateOpenUrl,
 } from "./ComputerUseService.ts";
-import { WINDOWS_NATIVE_SOURCE, WINDOWS_SCRIPT_SOURCE } from "./WindowsComputerUseNative.ts";
-
-const execFileAsync = NodeUtil.promisify(NodeChildProcess.execFile);
+import type { WindowsDesktopResponse, WindowsDesktopShell } from "./WindowsDesktopShell.ts";
 
 /** Win32 virtual-key codes (WinUser.h), using the same key names as macOS. */
 const WINDOWS_VIRTUAL_KEYS: Readonly<Record<string, number>> = {
@@ -51,7 +45,7 @@ const WINDOWS_VIRTUAL_KEYS: Readonly<Record<string, number>> = {
   tab: 0x09,
   space: 0x20,
   backspace: 0x08,
-  delete: 0x08,
+  delete: 0x2e,
   forwarddelete: 0x2e,
   insert: 0x2d,
   escape: 0x1b,
@@ -97,138 +91,54 @@ const requireWindows = Effect.fn("WindowsComputerUseService.requireWindows")(fun
   }
 });
 
-const powershellPath = () =>
-  NodePath.join(
-    NodeProcess.env.SystemRoot ?? "C:\\Windows",
-    "System32",
-    "WindowsPowerShell",
-    "v1.0",
-    "powershell.exe",
-  );
+export const makeWindowsComputerUseService = (
+  shell: WindowsDesktopShell["Service"],
+): ComputerUseServiceShape => {
+  const invokeHelper = <A extends object>(payload: Record<string, unknown>) =>
+    Effect.tryPromise({
+      try: async () => (await shell.request(payload)) as A & WindowsDesktopResponse,
+      catch: (cause) =>
+        new ComputerUseToolError({
+          code: "execution_failed",
+          message: `Windows Computer Use helper failed: ${cause instanceof Error ? cause.message : String(cause)}`,
+        }),
+    });
 
-const writeIfMissing = async (filePath: string, contents: string) => {
-  try {
-    await NodeFSP.access(filePath);
-    return;
-  } catch {
-    // Not written yet.
-  }
-  const tmpPath = `${filePath}.${NodeCrypto.randomUUID()}.tmp`;
-  await NodeFSP.writeFile(tmpPath, contents, "utf8");
-  try {
-    await NodeFSP.rename(tmpPath, filePath);
-  } catch (cause) {
-    await NodeFSP.rm(tmpPath, { force: true });
-    try {
-      await NodeFSP.access(filePath);
-    } catch {
-      throw cause;
-    }
-  }
-};
+  /** Runs a helper operation whose ok=false means the helper itself threw. */
+  const runHelper = <A extends object>(payload: Record<string, unknown>) =>
+    invokeHelper<A>(payload).pipe(
+      Effect.flatMap((result) =>
+        result.ok
+          ? Effect.succeed(result as A)
+          : Effect.fail(
+              new ComputerUseToolError({
+                code: result.code ?? "execution_failed",
+                message: result.message ?? "Windows Computer Use helper failed.",
+              }),
+            ),
+      ),
+    );
 
-let scriptPathPromise: Promise<string> | undefined;
+  /** Runs an input operation; ok=false without an error code means Windows rejected SendInput. */
+  const runInput = (payload: Record<string, unknown>) =>
+    invokeHelper<object>(payload).pipe(
+      Effect.flatMap((result) =>
+        result.ok
+          ? Effect.void
+          : Effect.fail(
+              result.code === undefined
+                ? new ComputerUseToolError({
+                    code: "permission_denied",
+                    message: INPUT_BLOCKED_MESSAGE,
+                  })
+                : new ComputerUseToolError({
+                    code: result.code,
+                    message: `Windows Computer Use helper failed: ${result.message ?? "unknown error"}`,
+                  }),
+            ),
+      ),
+    );
 
-/** Writes the helper script and C# source once per version into a content-addressed temp folder. */
-const ensureScript = (): Promise<string> => {
-  scriptPathPromise ??= (async () => {
-    const version = NodeCrypto.createHash("sha256")
-      .update(WINDOWS_NATIVE_SOURCE)
-      .update(WINDOWS_SCRIPT_SOURCE)
-      .digest("hex")
-      .slice(0, 16);
-    const dir = NodePath.join(NodeOS.tmpdir(), "relay-computer-use", version);
-    await NodeFSP.mkdir(dir, { recursive: true });
-    await writeIfMissing(NodePath.join(dir, "native.cs"), WINDOWS_NATIVE_SOURCE);
-    const scriptPath = NodePath.join(dir, "computer-use.ps1");
-    await writeIfMissing(scriptPath, WINDOWS_SCRIPT_SOURCE);
-    return scriptPath;
-  })().catch((cause: unknown) => {
-    scriptPathPromise = undefined;
-    throw cause;
-  });
-  return scriptPathPromise;
-};
-
-interface HelperResponse {
-  readonly ok: boolean;
-  readonly code?: "invalid_input" | "execution_failed";
-  readonly message?: string;
-}
-
-// The first call compiles the C# helper, which takes a few seconds on a cold machine.
-const HELPER_TIMEOUT_MS = COMMAND_TIMEOUT_MS * 2;
-
-const encodeHelperPayload = (payload: Record<string, unknown>): string =>
-  Buffer.from(JSON.stringify(payload), "utf8").toString("base64");
-
-const decodeHelperOutput = (stdout: string): unknown => JSON.parse(stdout.trim());
-
-const invokeHelper = <A extends object>(payload: Record<string, unknown>) =>
-  Effect.tryPromise({
-    try: async () => {
-      const scriptPath = await ensureScript();
-      const helper = execFileAsync(
-        powershellPath(),
-        ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", scriptPath],
-        { timeout: HELPER_TIMEOUT_MS, maxBuffer: 4 * 1024 * 1024, windowsHide: true },
-      );
-      // stdin, not argv: long text payloads exceed the Windows command-line limit.
-      // A write error (helper exited early) is reported through the exit result instead.
-      helper.child.stdin?.on("error", () => {});
-      helper.child.stdin?.end(encodeHelperPayload(payload));
-      const { stdout } = await helper;
-      return decodeHelperOutput(stdout) as A & HelperResponse;
-    },
-    catch: (cause) => {
-      const stderr =
-        typeof cause === "object" && cause !== null && "stderr" in cause
-          ? String((cause as { stderr?: unknown }).stderr ?? "").trim()
-          : "";
-      const detail = stderr || (cause instanceof Error ? cause.message : String(cause));
-      return new ComputerUseToolError({
-        code: "execution_failed",
-        message: `Windows Computer Use helper failed: ${detail}`,
-      });
-    },
-  });
-
-/** Runs a helper operation whose ok=false means the helper itself threw. */
-const runHelper = <A extends object>(payload: Record<string, unknown>) =>
-  invokeHelper<A>(payload).pipe(
-    Effect.flatMap((result) =>
-      result.ok
-        ? Effect.succeed(result as A)
-        : Effect.fail(
-            new ComputerUseToolError({
-              code: result.code ?? "execution_failed",
-              message: result.message ?? "Windows Computer Use helper failed.",
-            }),
-          ),
-    ),
-  );
-
-/** Runs an input operation; ok=false without an error code means Windows rejected SendInput. */
-const runInput = (payload: Record<string, unknown>) =>
-  invokeHelper<object>(payload).pipe(
-    Effect.flatMap((result) =>
-      result.ok
-        ? Effect.void
-        : Effect.fail(
-            result.code === undefined
-              ? new ComputerUseToolError({
-                  code: "permission_denied",
-                  message: INPUT_BLOCKED_MESSAGE,
-                })
-              : new ComputerUseToolError({
-                  code: result.code,
-                  message: `Windows Computer Use helper failed: ${result.message ?? "unknown error"}`,
-                }),
-          ),
-    ),
-  );
-
-export const makeWindowsComputerUseService = (): ComputerUseServiceShape => {
   const screenshotScopes = makeScreenshotScopes();
 
   const getScreenInfo = Effect.fn("WindowsComputerUseService.screenInfo")(function* (
@@ -256,20 +166,30 @@ export const makeWindowsComputerUseService = (): ComputerUseServiceShape => {
   ) {
     yield* requireWindows();
     const info = yield* getScreenInfo({ includeApps: false });
-    const tmpFile = NodePath.join(NodeOS.tmpdir(), `relay-cu-${NodeCrypto.randomUUID()}.png`);
     const maxDimension = input.maxDimension ?? DEFAULT_MAX_SCREENSHOT_DIMENSION;
 
     return yield* Effect.acquireUseRelease(
-      Effect.succeed(tmpFile),
-      (filePath) =>
+      Effect.tryPromise({
+        try: () => NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "relay-computer-capture-")),
+        catch: () =>
+          new ComputerUseToolError({
+            code: "permission_denied",
+            message: SCREEN_CAPTURE_FAILED_MESSAGE,
+          }),
+      }),
+      (dir) =>
         Effect.gen(function* () {
+          const filePath = NodePath.join(dir, "capture.png");
+          const region = input.region && {
+            x: Math.round(input.region.x),
+            y: Math.round(input.region.y),
+            width: Math.max(1, Math.round(input.region.width)),
+            height: Math.max(1, Math.round(input.region.height)),
+          };
           yield* runHelper<{ readonly imageWidth: number; readonly imageHeight: number }>({
             op: "screenshot",
             path: filePath,
-            x: input.region ? Math.round(input.region.x) : 0,
-            y: input.region ? Math.round(input.region.y) : 0,
-            width: input.region ? Math.round(input.region.width) : 0,
-            height: input.region ? Math.round(input.region.height) : 0,
+            ...region,
             maxDimension,
           }).pipe(
             Effect.mapError(
@@ -302,7 +222,7 @@ export const makeWindowsComputerUseService = (): ComputerUseServiceShape => {
             screenHeight: info.screenHeight,
             imageWidth: dims.width,
             imageHeight: dims.height,
-            region: input.region,
+            region,
           });
 
           return {
@@ -320,7 +240,8 @@ export const makeWindowsComputerUseService = (): ComputerUseServiceShape => {
             },
           } satisfies ComputerUseScreenshotResult;
         }),
-      (filePath) => Effect.promise(() => NodeFSP.rm(filePath, { force: true })).pipe(Effect.ignore),
+      (dir) =>
+        Effect.promise(() => NodeFSP.rm(dir, { recursive: true, force: true }).catch(() => {})),
     );
   });
 
@@ -422,15 +343,11 @@ export const makeWindowsComputerUseService = (): ComputerUseServiceShape => {
   const app = Effect.fn("WindowsComputerUseService.app")(function* (input: ComputerUseAppInput) {
     yield* requireWindows();
     if (input.action === "activate") {
-      if (!input.appName) {
-        return yield* new ComputerUseToolError({
-          code: "invalid_input",
-          message: "App action 'activate' requires 'appName'.",
-        });
-      }
+      const name = validateAppName(input.appName);
+      if (typeof name !== "string") return yield* name;
       const result = yield* runHelper<{ readonly launched: boolean }>({
         op: "activate",
-        appName: input.appName,
+        appName: name,
       });
       return {
         ok: true as const,
@@ -440,13 +357,9 @@ export const makeWindowsComputerUseService = (): ComputerUseServiceShape => {
       } satisfies ComputerUseActionResult;
     }
 
-    if (!input.url) {
-      return yield* new ComputerUseToolError({
-        code: "invalid_input",
-        message: "App action 'open_url' requires 'url'.",
-      });
-    }
-    yield* runHelper<object>({ op: "open", url: input.url });
+    const url = validateOpenUrl(input.url);
+    if (typeof url !== "string") return yield* url;
+    yield* runHelper<object>({ op: "open", url });
     return {
       ok: true as const,
       summary: `Opened '${input.url}'.`,

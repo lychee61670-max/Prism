@@ -222,11 +222,21 @@ describe("checkDeepSeekProviderStatus", () => {
     ),
   );
 
-  it.effect("reports ready and merges discovered models from /models", () =>
+  it.effect("reports ready with discovered models and the account's balances", () =>
     Effect.gen(function* () {
-      const seenAuth: string[] = [];
       const client = HttpClient.make((request) => {
-        seenAuth.push(request.headers["authorization"] ?? "");
+        expect(request.headers["authorization"]).toBe("Bearer sk-test-123");
+        if (request.url === "https://api.deepseek.com/user/balance") {
+          return Effect.succeed(
+            makeJsonResponse(request, 200, {
+              is_available: true,
+              balance_infos: [
+                { currency: "USD", total_balance: "0.00", granted_balance: "0.00" },
+                { currency: "CNY", total_balance: "12.34" },
+              ],
+            }),
+          );
+        }
         expect(request.url).toBe("https://api.deepseek.com/models");
         return Effect.succeed(
           makeJsonResponse(request, 200, {
@@ -240,14 +250,70 @@ describe("checkDeepSeekProviderStatus", () => {
         {},
       ).pipe(Effect.provideService(HttpClient.HttpClient, client));
 
-      expect(seenAuth).toEqual(["Bearer sk-test-123"]);
       expect(snapshot.status).toBe("ready");
       expect(snapshot.auth.status).toBe("authenticated");
+      expect(snapshot.usageLimits?.balances).toEqual([
+        { currency: "USD", amount: "0.00" },
+        { currency: "CNY", amount: "12.34" },
+      ]);
       expect(snapshot.models.map((m) => m.slug)).toEqual([
         "deepseek-chat",
         "deepseek-reasoner",
         "deepseek-v3",
       ]);
+    }),
+  );
+
+  it.effect("probes account balances for the official endpoint with an explicit default port", () =>
+    Effect.gen(function* () {
+      const client = HttpClient.make((request) =>
+        Effect.succeed(
+          request.url === "https://api.deepseek.com/user/balance"
+            ? makeJsonResponse(request, 200, {
+                balance_infos: [{ currency: "USD", total_balance: "1.23" }],
+              })
+            : makeJsonResponse(request, 200, { data: [] }),
+        ),
+      );
+      const snapshot = yield* checkDeepSeekProviderStatus(
+        decodeSettings({ apiKey: "sk-test-123", baseUrl: "https://api.deepseek.com:443/v1/" }),
+        {},
+      ).pipe(Effect.provideService(HttpClient.HttpClient, client));
+      expect(snapshot.status).toBe("ready");
+      expect(snapshot.usageLimits?.balances).toEqual([{ currency: "USD", amount: "1.23" }]);
+    }),
+  );
+
+  it.effect("keeps model status ready when the balance endpoint fails", () =>
+    Effect.gen(function* () {
+      const client = HttpClient.make((request) =>
+        Effect.succeed(
+          request.url.endsWith("/user/balance")
+            ? makeJsonResponse(request, 503, {})
+            : makeJsonResponse(request, 200, { data: [] }),
+        ),
+      );
+      const snapshot = yield* checkDeepSeekProviderStatus(
+        decodeSettings({ apiKey: "sk-test-123" }),
+        {},
+      ).pipe(Effect.provideService(HttpClient.HttpClient, client));
+      expect(snapshot.status).toBe("ready");
+      expect(snapshot.usageLimits?.unavailable?.reason).toBe("probeFailed");
+    }),
+  );
+
+  it.effect("does not probe account balances for a custom endpoint", () =>
+    Effect.gen(function* () {
+      const client = HttpClient.make((request) => {
+        expect(request.url).toBe("https://proxy.example/v1/models");
+        return Effect.succeed(makeJsonResponse(request, 200, { data: [] }));
+      });
+      const snapshot = yield* checkDeepSeekProviderStatus(
+        decodeSettings({ apiKey: "proxy-key", baseUrl: "https://proxy.example/v1" }),
+        {},
+      ).pipe(Effect.provideService(HttpClient.HttpClient, client));
+      expect(snapshot.status).toBe("ready");
+      expect(snapshot.usageLimits).toBeUndefined();
     }),
   );
 

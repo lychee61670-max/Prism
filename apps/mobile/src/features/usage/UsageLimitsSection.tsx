@@ -13,6 +13,7 @@ import {
 } from "@t3tools/contracts";
 import {
   type ResetCreditChoice,
+  formatAccountBalances,
   paceOf,
   paceRemainingPercent,
   remainingPercent,
@@ -187,6 +188,7 @@ export function AccountLimits(props: {
   const providerColor = useBarColor(props.driver);
   const color = normalizeProviderAccentColor(props.accentColor) ?? providerColor;
   const m = useMessages();
+  const gt = useGT();
   if (!limits) return null;
   const notice = limitsNotice(limits, m);
   const externalUsage = limits.externalUsage;
@@ -214,13 +216,18 @@ export function AccountLimits(props: {
       </View>
       {notice ? (
         <Text className="text-sm text-foreground-muted">{notice}</Text>
-      ) : (
+      ) : limits.windows.length > 0 ? (
         <View className="gap-3">
           {limits.windows.map((window) => (
             <WindowRow key={window.id} window={window} color={color} now={now} />
           ))}
         </View>
-      )}
+      ) : null}
+      {limits.balances ? (
+        <Text className="text-sm text-foreground">
+          {gt("Account balance")}: {formatAccountBalances(limits.balances)}
+        </Text>
+      ) : null}
       {externalUsage ? (
         <Pressable
           accessibilityRole="link"
