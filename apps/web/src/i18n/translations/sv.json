@@ -12650,5 +12650,13 @@
   "a3fdf2a3dcc9e3a3": "Let agents take screenshots and control the mouse and keyboard on your Mac or Windows computer.",
   "61c7323a70e4dd88": "Välj en förinställning (Ollama, LM Studio, MLX-LM) eller ange en lokal OpenAI-kompatibel slutpunkt för att hitta modeller.",
   "c9dd42e2ee4d9920": "Kontrollerar lokal modellslutpunkt…",
-  "5ccdec582ca02fa5": "Lokala modeller är inaktiverade i Relay-inställningarna."
+  "5ccdec582ca02fa5": "Lokala modeller är inaktiverade i Relay-inställningarna.",
+  "cac1aecf95f8de1a": "Task history",
+  "876f75b7b739bfd3": "Continuation {number}",
+  "9f52ea3133da8ea4": "Task",
+  "bb810907ea3de837": "Local-{model}",
+  "b23bbe23cb0ead9f": "Cloud-{model}",
+  "26a4a409f563c7f5": "Delegated execution",
+  "4dff2d3980663711": "View {count} segments",
+  "31f06849299d54ed": "{count} segments"
 }

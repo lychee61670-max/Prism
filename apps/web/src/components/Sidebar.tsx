@@ -239,6 +239,7 @@ import {
 } from "./Sidebar.snooze";
 import { ProjectFavicon } from "./ProjectFavicon";
 import { deriveProviderEntriesByEnvironment } from "../providerInstances";
+import { useRightPanelStore } from "../rightPanelStore";
 import { useStableCallback } from "../hooks/useStableCallback";
 import {
   resolveSidebarRouteReveal,
@@ -3557,8 +3558,13 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                                   group={taskGroup}
                                   routeThreadKey={routeThreadKey}
                                   providers={providerEntriesByEnvironment}
-                                  environmentLabels={environmentLabelById}
                                   onOpen={navigateToThread}
+                                  onShowDetails={async (ref) => {
+                                    await navigateToThread(ref);
+                                    const panel = useRightPanelStore.getState();
+                                    panel.setThreadPanelOpen(ref, "inline", true);
+                                    panel.setThreadPanelOpen(ref, "popover", true);
+                                  }}
                                   onFileDropThreads={handleThreadFileDrop}
                                   onContextMenu={(ref, position, source) =>
                                     handleThreadContextMenu(ref, position, source, true)

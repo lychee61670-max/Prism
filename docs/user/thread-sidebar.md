@@ -64,10 +64,16 @@ and worktree while you stay in the new thread composer. This requires a Git proj
 ## Follow a task across sessions
 
 When a task continues after reaching its context limit or delegates work to another
-model, its sessions stay together in the thread list. Expand the task's session
-count to open the main conversation, a delegated worker, or a numbered continuation.
-Each session shows its model so you can distinguish local execution from online work.
-Manual forks remain separate tasks, and search still finds individual sessions.
+model, its sessions stay together in the thread list. On web and desktop, expand
+**Task** for a compact row for the main model and another for delegated execution.
+Continuations stay behind the segment count instead of adding rows to the sidebar.
+Click that count to open **Task history** in thread details on the right, where you
+can open any segment in a compact relationship list. Choose **Details** there
+to show the complete titles, models and environments.
+The main and delegated rows open the current segment, or the latest when none in
+that row is selected. File drops and context menus act on that same segment.
+On mobile, expand the task to open an individual session. Manual forks remain
+separate tasks, and search still finds individual sessions on every client.
 
 ## Pin and reorder threads
 

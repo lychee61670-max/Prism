@@ -12660,5 +12660,13 @@
   "a3fdf2a3dcc9e3a3": "让智能体在 Mac 或 Windows 电脑上截图并操作鼠标键盘。",
   "61c7323a70e4dd88": "请选择预设（Ollama、LM Studio、MLX-LM），或输入兼容 OpenAI 的本地端点以发现模型。",
   "c9dd42e2ee4d9920": "正在检查本地模型端点…",
-  "5ccdec582ca02fa5": "本地模型已在 Relay 设置中禁用。"
+  "5ccdec582ca02fa5": "本地模型已在 Relay 设置中禁用。",
+  "cac1aecf95f8de1a": "任务详情",
+  "876f75b7b739bfd3": "续接 {number}",
+  "9f52ea3133da8ea4": "任务",
+  "bb810907ea3de837": "本地-{model}",
+  "b23bbe23cb0ead9f": "云端-{model}",
+  "26a4a409f563c7f5": "委派执行",
+  "4dff2d3980663711": "查看 {count} 段",
+  "31f06849299d54ed": "{count} 段"
 }
