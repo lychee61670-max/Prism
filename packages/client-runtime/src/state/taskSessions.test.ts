@@ -88,6 +88,22 @@ describe("task session groups", () => {
     expect(groups.byThreadKey.get(taskSessionKey(next))?.root).toBe(fork);
   });
 
+  it.each(["archived", "unavailable"])(
+    "keeps remote continuations with their delegator when the worker is %s",
+    (state) => {
+      const main = thread("main");
+      const delegatedFrom = { environmentId: env, threadId: main.id, title: "Task" };
+      const worker = thread("worker", { environmentId: peer, delegatedFrom });
+      const next = { ...continued("next", worker), delegatedFrom };
+      const threads = [main, next];
+      if (state === "archived") threads.push({ ...worker, archivedAt: "2026-12-15T02:00:00.000Z" });
+      const group = groupFor(threads, next);
+      expect(group.root).toBe(main);
+      expect(group.sessions.map(({ thread: session }) => session.id)).toEqual([main.id, next.id]);
+      expect(group.sessions[1]?.delegated).toBe(true);
+    },
+  );
+
   it("keeps orphaned continuations visible when their parent is unavailable or archived", () => {
     const main = thread("main", { archivedAt: "2026-12-15T02:00:00.000Z" });
     const next = continued("next", main);

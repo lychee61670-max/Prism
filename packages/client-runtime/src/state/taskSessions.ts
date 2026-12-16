@@ -58,10 +58,14 @@ export function groupTaskSessions<T extends TaskThread>(threads: readonly T[]) {
   for (const [key, thread] of byKey) {
     if (thread.lineage.sideChat || thread.lineage.workflowStep) continue;
     const source = thread.forkedFrom;
-    const parent =
+    const predecessor =
       source?.type === "run" && source.contextLimit === true
+        ? threadKey({ environmentId: thread.environmentId, threadId: source.threadId })
+        : null;
+    const parent =
+      predecessor !== null && byKey.has(predecessor)
         ? {
-            key: threadKey({ environmentId: thread.environmentId, threadId: source.threadId }),
+            key: predecessor,
             kind: "continuation" as const,
           }
         : thread.delegatedFrom != null
