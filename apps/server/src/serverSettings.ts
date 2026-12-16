@@ -8,6 +8,7 @@ import {
   type ProviderInstanceConfig,
   type ProviderInstanceMutation,
   defaultInstanceIdForDriver,
+  isComputerUsePlatform,
   isProviderDriverKind,
   ProviderDriverKind,
   ProviderInstanceId,
@@ -580,8 +581,7 @@ function fallbackTextGenerationProvider(
   const fallback = fallbackTextGenerationModelSelection(
     settings.providerInstances,
     (instanceId, driver) =>
-      // A default instance id can be configured with another driver.
-      isDriverAllowed(settings.providerInstances[instanceId]?.driver ?? driver) &&
+      isDriverAllowed(driver) &&
       resolveProviderInstanceEnabled(
         settings.providerInstances[instanceId] ?? { driver, config: {} },
       ),
@@ -1230,7 +1230,9 @@ const make = Effect.gen(function* () {
   ): Effect.Effect<ServerSettings, ServerSettingsError> => {
     const { computerUseEnabled, ...otherSettings } = requestedPatch;
     const patch =
-      platform !== "darwin" && computerUseEnabled !== undefined ? otherSettings : requestedPatch;
+      !isComputerUsePlatform(platform) && computerUseEnabled !== undefined
+        ? otherSettings
+        : requestedPatch;
     return writeSemaphore.withPermits(1)(
       Effect.gen(function* () {
         const { settings: current, parseFailure } = yield* reloadSettings;

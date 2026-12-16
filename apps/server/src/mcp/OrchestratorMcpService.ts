@@ -6,7 +6,9 @@ import {
   MessageId,
   type ModelSelection,
   NodeId,
+  ORCHESTRATOR_MCP_PROMPT_MAX_LENGTH,
   ORCHESTRATOR_MCP_RUNNING_TASK_NEXT,
+  PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
   TurnItemId,
   type OrchestrationV2Run,
   type OrchestrationV2Subagent,
@@ -67,6 +69,7 @@ import {
   resolveProjectProviderInstanceEnabled,
   SECRET_REQUEST_UNSAVED_NOTE,
 } from "@t3tools/contracts";
+import { expandAssistantCitationsForProvider } from "@t3tools/shared/assistantCitations";
 import { getProviderOptionCurrentValue, withLegacyUltracodeEffort } from "@t3tools/shared/model";
 import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import { runRanAfter } from "@t3tools/shared/orchestrationV2ThreadError";
@@ -136,6 +139,7 @@ import {
   resolveRuntimeMode,
   runtimeModeRank,
   taskPrompt,
+  taskReport,
 } from "./delegatedTaskModes.ts";
 import { assertTargetWithinLimits, isLiveCallerShell, threadNotFound } from "./threadAccess.ts";
 import { WITHHELD, withoutWebhookUrlToken } from "../scheduledTasks/webhookUrlToken.ts";
@@ -2025,6 +2029,7 @@ const make = Effect.gen(function* () {
       executedModel: runExecutedModel(childControls, executionRun),
       options: modelSelection.options ?? [],
       summary: derivedResult,
+      ...taskReport(derivedResult, isTerminalTaskStatus(status) ? status : null),
       resultContextTransferId,
       latestTerminalRunId: terminalRun?.id ?? null,
       latestTerminalStatus:
@@ -2223,6 +2228,7 @@ const make = Effect.gen(function* () {
       model: task.model,
       executedModel: task.executedModel ?? null,
       summary: task.result,
+      ...taskReport(task.result, terminal ? status : null),
       resultContextTransferId: null,
       latestTerminalRunId: null,
       latestTerminalStatus: terminal
@@ -2898,18 +2904,42 @@ const make = Effect.gen(function* () {
       };
     }),
     delegateTask: Effect.fn("OrchestratorMcpService.delegateTask")(function* (callerScope, input) {
+      const task = taskPrompt(input);
+      if (
+        input.planStep !== undefined &&
+        (input.planStep.attempt > input.planStep.attempts ||
+          (input.planStep.attempts > 1 && input.isolation !== "worktree"))
+      ) {
+        return yield* failure(
+          "invalid_request",
+          "The attempt number must be within the attempt count. Multiple attempts require worktree isolation.",
+        );
+      }
       const environmentId =
         input.target === undefined
           ? undefined
           : PeerForwarding.remoteTarget(callerScope, input.target.environmentId);
+      if (environmentId !== undefined && task.length > ORCHESTRATOR_MCP_PROMPT_MAX_LENGTH) {
+        return yield* failure(
+          "invalid_request",
+          `The combined delegated prompt exceeds ${ORCHESTRATOR_MCP_PROMPT_MAX_LENGTH} characters. Shorten task or planStep and retry.`,
+        );
+      }
+      if (expandAssistantCitationsForProvider(task).length > PROVIDER_SEND_TURN_MAX_INPUT_CHARS) {
+        return yield* failure(
+          "invalid_request",
+          `The combined delegated prompt exceeds ${PROVIDER_SEND_TURN_MAX_INPUT_CHARS} characters after expanding quotes. Shorten task or planStep and retry.`,
+        );
+      }
       if (input.target !== undefined && environmentId !== undefined) {
         yield* requireCapability(callerScope);
         const scope = yield* requireThreadScope(callerScope, "delegate_task");
         // The task's child runs as an ordinary thread there; this thread keeps the task.
-        const { taskId } = yield* remoteDelegation.delegate(scope, {
-          ...input,
-          target: { ...input.target, environmentId },
-        });
+        const { taskId } = yield* remoteDelegation.delegate(
+          scope,
+          { ...input, target: { ...input.target, environmentId } },
+          task,
+        );
         return yield* input.mode === "wait"
           ? awaitTask(scope, taskId, taskId, input.timeoutMs)
           : readTask(scope, taskId, false, true);
@@ -3008,7 +3038,7 @@ const make = Effect.gen(function* () {
               parentThreadId: scope.thread.threadId,
               parentRunId: parentRun.id,
               parentNodeId,
-              task: taskPrompt(input),
+              task,
               ...(input.title === undefined ? {} : { title: input.title }),
               modelSelection: target.modelSelection,
               runtimeMode,
@@ -3152,13 +3182,17 @@ const make = Effect.gen(function* () {
             parentThreadId: scope.thread.threadId,
             taskId: input.taskId,
             command,
-            stopDescendants: (remoteDispatch) =>
-              threadManagement.stopDelegatedTasks({
-                threadId: childThreadId,
-                commandId,
-                reason,
-                remoteDispatch,
-              }),
+            stopDescendants: (remoteDispatch, threadId = childThreadId) =>
+              assertStoppable(threadId).pipe(
+                Effect.andThen(
+                  threadManagement.stopDelegatedTasks({
+                    threadId,
+                    commandId,
+                    reason,
+                    remoteDispatch,
+                  }),
+                ),
+              ),
           })
           .pipe(
             Effect.mapError((error) =>
@@ -3816,6 +3850,7 @@ const make = Effect.gen(function* () {
         runId: result.run?.id ?? null,
         status,
         timedOut: result.timedOut,
+        ...(result.continuedTo === undefined ? {} : { continuedTo: result.continuedTo }),
         ...(wakesCaller ? { next: ORCHESTRATOR_MCP_RUNNING_TASK_NEXT } : {}),
         ...(result.resultRun === undefined
           ? {}
@@ -3870,10 +3905,23 @@ const make = Effect.gen(function* () {
               event.payload.type === "run_interrupt_request" &&
               event.payload.providerTurnId !== null),
         )?.event.runId;
+        const records = yield* threadManagement
+          .getThreadRecords(input.threadId, ["runs"])
+          .pipe(Effect.catch(stopFailed));
+        const handoff = (
+          input.runId === undefined
+            ? ThreadManagementService.latestRun(records)
+            : records.runs.find((run) => run.id === input.runId)
+        )?.contextLimitHandoff;
+        if (handoff?.state === "pending")
+          return yield* failure("orchestration_error", "The context handoff is still pending.");
         return {
           threadId: input.threadId,
           runId: interrupted ?? null,
           status: interrupted === undefined ? "no_active_run" : "interrupt_requested",
+          ...(handoff?.state === "continued"
+            ? { continuedTo: { threadId: handoff.threadId, runId: handoff.runId } }
+            : {}),
         } satisfies OrchestratorMcpThreadInterruptResult;
       }
       const result = yield* threadManagement

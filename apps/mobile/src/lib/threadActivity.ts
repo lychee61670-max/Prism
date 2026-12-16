@@ -23,6 +23,7 @@ import {
   commandlessCommandLabel,
   contextCompactionLabel,
   liveThoughtLine,
+  notificationLabel,
   toolItemForDisplay,
   workEntryDisplayIndicatesToolFailure,
   liveActivityToolStatus,
@@ -655,7 +656,7 @@ function itemSummary(
   toolPresentation: T3McpToolPresentation | null,
   resolve: MessageResolver,
 ): string {
-  if (item.type === "notification") return item.summary;
+  if (item.type === "notification") return notificationLabel(item, resolve);
   if (item.type === "system_notice") return item.message;
   if (item.type === "compaction") return contextCompactionLabel(item, resolve);
   const title =

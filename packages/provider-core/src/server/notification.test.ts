@@ -160,4 +160,17 @@ describe("notificationTurnItem", () => {
       },
     });
   });
+
+  it("carries progress and labels separately from the display fallback", () => {
+    const item = notificationTurnItem(userMessage, delivery(["a", "b"]), tasks);
+    assert.deepInclude(item, {
+      type: "notification",
+      summary: "2 of 3 delegated tasks finished: Review src/math.ts, Write tests",
+      source: {
+        kind: "delegated_task",
+        taskIds: [NodeId.make("a"), NodeId.make("b")],
+        cohort: { total: 3, labels: ["Review src/math.ts", "Write tests"] },
+      },
+    });
+  });
 });

@@ -2,12 +2,8 @@ import { describe, expect, it } from "@effect/vitest";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Effect from "effect/Effect";
 
-import {
-  makeMacComputerUseService,
-  mapScreenshotPointToScreen,
-  parseMacKeyCombo,
-  parsePngDimensions,
-} from "./MacComputerUseService.ts";
+import { mapScreenshotPointToScreen, parsePngDimensions } from "./ComputerUseService.ts";
+import { makeMacComputerUseService, parseMacKeyCombo } from "./MacComputerUseService.ts";
 
 describe("MacComputerUseService", () => {
   it("parses macOS key combos including modifiers and special keys", () => {

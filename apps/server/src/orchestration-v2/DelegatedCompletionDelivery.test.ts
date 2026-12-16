@@ -1417,6 +1417,7 @@ const seedRestartCancelledChild = (input: {
   readonly continuationPending: boolean;
   readonly runStatus?: "cancelled" | "completed" | "interrupted";
   readonly lostWork?: OrchestrationV2Run["restartCancelledBackgroundWork"];
+  readonly contextLimitHandoff?: OrchestrationV2Run["contextLimitHandoff"];
   readonly now: DateTime.Utc;
 }) =>
   Effect.gen(function* () {
@@ -1504,12 +1505,18 @@ const seedRestartCancelledChild = (input: {
     yield* eventSink.writeWithEffects({
       commandId: reconcileCommandId(input.name),
       events: [
-        input.lostWork === undefined
-          ? childRun
-          : {
-              ...childRun,
-              payload: { ...childRun.payload, restartCancelledBackgroundWork: input.lostWork },
-            },
+        {
+          ...childRun,
+          payload: {
+            ...childRun.payload,
+            ...(input.lostWork === undefined
+              ? {}
+              : { restartCancelledBackgroundWork: input.lostWork }),
+            ...(input.contextLimitHandoff === undefined
+              ? {}
+              : { contextLimitHandoff: input.contextLimitHandoff }),
+          },
+        },
       ],
       effects: input.continuationPending
         ? [
@@ -5194,6 +5201,133 @@ it.layer(layerTest)("delegated tasks across a server restart", (it) => {
       assert.equal(statusOf(idle.taskId), "completed");
       assert.equal(statusOf(finished.taskId), "completed");
     }),
+  );
+
+  it.effect.each(["completed", "declined", "cancelled"] as const)(
+    "keeps the original task across context handoff: %s",
+    (outcome) =>
+      Effect.gen(function* () {
+        const orchestrator = yield* Orchestrator.OrchestratorV2;
+        const sink = yield* EventSink.EventSinkV2;
+        const now = yield* DateTime.now;
+        const key = `handoff-${outcome}`;
+        const threadId = ThreadId.make(`${key}-parent`);
+        const projectId = ProjectId.make(`${key}-project`);
+        const runId = RunId.make(`${key}-parent-run`);
+        const rootNodeId = NodeId.make(`${key}-root`);
+        yield* seedParentWithTerminalTask({
+          threadId,
+          projectId,
+          runId,
+          rootNodeId,
+          taskId: NodeId.make(`${key}-settled`),
+          deliveryState: "delivered",
+          now,
+        });
+        const child = yield* seedRestartCancelledChild({
+          parentThreadId: threadId,
+          projectId,
+          parentRunId: runId,
+          rootNodeId,
+          name: `${key}-child`,
+          completionWake: "always",
+          continuationPending: false,
+          runStatus: "completed",
+          contextLimitHandoff: { state: "pending" },
+          now,
+        });
+        const readTask = orchestrator
+          .getThreadProjection(threadId)
+          .pipe(
+            Effect.map((projection) => projection.subagents.find((row) => row.id === child.taskId)),
+          );
+        yield* orchestrator.recoverDelegatedTask(child.childThreadId);
+        assert.isNull((yield* readTask)?.result);
+        let source = { threadId: child.childThreadId, runId: child.childRunId };
+        const first = source;
+        const update = (
+          ref: typeof source,
+          status: OrchestrationV2Run["status"],
+          contextLimitHandoff?: OrchestrationV2Run["contextLimitHandoff"],
+        ) => {
+          const event = runEvent({ ...ref, ordinal: 1, status, now });
+          return {
+            ...event,
+            id: EventId.make(`${event.id}:${contextLimitHandoff?.state ?? "none"}`),
+            payload: {
+              ...event.payload,
+              ...(contextLimitHandoff === undefined ? {} : { contextLimitHandoff }),
+            },
+          };
+        };
+        if (outcome === "declined") {
+          yield* sink.write({ events: [update(source, "completed", { state: "declined" })] });
+        } else {
+          const original = (yield* orchestrator.getThreadProjection(child.childThreadId)).thread;
+          for (const hop of [1, 2]) {
+            const next = {
+              threadId: ThreadId.make(`${key}-hop-${hop}`),
+              runId: RunId.make(`${key}-run-${hop}`),
+            };
+            yield* sink.write({
+              commandId: reconcileCommandId(`${key}-hop-${hop}`),
+              events: [
+                {
+                  id: EventId.make(`${key}-thread-${hop}`),
+                  type: "thread.created",
+                  threadId: next.threadId,
+                  occurredAt: now,
+                  payload: {
+                    ...original,
+                    id: next.threadId,
+                    forkedFrom: { type: "run", ...source, contextLimit: true },
+                  },
+                },
+                update(
+                  next,
+                  hop === 1 ? "completed" : "running",
+                  hop === 1 ? { state: "pending" } : undefined,
+                ),
+                update(source, "completed", { state: "continued", ...next }),
+              ],
+            });
+            source = next;
+            yield* orchestrator.recoverDelegatedTask(source.threadId);
+            assert.isNull((yield* readTask)?.result);
+          }
+          if (outcome === "cancelled") {
+            const stopped: Array<ThreadId | undefined> = [];
+            yield* orchestrator.cancelDelegatedTask({
+              parentThreadId: threadId,
+              taskId: child.taskId,
+              command: {
+                type: "thread.stop",
+                commandId: CommandId.make("handoff-stop"),
+                threadId: first.threadId,
+                stopDelegatedTasks: false,
+              },
+              stopDescendants: (_, target) =>
+                Effect.sync(() => {
+                  stopped.push(target);
+                }),
+            });
+            assert.deepEqual(stopped, [source.threadId]);
+            assert.equal((yield* readTask)?.cancelledRunId, source.runId);
+            return;
+          }
+          yield* sink.write({ events: [update(source, "completed")] });
+        }
+        yield* orchestrator.recoverDelegatedTask(source.threadId);
+        assert.equal((yield* readTask)?.status, "completed");
+        const transfers = (yield* orchestrator.getThreadProjection(threadId)).contextTransfers;
+        assert.equal(
+          transfers.filter(
+            (transfer) =>
+              transfer.type === "subagent_result" && transfer.sourcePoint.runId === source.runId,
+          ).length,
+          1,
+        );
+      }),
   );
 
   it.effect("cancelling a task whose child already finished keeps its completed result", () =>

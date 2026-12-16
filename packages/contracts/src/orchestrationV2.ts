@@ -823,6 +823,9 @@ export const OrchestrationV2RunOutput = Schema.Struct({
 });
 export type OrchestrationV2RunOutput = typeof OrchestrationV2RunOutput.Type;
 
+export const OrchestrationV2RunRef = Schema.Struct({ threadId: ThreadId, runId: RunId });
+export type OrchestrationV2RunRef = typeof OrchestrationV2RunRef.Type;
+
 export const OrchestrationV2ContextLimitHandoff = Schema.Union([
   Schema.Struct({ state: Schema.Literal("pending") }),
   Schema.Struct({ state: Schema.Literal("continued"), threadId: ThreadId, runId: RunId }),
@@ -1490,6 +1493,9 @@ export const OrchestrationV2NotificationSource = kindUnionWithFallback(
       kind: Schema.Literal("delegated_task"),
       taskIds: Schema.Array(NodeId),
       childThreadId: Schema.optional(ThreadId),
+      cohort: Schema.optional(
+        Schema.Struct({ total: NonNegativeInt, labels: Schema.Array(Schema.String) }),
+      ),
     }),
     Schema.Struct({
       kind: Schema.Literal("background_task"),
