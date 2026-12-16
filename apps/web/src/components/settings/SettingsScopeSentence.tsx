@@ -8,7 +8,7 @@ import { T, useGT, useMessages, Var } from "gt-react";
 import type { SidebarProjectSnapshot } from "../../sidebarProjectGrouping";
 import { useEnvironments, type EnvironmentPresentation } from "../../state/environments";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
-import { ProjectFavicon } from "../ProjectFavicon";
+
 import { Button } from "../ui/button";
 import {
   Combobox,
@@ -411,7 +411,7 @@ function ProjectScopeMenu({ value, groups, environments, onChange }: SettingsSco
   return (
     <ScopeMenu
       ariaLabel={gt("Project scope")}
-      icon={selected ? <ProjectFavicon project={selected} className="size-3.5 shrink-0" /> : null}
+      icon={null}
       label={
         selected?.displayName ?? (value.project ? gt("Unavailable project") : gt("All projects"))
       }
@@ -439,7 +439,7 @@ function ProjectScopeMenu({ value, groups, environments, onChange }: SettingsSco
           secondary: group.archived
             ? [gt("Archived", { $context: "project state" }), location].filter(Boolean).join(" · ")
             : location,
-          icon: <ProjectFavicon project={group} className="size-3.5 shrink-0" />,
+          icon: null,
         };
       })}
     />

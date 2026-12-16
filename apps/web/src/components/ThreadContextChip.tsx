@@ -10,7 +10,7 @@ import { useProject, useThreadShell } from "~/state/entities";
 import { orchestrationEnvironment } from "~/state/orchestration";
 import { useEnvironmentQuery } from "~/state/query";
 import { ContextChip, ContextChipLabel } from "./ContextChip";
-import { ProjectFavicon } from "./ProjectFavicon";
+
 import { ThreadChipHoverCard } from "./ThreadChipHoverCard";
 import { ThreadHoverCardPopup } from "./ThreadHoverCard";
 import { Tooltip, TooltipTrigger } from "./ui/tooltip";
@@ -67,11 +67,7 @@ export function ThreadContextChip(props: {
             data-markdown-copy={props.copyMarkdown}
             className="no-underline"
           >
-            {project ? (
-              <ProjectFavicon project={project} className="size-[1em] self-center" />
-            ) : (
-              <MessagesSquareIcon />
-            )}
+            {project ? null : <MessagesSquareIcon />}
             <ContextChipLabel>{title}</ContextChipLabel>
           </ContextChip>
         }
