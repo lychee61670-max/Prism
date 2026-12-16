@@ -1508,6 +1508,14 @@ export type HttpMcpServerConfig = typeof HttpMcpServerConfig.Type;
 export const McpServerConfig = Schema.Union([StdioMcpServerConfig, HttpMcpServerConfig]);
 export type McpServerConfig = typeof McpServerConfig.Type;
 
+export const DefaultLocalExecutor = Schema.Struct({
+  environmentId: EnvironmentId,
+  providerInstanceId: ProviderInstanceId,
+  model: TrimmedNonEmptyString.check(Schema.isMaxLength(256)),
+  attempts: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 20 })),
+});
+export type DefaultLocalExecutor = typeof DefaultLocalExecutor.Type;
+
 export const DEFAULT_CONTEXT_LIMIT_HANDOFF_PERCENT = 85;
 export const CONTEXT_LIMIT_HANDOFF_PERCENT_CHOICES = [0, 70, 80, 85, 90, 95] as const;
 const ContextLimitHandoffPercent = Schema.NullOr(
@@ -1515,6 +1523,9 @@ const ContextLimitHandoffPercent = Schema.NullOr(
 );
 
 export const ServerSettings = Schema.Struct({
+  defaultLocalExecutor: Schema.NullOr(DefaultLocalExecutor).pipe(
+    Schema.withDecodingDefault(Effect.succeed(null)),
+  ),
   /** Null inherits the server default; zero disables automatic handoff. */
   contextLimitHandoffPercent: ContextLimitHandoffPercent.pipe(
     Schema.withDecodingDefault(Effect.succeed(null)),
@@ -2023,6 +2034,7 @@ export const ServerSettingsPatch = Schema.Struct({
   fastWorktreeCheckout: Schema.optionalKey(Schema.Boolean),
   responseStreamingMode: Schema.optionalKey(ResponseStreamingMode),
   agentFeedback: Schema.optionalKey(Schema.Struct({ mode: AgentFeedbackMode })),
+  defaultLocalExecutor: Schema.optionalKey(Schema.NullOr(DefaultLocalExecutor)),
   enableProviderUpdateChecks: Schema.optionalKey(Schema.Boolean),
   continueThreadsAfterServerUpdate: Schema.optionalKey(Schema.Boolean),
   keepAwakeWhileAgentsWork: Schema.optionalKey(Schema.Boolean),

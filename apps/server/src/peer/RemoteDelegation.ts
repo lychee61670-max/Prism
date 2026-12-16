@@ -35,11 +35,7 @@ import { withExecutedModelNote } from "@t3tools/provider-core/server/subagentPro
 
 import type * as McpInvocationContext from "../mcp/McpInvocationContext.ts";
 import { ProjectToolkit } from "../mcp/toolkits/project/tools.ts";
-import {
-  resolveInteractionMode,
-  resolveRuntimeMode,
-  taskPrompt,
-} from "../mcp/delegatedTaskModes.ts";
+import { resolveInteractionMode, resolveRuntimeMode } from "../mcp/delegatedTaskModes.ts";
 import { followUpOwnerRun } from "../orchestration-v2/CommandPolicy.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
@@ -95,6 +91,7 @@ export class RemoteDelegation extends Context.Service<
           readonly environmentId: EnvironmentId;
         };
       },
+      task: string,
     ) => Effect.Effect<{ readonly taskId: NodeId }, OrchestratorMcpFailure>;
     /**
      * A `t3_thread_send` there that started or queued a run on the thread of
@@ -182,8 +179,9 @@ const make = Effect.gen(function* () {
     environmentId: EnvironmentId,
     parentProjectId: ProjectId,
     requested: ProjectId | undefined,
+    worktree: boolean,
   ) {
-    if (requested !== undefined) return requested;
+    if (requested !== undefined && !worktree) return requested;
     const here = yield* projects.getById(parentProjectId).pipe(
       Effect.map(Option.getOrUndefined),
       Effect.orElseSucceed(() => undefined),
@@ -193,7 +191,23 @@ const make = Effect.gen(function* () {
     const key =
       here === undefined
         ? undefined
-        : (yield* repositoryIdentities.resolve(here.workspaceRoot))?.canonicalKey;
+        : (yield* repositoryIdentities.resolve(here.workspaceRoot, { refresh: true }))
+            ?.canonicalKey;
+    if (requested !== undefined) {
+      const project = yield* forwarding.call(
+        scope,
+        ProjectToolkit.tools.t3_project_read,
+        environmentId,
+        { projectId: requested },
+      );
+      if (key !== undefined && project.repositoryIdentity?.canonicalKey !== key) {
+        return yield* new OrchestratorMcpFailure({
+          code: "invalid_request",
+          message: `The selected project there could not be verified as the same repository (${key}). Select a matching project.`,
+        });
+      }
+      return requested;
+    }
     if (key === undefined) {
       return yield* new OrchestratorMcpFailure({
         code: "target_required",
@@ -218,7 +232,7 @@ const make = Effect.gen(function* () {
       code: "invalid_request",
       message:
         matches.length === 0
-          ? `No project there has this repository (${key}). Pass target.projectId; t3_project_list with this environmentId lists them. To bring the repository there, use t3_project_clone and then t3_project_create with this environmentId.`
+          ? `No project there has this repository (${key}). For work that does not need the repository or a worktree, use t3_project_list with this environmentId and pass target.projectId. Otherwise bring the repository there with t3_project_clone and t3_project_create.`
           : `Several projects there have this repository: ${matches.map((project) => `${project.title} (${project.id})`).join(", ")}. Pass target.projectId.`,
     });
   });
@@ -263,7 +277,7 @@ const make = Effect.gen(function* () {
   });
 
   const delegate: RemoteDelegation["Service"]["delegate"] = Effect.fn("RemoteDelegation.delegate")(
-    function* (scope, input) {
+    function* (scope, input, task) {
       const parent = yield* threads.getThreadRecords(scope.thread.threadId, ["runs"]).pipe(
         Effect.mapError(
           () =>
@@ -288,15 +302,6 @@ const make = Effect.gen(function* () {
       }
       const parentNodeId = parentRun.rootNodeId;
       const { target } = input;
-      // A worktree there would branch from a commit this checkout has and the
-      // other may not, so a remote task runs in that project's checkout.
-      if (input.isolation === "worktree") {
-        return yield* new OrchestratorMcpFailure({
-          code: "invalid_request",
-          message:
-            'A task in a linked environment runs in that project\'s checkout; isolation "worktree" is not supported there. Omit isolation, or use t3_thread_launch with environmentId and a worktree workspaceStrategy.',
-        });
-      }
       // The provider and model inherit as they do for a task here. Another
       // provider there has no model to inherit, so the caller names one.
       const inherited = parent.thread.modelSelection;
@@ -337,12 +342,12 @@ const make = Effect.gen(function* () {
         target.environmentId,
         parent.thread.projectId,
         target.projectId,
+        input.isolation === "worktree",
       );
       // One key for the launch there and the record here, so a retry finds both.
       // Both are scoped to the provider session, as every key a caller passes is:
       // the forwarder scopes the launch's, and the record's names it.
       const key = input.clientRequestId ?? (yield* random.uuidV4());
-      const task = taskPrompt(input);
       const title = input.title ?? parent.thread.title;
       const launched = yield* forwarding.call(
         scope,
@@ -351,6 +356,10 @@ const make = Effect.gen(function* () {
         {
           projectId,
           title,
+          workspaceStrategy:
+            input.isolation === "worktree"
+              ? { type: "worktree", baseRef: "HEAD", startFromOrigin: false }
+              : { type: "root" },
           modelSelection: { instanceId, model, ...(options === undefined ? {} : { options }) },
           ...(runtimeMode === undefined ? {} : { runtimeMode }),
           ...(interactionMode === undefined ? {} : { interactionMode }),
@@ -589,20 +598,46 @@ const make = Effect.gen(function* () {
    * messages, pull request watches and delegated tasks. `key` names the stop (the follower
    * sends one, each cancel its own), and each is recorded there once however often it is sent.
    */
-  const stopThere = (
+  const stopThere = Effect.fn("RemoteDelegation.stopThere")(function* (
     scope: ThreadScope,
     remote: OrchestrationV2RemoteTaskChild,
     key: string,
     reason?: string,
-  ) =>
-    forwarding
-      .interruptThread(scope, remote.environmentId, {
-        threadId: remote.threadId,
+  ) {
+    const seen = new Set<ThreadId>();
+    let target: { readonly threadId: ThreadId; readonly runId?: RunId | undefined } = remote;
+    while (!seen.has(target.threadId)) {
+      seen.add(target.threadId);
+      const stopped = yield* forwarding.interruptThread(scope, remote.environmentId, {
+        threadId: target.threadId,
+        ...(target.runId === undefined ? {} : { runId: target.runId }),
         stop: true,
         ...(reason === undefined ? {} : { reason }),
-        clientRequestId: `${key}:${remote.threadId}`,
-      })
-      .pipe(Effect.asVoid);
+        clientRequestId: `${key}:${target.threadId}`,
+      });
+      if (stopped.continuedTo === undefined) {
+        if (isTerminal(stopped.status)) {
+          const fallback = yield* forwarding.interruptThread(scope, remote.environmentId, {
+            threadId: target.threadId,
+            ...(reason === undefined ? {} : { reason }),
+            clientRequestId: `${key}:${target.threadId}:active`,
+          });
+          if (fallback.status !== "interrupt_requested" && fallback.status !== "no_active_run")
+            return yield* new OrchestratorMcpFailure({
+              code: "orchestration_error",
+              message:
+                "The linked environment did not confirm that its active turn was interrupted.",
+            });
+        }
+        return;
+      }
+      target = stopped.continuedTo;
+    }
+    return yield* new OrchestratorMcpFailure({
+      code: "orchestration_error",
+      message: "Linked context handoff returned to a thread already visited.",
+    });
+  });
 
   /**
    * The last reply `runId` gave on the task's thread there, which is its
@@ -778,7 +813,8 @@ const make = Effect.gen(function* () {
     const sequence = yield* threads.getThreadEventSequence(parentThreadId);
     const { thread, task } = yield* readTask(parentThreadId, taskId);
     if (task?.remoteChild === undefined) return true;
-    const remote = task.remoteChild;
+    const source = task.remoteChild;
+    let remote = source;
     const scope = followScope(
       { threadId: parentThreadId, providerInstanceId: thread.providerInstanceId },
       remote,
@@ -835,17 +871,32 @@ const make = Effect.gen(function* () {
           Option.isSome(ended) ? Effect.succeed({ endedHere: true } as const) : Effect.never,
         ),
       );
-    const waited = yield* forwarding
-      .waitForThread(scope, remote.environmentId, {
-        threadId: remote.threadId,
-        ...(remote.runId === undefined ? {} : { runId: remote.runId }),
-        timeoutMs: FOLLOW_WAIT_MS,
-        // A thread there whose run ended may still be waiting on its own
-        // tasks to wake it for the answer, which a task here waits for too.
-        // An older peer ignores this and reports the run alone.
-        untilDelegatedWorkSettled: true,
-      })
-      .pipe(Effect.raceFirst(endedHere));
+    const firstThreadId = remote.threadId;
+    const seen = new Set([firstThreadId]);
+    const waitThere = (target: OrchestrationV2RemoteTaskChild) =>
+      forwarding
+        .waitForThread(scope, remote.environmentId, {
+          threadId: target.threadId,
+          ...(target.runId === undefined ? {} : { runId: target.runId }),
+          timeoutMs: FOLLOW_WAIT_MS,
+          // A thread there whose run ended may still be waiting on its own
+          // tasks to wake it for the answer, which a task here waits for too.
+          // An older peer ignores this and reports the run alone.
+          untilDelegatedWorkSettled: true,
+        })
+        .pipe(Effect.raceFirst(endedHere));
+    let waited = yield* waitThere(remote);
+    while (!("endedHere" in waited) && waited.continuedTo !== undefined) {
+      const target = waited.continuedTo;
+      if (seen.has(target.threadId))
+        return yield* new OrchestratorMcpFailure({
+          code: "orchestration_error",
+          message: "Linked context handoff returned to a thread already visited.",
+        });
+      seen.add(target.threadId);
+      remote = { ...source, ...target };
+      waited = yield* waitThere(remote);
+    }
     // The next look reads the result and stops it there.
     if ("endedHere" in waited) return false;
     if (waited.timedOut) return false;
@@ -867,6 +918,7 @@ const make = Effect.gen(function* () {
     // here names; concurrent sends may record here out of their order there. Then this task's
     // answer is its own run's latest restart, the one waited on.
     const sharedThread =
+      remote.threadId === firstThreadId &&
       waited.resultRun !== undefined &&
       waited.resultRun.runId !== waited.runId &&
       (yield* threads.getThreadRecords(parentThreadId, ["subagents"]).pipe(

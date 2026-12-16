@@ -54,6 +54,25 @@ export function toolItemForDisplay(item: OrchestrationV2TurnItem): Orchestration
   }
 }
 
+export function notificationLabel(
+  item: Extract<OrchestrationV2TurnItem, { type: "notification" }>,
+  resolve: MFunctionType = mFallback,
+): string {
+  if (item.source.kind !== "delegated_task" || item.source.cohort === undefined) {
+    return item.summary;
+  }
+  const { total, labels } = item.source.cohort;
+  const count = item.source.taskIds.length;
+  const progress = total > count ? resolve(msg("{count} of {total}", { count, total })) : count;
+  const label =
+    item.outcome === "failed"
+      ? resolve(msg("{progress} delegated tasks failed", { progress }))
+      : item.outcome === "cancelled"
+        ? resolve(msg("{progress} delegated tasks stopped", { progress }))
+        : resolve(msg("{progress} delegated tasks finished", { progress }));
+  return labels.length === 0 ? label : `${label}: ${labels.join(", ")}`;
+}
+
 type CompactionLabelItem = Pick<
   Extract<OrchestrationV2TurnItem, { type: "compaction" }>,
   "status" | "beforeTokenCount" | "afterTokenCount"

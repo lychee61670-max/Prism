@@ -2,12 +2,16 @@ import {
   type ModelSelection,
   OrchestratorMcpFailure,
   type OrchestratorMcpDelegateTaskInput,
+  type OrchestratorMcpDelegateTaskResult,
+  OrchestratorMcpTaskReport,
   type OrchestratorMcpInteractionMode,
   type OrchestratorMcpRuntimeMode,
   type ProviderInteractionMode,
   type RuntimeMode,
 } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
 
 /** How much a runtime mode allows, narrowest first. */
 export function runtimeModeRank(mode: RuntimeMode): number {
@@ -89,7 +93,36 @@ export function resolveInteractionMode(
 
 /** The task as its child receives it, with the role the caller asked for. */
 export function taskPrompt(input: OrchestratorMcpDelegateTaskInput): string {
+  const step = input.planStep;
+  const task =
+    step === undefined
+      ? input.task
+      : `Goal: ${step.goal}
+Inputs: ${JSON.stringify(step.inputs)}
+Acceptance criteria: ${JSON.stringify(step.acceptanceCriteria)}
+Prerequisite steps: ${JSON.stringify(step.dependencies)}
+Independent attempt ${step.attempt} of ${step.attempts}.
+
+${input.task}
+
+Use the tools available in your environment. End your final response with a fenced JSON block labeled relay-task-report, with four string arrays: outputs, files, logs, and validation. Use empty arrays when there is nothing to report. Include absolute artifact paths and their machine in files, and describe blockers in validation.`;
   return input.role === undefined || input.role === "general"
-    ? input.task
-    : `Act as the ${input.role} sub-agent for this task.\n\n${input.task}`;
+    ? task
+    : `Act as the ${input.role} sub-agent for this task.\n\n${task}`;
+}
+
+const decodeTaskReport = Schema.decodeUnknownOption(
+  Schema.fromJsonString(OrchestratorMcpTaskReport),
+);
+
+export function taskReport(
+  summary: string | null,
+  status: OrchestratorMcpDelegateTaskResult["latestTerminalStatus"],
+): Pick<OrchestratorMcpDelegateTaskResult, "report"> {
+  if (status === null || summary === null) return {};
+  const json = summary.match(
+    /(?:^|\n)```relay-task-report[ \t]*\r?\n([\s\S]*?)\r?\n```(?=\s|$)/u,
+  )?.[1];
+  const report = Option.getOrUndefined(decodeTaskReport(json));
+  return report === undefined ? {} : { report: { ...report, status } };
 }
