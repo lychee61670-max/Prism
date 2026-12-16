@@ -96,6 +96,30 @@ it("keeps the lanes open when task history navigates back to the main session", 
   await expect.element(screen.getByRole("button", { name: "Delegated execution" })).toBeVisible();
 });
 
+it("keeps expansion while family rows temporarily disappear during task navigation", async () => {
+  const props = { providers: new Map(), onOpen: vi.fn(), onShowDetails: vi.fn() };
+  await using screen = await render(
+    <SidebarTaskSessions {...props} group={group} routeThreadKey={taskSessionKey(main)} />,
+  );
+  await screen.getByRole("button", { name: "Task", exact: true }).click();
+  const parentOnly = groupTaskSessions([main]).byThreadKey.get(taskSessionKey(main))!;
+  await screen.rerender(
+    <SidebarTaskSessions {...props} group={parentOnly} routeThreadKey={taskSessionKey(next)} />,
+  );
+  await expect
+    .element(screen.getByRole("button", { name: "Task", exact: true }))
+    .not.toBeInTheDocument();
+  await screen.rerender(
+    <SidebarTaskSessions {...props} group={group} routeThreadKey={taskSessionKey(main)} />,
+  );
+  await expect
+    .element(screen.getByRole("button", { name: "Task", exact: true }))
+    .toHaveAttribute("aria-expanded", "true");
+  await expect
+    .element(screen.getByRole("button", { name: "Delegated execution", exact: true }))
+    .toBeVisible();
+});
+
 it("keeps full model and custom provider details in task history", async () => {
   const instanceId = ProviderInstanceId.make("local");
   const local = makeThreadFixture({

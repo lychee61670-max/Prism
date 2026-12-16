@@ -3510,7 +3510,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             }
                             thread={thread}
                             taskSessions={
-                              taskGroup && taskGroup.sessions.length > 1 ? (
+                              taskGroup ? (
                                 <SidebarTaskSessions
                                   group={taskGroup}
                                   routeThreadKey={routeThreadKey}

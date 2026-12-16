@@ -32,6 +32,8 @@ export function SidebarTaskSessions(props: {
   const panelId = useId();
   const [open, setOpen] = useState<boolean | null>(null);
   const { group } = props;
+  // Keep the user's expansion across the brief family-row gap when changing task segments.
+  if (group.sessions.length < 2) return null;
   const selected = group.sessions.find(
     ({ thread }) => taskSessionKey(thread) === props.routeThreadKey,
   );
