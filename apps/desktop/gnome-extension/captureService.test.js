@@ -21,6 +21,16 @@ function fixture(overrides = {}) {
   return { service: new CaptureService(options), snapshots: () => snapshots };
 }
 
+it.each(["com.hylexfonder.relay.SnapShot", "com.hylexfonder.relay.dev.SnapShot"])(
+  "allows the Relay desktop owner of %s",
+  async (clientName) => {
+    const { service } = fixture({
+      getNameOwner: async (name) => (name === clientName ? ":1.23" : null),
+    });
+    expect(await service.capture(":1.23")).toBe("pixels");
+  },
+);
+
 it("rejects other clients before looking at the active window", async () => {
   const { service, snapshots } = fixture();
   await expect(service.capture(":1.99")).rejects.toThrow("Only Relay");

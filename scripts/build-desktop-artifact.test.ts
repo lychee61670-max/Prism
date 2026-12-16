@@ -565,7 +565,11 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
         undefined,
       );
 
-      assert.nestedPropertyVal(linux, "linux.desktop.entry.StartupWMClass", "com.t3tools.T3Code");
+      assert.nestedPropertyVal(
+        linux,
+        "linux.desktop.entry.StartupWMClass",
+        "com.hylexfonder.relay",
+      );
     }),
   );
 
@@ -1599,6 +1603,15 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
     assert.deepStrictEqual(
       resolveMacWebAuthnEntitlements(
         profile(
+          "<key>keychain-access-groups</key><array><string>ABC1234567.com.t3tools.t3code.webauthn</string></array>",
+        ),
+        configuration,
+      ),
+      { touchIdKeychainAccessGroup: undefined, browserPasskeys: false },
+    );
+    assert.deepStrictEqual(
+      resolveMacWebAuthnEntitlements(
+        profile(
           "<key>keychain-access-groups</key><array><string>ABC1234567.com.hylexfonder.relay.webauthn</string></array>",
         ),
         configuration,
@@ -1637,7 +1650,7 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
         configuration,
       ),
       {
-        touchIdKeychainAccessGroup: "ABC1234567.com.t3tools.t3code.webauthn",
+        touchIdKeychainAccessGroup: "ABC1234567.com.hylexfonder.relay.webauthn",
         browserPasskeys: true,
       },
     );
@@ -1653,7 +1666,7 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
     );
     assert.match(
       entitlements,
-      /<key>keychain-access-groups<\/key>\s*<array>\s*<string>ABC1234567\.com\.t3tools\.t3code\.webauthn<\/string>\s*<\/array>/u,
+      /<key>keychain-access-groups<\/key>\s*<array>\s*<string>ABC1234567\.com\.hylexfonder\.relay\.webauthn<\/string>\s*<\/array>/u,
     );
     assert.match(
       entitlements,

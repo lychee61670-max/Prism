@@ -63,7 +63,6 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 const LINUX_ICON_SIZES = [16, 22, 24, 32, 48, 64, 128, 256, 512] as const;
 const DESKTOP_APP_ID = "com.hylexfonder.relay";
-const LEGACY_DESKTOP_APP_ID = "com.t3tools.t3code";
 const APPLE_TEAM_ID_PATTERN = /^[A-Z0-9]{10}$/u;
 
 const BuildPlatform = Schema.Literals(["mac", "linux", "win"]);
@@ -1305,15 +1304,14 @@ export function resolveMacWebAuthnEntitlements(
   configuration: Pick<MacPasskeySigningConfiguration, "appId" | "teamId">,
 ): MacWebAuthnEntitlements {
   const entitlements = readProfileEntitlements(provisioningProfile);
-  const keychainAccessGroup = [LEGACY_DESKTOP_APP_ID, configuration.appId]
-    .map((appId) => `${configuration.teamId}.${appId}.webauthn`)
-    .find((candidate) =>
-      (entitlements?.["keychain-access-groups"] ?? []).some((group) =>
-        group.endsWith("*") ? candidate.startsWith(group.slice(0, -1)) : group === candidate,
-      ),
-    );
+  const keychainAccessGroup = `${configuration.teamId}.${configuration.appId}.webauthn`;
+  const touchIdAuthorized = entitlements?.["keychain-access-groups"]?.some((group) =>
+    group.endsWith("*")
+      ? keychainAccessGroup.startsWith(group.slice(0, -1))
+      : group === keychainAccessGroup,
+  );
   return {
-    touchIdKeychainAccessGroup: keychainAccessGroup,
+    touchIdKeychainAccessGroup: touchIdAuthorized ? keychainAccessGroup : undefined,
     browserPasskeys: entitlements?.[BROWSER_PASSKEYS_ENTITLEMENT] === true,
   };
 }
@@ -2873,7 +2871,7 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
       desktop: {
         entry: {
           // Match Electron's WM_CLASS from setDesktopName so docks use this launcher.
-          StartupWMClass: "com.t3tools.T3Code",
+          StartupWMClass: DESKTOP_APP_ID,
         },
       },
     };

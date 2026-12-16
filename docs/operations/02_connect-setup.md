@@ -65,8 +65,9 @@ For a signed macOS build (`com.hylexfonder.relay`):
 2. Verify that each configured relying-party domain serves an `apple-app-site-association` file at `/.well-known/apple-app-site-association` listing `<TEAM_ID>.com.hylexfonder.relay` under `webcredentials.apps`.
 3. Configure signing per [Apple signing and notarization](./03_release.md#apple-signing-and-notarization-macos). Local signed builds use `T3CODE_APPLE_TEAM_ID`, `T3CODE_MACOS_PROVISIONING_PROFILE`, and `T3CODE_PASSKEY_RP_DOMAINS`. Bump the build version after changing Associated Domains so macOS refreshes cached Shared Web Credentials.
 
-For upgrades, use the same Apple team and a profile that authorizes the previous
-`<TEAM_ID>.com.t3tools.t3code.webauthn` keychain group to retain existing in-app Touch ID passkeys.
+In-app Touch ID requires a profile that authorizes `<TEAM_ID>.com.hylexfonder.relay.webauthn`.
+After upgrading, users must re-register in-app Touch ID passkeys created under the previous app ID
+and re-grant macOS permissions when prompted.
 
 Unsigned `dev:desktop` cannot exercise passkeys. For renderer HMR with passkeys, launch an installed signed build against `vp run dev:web`:
 

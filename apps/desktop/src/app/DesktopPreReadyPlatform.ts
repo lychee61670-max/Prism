@@ -129,8 +129,12 @@ export const make = Effect.gen(function* () {
           Option.contains(linuxDesktopEntryConfig.relaunchedByUpdater, "true")
         ) {
           try {
+            const previousEntry = [linux.linuxDesktopEntryName, "com.t3tools.T3Code.desktop"]
+              .map((name) => NodePath.posix.join(applicationsDir, name))
+              .find((entryPath) => NodeFS.existsSync(entryPath));
             const replacedPath = replacedVersionedAppImagePath({
-              previousEntry: NodeFS.readFileSync(desktopEntryPath, "utf8"),
+              previousEntry:
+                previousEntry === undefined ? "" : NodeFS.readFileSync(previousEntry, "utf8"),
               appImagePath: appImagePath.value,
             });
             // Relative, so the pair survives a moved folder; symlink never overwrites a file.
