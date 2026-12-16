@@ -97,7 +97,7 @@ TryExec=t3code-nightly
 Terminal=false
 Type=Application
 Icon=t3code-nightly
-StartupWMClass=com.t3tools.T3Code
+StartupWMClass=com.hylexfonder.relay
 Categories=Development;
 MimeType=x-scheme-handler/t3code;
 EOF

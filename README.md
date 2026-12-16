@@ -1,12 +1,8 @@
 <div align="center">
-  <a href="./assets/prod/logo.svg">
-    <img src="./assets/prod/t3-black-web-icon-192x192.png" width="88" height="88" alt="Relay" />
-  </a>
-
   <h1>Relay</h1>
 
-  <p><strong>面向零基础新手与全能创作者的开源 AI 助手工作台</strong></p>
-  <p><sub>An open-source AI workspace by <strong>Hylexfonder</strong> — built for effortless creation, automation, and coding.</sub></p>
+  <p><strong>开源 AI 编程工作台</strong></p>
+  <p><sub>An open-source workspace for AI coding agents, by <strong>Hylexfonder</strong>.</sub></p>
 
   <p>
     <a href="https://github.com/lychee61670-max/Relay/releases">
@@ -36,21 +32,15 @@
 
 ---
 
-**Relay** 是一款开源的桌面端与本地 Web AI 工作台。无论你是否有编程基础，都可以用最自然的中文对话直接指挥本地 AI 助手帮你搭建网页与小工具、整理文件与表格、编写自动化脚本，或完成完整的多文件工程协作。
-
-> [!TIP]
-> **第一次接触 AI 编程工具？** 打开 Relay 后可直接使用首页内置的**零基础任务模板**与**《新手功能指南》**，每个关键操作前都会用通俗中文说明「点击后会发生什么」。
+**Relay** 是一款开源的桌面与本地 Web AI 编程工作台。选定项目目录，连接你自己的 AI 引擎，在对话中描述要完成的任务，再检查代理对代码和文件所做的修改。
 
 ## 核心亮点
 
-| 特性                          | 说明                                                                                                        |
-| :---------------------------- | :---------------------------------------------------------------------------------------------------------- |
-| **简体中文优先 · 零基础友好** | 默认简体中文界面，内置 Git、分支、PR、工作区等专业术语的通俗注释，搭配一键新手模板与操作前影响提示。        |
-| **自有订阅直连 · 零加价**     | 不转售 Token、不设中间抽成，直接连接你电脑上已登录的本地 AI 引擎或自定义 API Key，数据留在本地。            |
-| **多引擎自由协同**            | 在同一工作台内无缝连接 Codex、Antigravity、DeepSeek 等主流模型与本地 CLI，按任务灵活切换。                  |
-| **可视化版本时光机（Git）**   | 内置图形化 Diff 对比、一键保存版本、分支切换与中文引导，修改过程清晰可回溯，告别命令行恐惧。                |
-| **全桌面平台 + 本地 Web**     | 提供 macOS、Windows、Linux 桌面客户端与本地浏览器工作台，专注高效率桌面创作（不提供手机或平板端）。         |
-| **开放生态 · 隐私优先**       | 支持通过 MCP（Model Context Protocol）扩展外部工具与工作流，移除上游默认遥测，源代码基于 MIT 协议完全开源。 |
+1. **多引擎接入**：使用自己的订阅或 API Key 连接 Codex、Antigravity、DeepSeek 等引擎，按任务选择模型。
+2. **项目与会话管理**：按项目组织并行任务，保留对话记录，也可以通过[可移植交接](./docs/user/portable-handoffs.md)把任务上下文带到新会话。
+3. **可视化 Git**：查看代码差异，在工作台内管理分支、提交变更和创建 Pull Request。详见[源代码管理](./docs/user/source-control.md)。
+4. **内置终端与网页预览**：使用[项目终端](./docs/user/terminal.md)运行命令，在桌面端预览本地开发服务，不用离开工作台。
+5. **MCP 工具扩展**：在设置中连接 Stdio 或 HTTP MCP 服务器，让代理使用外部文档、搜索和自动化工具。
 
 ## 下载与安装
 
@@ -77,17 +67,6 @@ Relay 本身不绑定单一模型厂商，只需连接至少一个本地已登�
 | **MCP 外部工具** | Stdio / HTTP MCP     | 在设置页按需接入外部 MCP Server，扩展搜索、文档与自动化能力                                    |
 
 更多引擎与环境配置说明见 [docs/user/install.md](./docs/user/install.md)。
-
-## 零基础开箱场景
-
-内置 4 类高频新手任务模板，打开即可一键启动对话，无需先学提示词工程：
-
-| 场景                         | Relay 会帮你做什么                                   |
-| :--------------------------- | :--------------------------------------------------- |
-| **制作网页或小工具**         | 先用 2–3 个简单问题确认想法，再分步搭建并实时预览    |
-| **解读并整理文件夹**         | 用通俗中文解释项目结构与文件作用，修改前先向你确认   |
-| **安全修改文案、配色与排版** | 保持改动小步可逆，每次编辑前先说明影响范围           |
-| **自动化重复任务**           | 批量重命名文件、整理表格、汇总文档并说明安全运行方式 |
 
 ## 架构概览
 
@@ -188,4 +167,4 @@ vp run dist:desktop:linux
 本仓库源代码基于 [MIT License](./LICENSE) 开源。
 
 > [!IMPORTANT]
-> **独立开源分支声明**：Relay 是基于 MIT 协议开源项目 T3 Code 的源代码二次开发与重新设计的独立非官方开源项目，采用全新的 **Relay** 品牌名称、图标与面向中文新手的体验设计，与 T3 Tools, Inc. 无任何官方关联、隶属或背书关系。详见 [TRADEMARK.md](./TRADEMARK.md)。
+> **独立开源分支声明**：Relay 是基于 MIT 协议开源项目 T3 Code 的源代码开发的独立非官方项目，与 T3 Tools, Inc. 无任何官方关联、隶属或背书关系。详见 [TRADEMARK.md](./TRADEMARK.md)。

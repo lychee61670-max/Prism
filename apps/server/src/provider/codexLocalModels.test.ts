@@ -49,7 +49,8 @@ describe("codexLocalModels", () => {
     );
 
     const parsed = codexAppServerArgs(args);
-    expect(parsed).toContain(`model_provider=${JSON.stringify(CODEX_LOCAL_MODEL_PROVIDER_ID)}`);
+    expect(parsed).toContain('model_provider="relay_local"');
+    expect(parsed).toContain('model_providers.prism_local.base_url="http://127.0.0.1:11434/v1"');
     expect(parsed).toContain(
       `model_providers.${CODEX_LOCAL_MODEL_PROVIDER_ID}.base_url="http://127.0.0.1:11434/v1"`,
     );

@@ -169,7 +169,7 @@ const makeWindowsPayloadFixture = Effect.fn("test.makeWindowsPayloadFixture")(fu
     );
   }
   yield* fs.writeFileString(
-    path.join(resourcesDir, "resource-monitor/t3-resource-monitor.exe"),
+    path.join(resourcesDir, "resource-monitor/relay-resource-monitor.exe"),
     "monitor",
   );
   const appExecutableName = "t3code.exe";
@@ -565,7 +565,11 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
         undefined,
       );
 
-      assert.nestedPropertyVal(linux, "linux.desktop.entry.StartupWMClass", "com.t3tools.T3Code");
+      assert.nestedPropertyVal(
+        linux,
+        "linux.desktop.entry.StartupWMClass",
+        "com.hylexfonder.relay",
+      );
     }),
   );
 
@@ -1348,7 +1352,7 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
         yield* fs.writeFileString(nativePath, "native-binary");
         const resourceMonitorPath = path.join(
           fixture.packagedAppDir,
-          "resources/resource-monitor/t3-resource-monitor.exe",
+          "resources/resource-monitor/relay-resource-monitor.exe",
         );
         yield* fs.remove(resourceMonitorPath);
         yield* fs.makeDirectory(resourceMonitorPath);
@@ -1362,7 +1366,7 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
         assert.instanceOf(resourceMonitorError, WindowsPackagedPayloadValidationError);
         assert.equal(resourceMonitorError.reason, "resource-monitor-missing");
         assert.deepStrictEqual(resourceMonitorError.missingFiles, [
-          "resource-monitor/t3-resource-monitor.exe",
+          "resource-monitor/relay-resource-monitor.exe",
         ]);
       }),
     ),
@@ -1568,7 +1572,7 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
     });
 
     assert.deepStrictEqual(configuration.rpDomains, ["example.com", "auth.example.dev"]);
-    assert.include(entitlements, "<string>ABC1234567.com.t3tools.t3code</string>");
+    assert.include(entitlements, "<string>ABC1234567.com.hylexfonder.relay</string>");
     assert.include(entitlements, "<string>webcredentials:example.com</string>");
     assert.include(entitlements, "<string>webcredentials:auth.example.dev</string>");
     assert.include(entitlements, "<key>com.apple.security.cs.allow-jit</key>");
@@ -1583,7 +1587,7 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
   });
 
   it("grants in-app browser passkey entitlements only when the provisioning profile does", () => {
-    const configuration = { appId: "com.t3tools.t3code", teamId: "ABC1234567" };
+    const configuration = { appId: "com.hylexfonder.relay", teamId: "ABC1234567" };
     const profile = (entitlements: string, outside = "") =>
       `0\x82\x1f\x9a\x06\t*\x86H<?xml version="1.0"?><plist version="1.0"><dict>${outside}<key>Entitlements</key><dict>${entitlements}</dict></dict></plist>\x00\x01`;
     const teamWildcardGroups = `<key>keychain-access-groups</key>
@@ -1596,6 +1600,27 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
       touchIdKeychainAccessGroup: undefined,
       browserPasskeys: false,
     });
+    assert.deepStrictEqual(
+      resolveMacWebAuthnEntitlements(
+        profile(
+          "<key>keychain-access-groups</key><array><string>ABC1234567.com.t3tools.t3code.webauthn</string></array>",
+        ),
+        configuration,
+      ),
+      { touchIdKeychainAccessGroup: undefined, browserPasskeys: false },
+    );
+    assert.deepStrictEqual(
+      resolveMacWebAuthnEntitlements(
+        profile(
+          "<key>keychain-access-groups</key><array><string>ABC1234567.com.hylexfonder.relay.webauthn</string></array>",
+        ),
+        configuration,
+      ),
+      {
+        touchIdKeychainAccessGroup: "ABC1234567.com.hylexfonder.relay.webauthn",
+        browserPasskeys: false,
+      },
+    );
     assert.deepStrictEqual(
       resolveMacWebAuthnEntitlements(
         profile("<key>keychain-access-groups</key><array><string>OTHERTEAM1.*</string></array>"),
@@ -1625,7 +1650,7 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
         configuration,
       ),
       {
-        touchIdKeychainAccessGroup: "ABC1234567.com.t3tools.t3code.webauthn",
+        touchIdKeychainAccessGroup: "ABC1234567.com.hylexfonder.relay.webauthn",
         browserPasskeys: true,
       },
     );
@@ -1641,7 +1666,7 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
     );
     assert.match(
       entitlements,
-      /<key>keychain-access-groups<\/key>\s*<array>\s*<string>ABC1234567\.com\.t3tools\.t3code\.webauthn<\/string>\s*<\/array>/u,
+      /<key>keychain-access-groups<\/key>\s*<array>\s*<string>ABC1234567\.com\.hylexfonder\.relay\.webauthn<\/string>\s*<\/array>/u,
     );
     assert.match(
       entitlements,
@@ -1722,10 +1747,12 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
       );
 
       assert.equal(config.productName, "Relay (Beta)");
+      assert.equal(config.appId, "com.hylexfonder.relay");
       assert.equal(config.artifactName, "Relay-${version}-${arch}.${ext}");
       assert.nestedPropertyVal(config, "win.icon", "icon.ico");
       assert.deepStrictEqual((config.win as Record<string, unknown>).target, ["nsis"]);
       assert.nestedPropertyVal(config, "nsis.include", "apps/desktop/resources/installer.nsh");
+      assert.nestedPropertyVal(config, "nsis.guid", "e9197887-efb3-55e0-985e-d6d3b5dd594a");
       assert.deepStrictEqual(config.publish, [
         {
           provider: "github",
