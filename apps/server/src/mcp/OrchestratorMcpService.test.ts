@@ -3741,6 +3741,14 @@ describe("OrchestratorMcpService provider resolution", () => {
             selectedInstanceId: codexAltInstanceId,
             candidateDriver: driver,
           },
+          {
+            name: "long-local-plan",
+            inheritedEnabled: true,
+            peerEnabled: true,
+            explicit: true,
+            selectedInstanceId: codexAltInstanceId,
+            candidateDriver: driver,
+          },
         ] as const;
 
         for (const testCase of cases) {
@@ -3867,6 +3875,27 @@ describe("OrchestratorMcpService provider resolution", () => {
                 );
               }
               assert.deepEqual(yield* Ref.get(dispatched), [], testCase.name);
+              return;
+            }
+            if (testCase.name === "long-local-plan") {
+              const error = yield* service
+                .delegateTask(scope, {
+                  task: "Summarize the diff.",
+                  target: { ...target, environmentId: scope.environmentId },
+                  planStep: {
+                    id: "inspect",
+                    goal: "x".repeat(120_000),
+                    inputs: [],
+                    acceptanceCriteria: ["Report findings"],
+                    dependencies: [],
+                    attempt: 1,
+                    attempts: 1,
+                  },
+                })
+                .pipe(Effect.flip);
+              assert.equal(error.code, "invalid_request");
+              assert.include(error.message, "Shorten task or planStep");
+              assert.deepEqual(yield* Ref.get(dispatched), []);
               return;
             }
             const result = yield* service.delegateTask(scope, {

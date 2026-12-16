@@ -9,7 +9,14 @@ import {
   createPeerLinkEnvironmentAtoms,
   linkThroughRoutes,
 } from "@t3tools/client-runtime/state/peerLinks";
-import { AuthAccessReadScope, AuthAccessWriteScope, type EnvironmentId } from "@t3tools/contracts";
+import {
+  AuthAccessReadScope,
+  AuthAccessWriteScope,
+  AuthOrchestrationReadScope,
+  type EnvironmentId,
+  type PeerLinkName,
+  type PeerLinkSummary,
+} from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import { Atom } from "effect/reactivity";
 import { useContext, useEffect, useEffectEvent } from "react";
@@ -39,6 +46,53 @@ export const offersLinkedEnvironmentsAtom = Atom.family((environmentId: Environm
 );
 
 const offersNoLinksAtom = Atom.make(false).pipe(Atom.withLabel("peer-links:offered:none"));
+
+export function resolveDelegationPeerNames(
+  names: ReadonlyArray<PeerLinkName>,
+  legacy: ReadonlyArray<Pick<PeerLinkSummary, "environmentId" | "access" | "status">>,
+): ReadonlyArray<PeerLinkName> {
+  return names.map((link) => {
+    if (link.canDelegate !== undefined) return link;
+    const detail = legacy.find((candidate) => candidate.environmentId === link.environmentId);
+    return detail === undefined
+      ? link
+      : { ...link, canDelegate: detail.access !== "read-only" && detail.status !== "expired" };
+  });
+}
+
+const delegationPeerNamesAtom = Atom.family((key: string) => {
+  const [readAccess, environmentId] = JSON.parse(key) as [boolean, EnvironmentId];
+  return Atom.make((get): ReadonlyArray<PeerLinkName> => {
+    if (!get(offersLinkedEnvironmentsAtom(environmentId))) return [];
+    const names = get(peerLinkEnvironment.names({ environmentId, input: {} }));
+    if (names._tag !== "Success") return [];
+    const links = names.value.links;
+    const legacy =
+      readAccess && links.some((link) => link.canDelegate === undefined)
+        ? get(peerLinkEnvironment.list({ environmentId, input: {} }))
+        : null;
+    return resolveDelegationPeerNames(links, legacy?._tag === "Success" ? legacy.value.links : []);
+  }).pipe(Atom.withLabel(`peer-links:delegation:${environmentId}`));
+});
+
+const delegationPeerListsAtom = Atom.family((key: string) => {
+  const hosts = JSON.parse(key) as ReadonlyArray<readonly [boolean, EnvironmentId]>;
+  return Atom.make(
+    (get) =>
+      new Map(hosts.map((host) => [host[1], get(delegationPeerNamesAtom(JSON.stringify(host)))])),
+  ).pipe(Atom.withLabel("peer-links:delegation-lists"));
+});
+
+export function useDelegationPeerNames(
+  hosts: ReadonlyArray<{ readonly environmentId: EnvironmentId }>,
+) {
+  const canReadThreads = useEnvironmentsWithScope(hosts, AuthOrchestrationReadScope);
+  const canReadAccess = useEnvironmentsWithScope(hosts, AuthAccessReadScope);
+  const keys = hosts.flatMap(({ environmentId }) =>
+    canReadThreads.has(environmentId) ? [[canReadAccess.has(environmentId), environmentId]] : [],
+  );
+  return useAtomValue(delegationPeerListsAtom(JSON.stringify(keys)));
+}
 
 /**
  * The machines `environmentId` links to, by name, while it offers links, and none otherwise.

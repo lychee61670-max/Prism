@@ -141,7 +141,7 @@ function strictSecretReferencePaths(
 
 it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings", (it) => {
   it.effect.each(["darwin", "linux", "win32"] as const)(
-    "saves Mac Computer Use only on macOS (%s)",
+    "saves Computer Use only on macOS and Windows (%s)",
     (platform) =>
       Effect.gen(function* () {
         const settings = yield* ServerSettingsModule.ServerSettingsService;
@@ -154,8 +154,8 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
         });
         const persisted = yield* decodeServerSettingsJson(yield* fs.readFileString(settingsPath));
 
-        assert.equal(updated.computerUseEnabled, platform === "darwin");
-        assert.equal(persisted.computerUseEnabled, platform === "darwin");
+        assert.equal(updated.computerUseEnabled, platform === "darwin" || platform === "win32");
+        assert.equal(persisted.computerUseEnabled, platform === "darwin" || platform === "win32");
         assert.equal(persisted.defaultAutoPull, defaultAutoPull);
       }).pipe(
         Effect.provide(
@@ -245,6 +245,25 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
         assert.deepEqual(migrated.providerModelPreferences, {});
       }),
     ).pipe(Effect.provide(layerServerSettings())),
+  );
+  it.effect("persists, disables, and resets the context handoff threshold", () =>
+    Effect.gen(function* () {
+      const config = yield* ServerConfig.ServerConfig;
+      const fs = yield* FileSystem.FileSystem;
+      const service = yield* ServerSettingsModule.ServerSettingsService;
+      assert.isNull((yield* service.getSettings).contextLimitHandoffPercent);
+      for (const contextLimitHandoffPercent of [90, 0, null] as const) {
+        yield* service.updateSettings({ contextLimitHandoffPercent });
+        assert.equal(
+          (yield* service.getSettings).contextLimitHandoffPercent,
+          contextLimitHandoffPercent,
+        );
+        const persisted = yield* decodeServerSettingsJson(
+          yield* fs.readFileString(config.settingsPath),
+        );
+        assert.equal(persisted.contextLimitHandoffPercent, contextLimitHandoffPercent);
+      }
+    }).pipe(Effect.provide(layerServerSettings())),
   );
   it.effect("migrates saved token delivery to paragraph buffering without resetting settings", () =>
     Effect.gen(function* () {
@@ -834,8 +853,29 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
         },
       });
 
-      assert.equal(next.textGenerationModelSelection.instanceId, "claudeAgent");
-      assert.equal(next.textGenerationModelSelection.model, "claude-haiku-5-5");
+      assert.equal(next.textGenerationModelSelection.instanceId, "deepseek");
+      assert.equal(next.textGenerationModelSelection.model, "deepseek-chat");
+    }).pipe(Effect.provide(layerServerSettings())),
+  );
+
+  it.effect("keeps text generation on a secondary Codex instance before enabled DeepSeek", () =>
+    Effect.gen(function* () {
+      const serverSettings = yield* ServerSettingsModule.ServerSettingsService;
+      const codex = ProviderInstanceId.make("codex");
+      const codexWork = ProviderInstanceId.make("codex_work");
+      const deepseek = ProviderInstanceId.make("deepseek");
+      const codexDriver = ProviderDriverKind.make("codex");
+      const next = yield* serverSettings.updateSettings({
+        providerInstances: {
+          [codex]: { driver: codexDriver, enabled: false },
+          [deepseek]: { driver: ProviderDriverKind.make("deepseek"), enabled: true },
+          [codexWork]: { driver: codexDriver, enabled: true },
+        },
+      });
+      assert.deepEqual(next.textGenerationModelSelection, {
+        instanceId: codexWork,
+        model: DEFAULT_SERVER_SETTINGS.textGenerationModelSelection.model,
+      });
     }).pipe(Effect.provide(layerServerSettings())),
   );
 
@@ -843,37 +883,37 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
   it.effect("falls back to the thread default when it is a custom model on that instance", () =>
     Effect.gen(function* () {
       const serverSettings = yield* ServerSettingsModule.ServerSettingsService;
-      const claude = ProviderInstanceId.make("claudeAgent");
+      const deepseek = ProviderInstanceId.make("deepseek");
       const providerInstances = {
         [ProviderInstanceId.make("codex")]: {
           driver: ProviderDriverKind.make("codex"),
           enabled: false,
           config: {},
         },
-        [claude]: {
-          driver: ProviderDriverKind.make("claudeAgent"),
-          config: { customModels: ["z-ai/glm-5.3-flash"] },
+        [deepseek]: {
+          driver: ProviderDriverKind.make("deepseek"),
+          config: { customModels: ["deepseek-reasoner"] },
         },
       };
 
       const custom = yield* serverSettings.updateSettings({
         providerInstances,
         defaultModelSelection: {
-          instanceId: claude,
-          model: "z-ai/glm-5.3-flash",
+          instanceId: deepseek,
+          model: "deepseek-reasoner",
           options: [{ id: "thinking", value: false }],
         },
       });
       assert.deepEqual(custom.textGenerationModelSelection, {
-        instanceId: claude,
-        model: "z-ai/glm-5.3-flash",
+        instanceId: deepseek,
+        model: "deepseek-reasoner",
         options: [{ id: "thinking", value: false }],
       });
 
       const builtIn = yield* serverSettings.updateSettings({
-        defaultModelSelection: { instanceId: claude, model: "claude-fable-5-1" },
+        defaultModelSelection: { instanceId: deepseek, model: "deepseek-chat" },
       });
-      assert.equal(builtIn.textGenerationModelSelection.model, "claude-haiku-5-5");
+      assert.equal(builtIn.textGenerationModelSelection.model, "deepseek-chat");
     }).pipe(Effect.provide(layerServerSettings())),
   );
 
@@ -2748,13 +2788,14 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))(
     const claude = ProviderDriverKind.make("claudeAgent");
     const codex = ProviderDriverKind.make("codex");
     const cursor = ProviderDriverKind.make("cursor");
+    const deepseek = ProviderDriverKind.make("deepseek");
     const bedrock = { name: "CLAUDE_CODE_USE_BEDROCK", value: "1", sensitive: false };
     const policy: ManagedPolicyDocument = {
       schemaVersion: 1,
       organization: "Example Corp",
       limits: {
         providers: {
-          allowedDrivers: [claude, codex],
+          allowedDrivers: [claude, codex, deepseek],
           instances: {
             [claude]: {
               locked: true,
@@ -2789,7 +2830,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))(
         // Never deleted: the instance stays for its threads, and the registry shows it unavailable.
         assert.equal(settings.providerInstances[cursorId]?.driver, cursor);
         // Built-in text generation does not fall back onto a disallowed driver either.
-        assert.equal(settings.textGenerationModelSelection.instanceId, "claudeAgent");
+        assert.equal(settings.textGenerationModelSelection.instanceId, "deepseek");
 
         const rejected = yield* service
           .updateProviderInstance({

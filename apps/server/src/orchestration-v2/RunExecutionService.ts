@@ -20,6 +20,7 @@ import {
   type OrchestrationV2Subagent,
   type OrchestrationV2TurnItem,
   type ProviderSessionId,
+  ProviderDriverKind,
   type ProviderThreadId,
   type ProviderTurnId,
   type RunAttemptId,
@@ -41,10 +42,15 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 
 import * as McpSessionRegistry from "../mcp/McpSessionRegistry.ts";
-import { contextLimitThreshold, isContextLimitReached } from "./ContextLimit.ts";
+import {
+  defaultContextLimitThreshold,
+  isContextLimitReached,
+  readContextLimitThreshold,
+} from "./ContextLimit.ts";
 import * as McpAppModelContext from "../mcpApps/McpAppModelContext.ts";
 import * as PreviewAgentActivity from "../preview/PreviewAgentActivity.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import { localExecutionInstructions } from "./localExecutionInstructions.ts";
 import * as CheckpointService from "./CheckpointService.ts";
 import * as EventSink from "./EventSink.ts";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
@@ -720,7 +726,7 @@ export const layer: Layer.Layer<
     const turnItemPositions = yield* TurnItemPositionStore.TurnItemPositionStoreV2;
     const finalizationObserver = yield* RunFinalizationService.RunFinalizationObserver;
     const threadCommands = yield* ThreadCommandExecutor.ThreadCommandExecutor;
-    const contextLimitPercent = yield* contextLimitThreshold;
+    const defaultContextLimitPercent = yield* defaultContextLimitThreshold;
 
     const writeFinalRunEvents = Effect.fn("RunExecutionService.writeFinalRunEvents")(
       function* (input: {
@@ -1322,7 +1328,14 @@ export const layer: Layer.Layer<
                 terminal: settledTerminal,
                 contextLimitReached:
                   providerThread.driver === "local" &&
-                  isContextLimitReached(providerTurn?.tokenUsage, contextLimitPercent),
+                  settledTerminal.status === "completed" &&
+                  isContextLimitReached(
+                    providerTurn?.tokenUsage,
+                    yield* readContextLimitThreshold(
+                      serverSettings.getSettings,
+                      defaultContextLimitPercent,
+                    ),
+                  ),
                 failureItemPersisted: settledTerminal.status === "failed",
                 refreshAfterTurn,
               });
@@ -2232,6 +2245,15 @@ export const layer: Layer.Layer<
           mcpAppModelContext,
           input.run.threadId,
         );
+        const executionInstructions =
+          (input.session.driver === ProviderDriverKind.make("codex") ||
+            input.session.driver === ProviderDriverKind.make("antigravity")) &&
+          !isDelegatedAppThread(input.appThread)
+            ? yield* serverSettings.getSettings.pipe(
+                Effect.map((settings) => localExecutionInstructions(settings.defaultLocalExecutor)),
+                Effect.orElseSucceed(() => localExecutionInstructions(null)),
+              )
+            : undefined;
         const turnInput = {
           appThread: input.appThread,
           threadId: input.run.threadId,
@@ -2253,6 +2275,9 @@ export const layer: Layer.Layer<
           modelSelection: input.modelSelection,
           runtimePolicy: input.runtimePolicy,
           ...(appContext.length === 0 ? {} : { appContext }),
+          ...(executionInstructions === undefined
+            ? {}
+            : { localExecutionInstructions: executionInstructions }),
         };
         // Check after the context read: ingestion can settle the run while
         // it awaits. A failed ownership read fails the start below.

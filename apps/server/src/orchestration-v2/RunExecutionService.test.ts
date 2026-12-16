@@ -4027,16 +4027,22 @@ it.effect.each(["completed", "failed"] as const)(
     }),
 );
 
-it.effect.each(["completion snapshot", "earlier usage snapshot"] as const)(
-  "publishes pending context handoff in the first terminal update with usage from the %s",
-  (usageSource) =>
+it.effect.each([
+  ["completion snapshot", null, true],
+  ["earlier usage snapshot", null, true],
+  ["earlier usage snapshot", 90, false],
+  ["earlier usage snapshot", 0, false],
+  ["earlier usage snapshot", 80, true],
+] as const)(
+  "uses context from %s and the live threshold %s in the first terminal update",
+  ([usageSource, contextLimitHandoffPercent, pending]) =>
     Effect.gen(function* () {
       const local = ProviderDriverKind.make("local");
       const { finalEvents } = yield* captureRootRunTermination({
         key: "context-limit-terminal",
         providerDriver: local,
         shouldFinalizeRun: () => Effect.succeed(true),
-        events: (ids) => {
+        events: (ids, settings) => {
           const turn = {
             type: "provider_turn.updated",
             driver: local,
@@ -4059,8 +4065,16 @@ it.effect.each(["completion snapshot", "earlier usage snapshot"] as const)(
             updatedAt: "2026-01-01T00:00:01Z",
           };
           const terminal = { ...rootTerminalEvent(ids, "completed"), driver: local };
+          const complete = Stream.fromEffect(
+            settings
+              .updateSettings({ contextLimitHandoffPercent })
+              .pipe(Effect.orDie, Effect.as(terminal)),
+          );
           return usageSource === "completion snapshot"
-            ? Stream.make({ ...turn, providerTurn: { ...turn.providerTurn, tokenUsage } }, terminal)
+            ? Stream.concat(
+                Stream.make({ ...turn, providerTurn: { ...turn.providerTurn, tokenUsage } }),
+                complete,
+              )
             : Stream.make(
                 {
                   ...turn,
@@ -4072,13 +4086,15 @@ it.effect.each(["completion snapshot", "earlier usage snapshot"] as const)(
                   },
                 },
                 turn,
-                terminal,
-              );
+              ).pipe(Stream.concat(complete));
         },
       });
       const terminal = finalEvents.find((event) => event.type === "run.updated");
       assert.equal(terminal?.payload.status, "completed");
-      assert.deepEqual(terminal?.payload.contextLimitHandoff, { state: "pending" });
+      assert.deepEqual(
+        terminal?.payload.contextLimitHandoff,
+        pending ? { state: "pending" } : undefined,
+      );
     }),
 );
 
@@ -4095,6 +4111,7 @@ function captureRootRunTermination(input: {
   readonly seedOpenSubagent?: boolean;
   readonly events?: (
     ids: BackgroundScenarioIds,
+    settings: ServerSettings.ServerSettingsService["Service"],
   ) => Stream.Stream<
     ProviderAdapter.ProviderAdapterV2Event,
     ProviderAdapter.ProviderAdapterV2Error
@@ -4238,7 +4255,6 @@ function captureRootRunTermination(input: {
                 Effect.andThen(input.ingestNormalized?.(request) ?? Effect.succeed([])),
               ),
           }),
-          ServerSettings.layerTest(),
           Layer.succeed(RunFinalizationService.RunFinalizationObserver, {
             refresh: () => Effect.void,
             refreshRepositories: () => Effect.void,
@@ -4250,10 +4266,12 @@ function captureRootRunTermination(input: {
         ),
       ),
       Layer.provideMerge(PreviewAgentActivity.layer),
+      Layer.provideMerge(ServerSettings.layerTest()),
     );
 
     const previewActivityEnded = yield* Effect.gen(function* () {
       const runExecution = yield* RunExecutionService.RunExecutionServiceV2;
+      const settings = yield* ServerSettings.ServerSettingsService;
       const start = runExecution.startRootRun({
         commandId: CommandId.make(`command:${input.key}`),
         appThread: rootAppThread(ids.threadId),
@@ -4263,7 +4281,7 @@ function captureRootRunTermination(input: {
           events: Stream.empty,
           subscribeEvents: Effect.succeed({
             events:
-              input.events?.(ids) ??
+              input.events?.(ids, settings) ??
               Stream.fromIterable([
                 ...(input.seedOpenSubagent
                   ? [

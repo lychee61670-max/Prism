@@ -920,23 +920,24 @@ describe("pools", () => {
   });
 
   it("labels a default-named instance merged with a hub account by e-mail, keeping a chosen name", () => {
+    const codex = ProviderDriverKind.make("codex");
     const native = provider({
-      driver: claude,
-      instanceId: ProviderInstanceId.make("claudeAgent"),
-      displayName: "Claude",
+      driver: codex,
+      instanceId: ProviderInstanceId.make("codex"),
+      displayName: "Codex",
       auth: { status: "authenticated", email: "a@example.com" },
       usageLimits: { checkedAt, windows: [window] },
     });
     const named = provider({
-      driver: claude,
-      instanceId: ProviderInstanceId.make("claude-work"),
+      driver: codex,
+      instanceId: ProviderInstanceId.make("codex-work"),
       displayName: "Work",
       auth: { status: "authenticated", email: "b@example.com" },
       usageLimits: { checkedAt, windows: [window] },
     });
     const hubAccount = (email: string) => ({
-      id: `claude-${email}.json`,
-      driver: claude,
+      id: `codex-${email}.json`,
+      driver: codex,
       email,
       usageLimits: { checkedAt, windows: [window] },
     });

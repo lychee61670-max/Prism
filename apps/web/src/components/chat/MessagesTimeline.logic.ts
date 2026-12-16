@@ -24,6 +24,7 @@ import {
   genericCommandStatusLabel,
   liveActivityToolStatus,
   normalizeCompactToolLabel,
+  notificationLabel,
   resolveWorkEntryToolPresentation,
   summarizeToolGroup,
   toolGroupAction,
@@ -151,6 +152,9 @@ export function workEntryDisplayLabel(
   workspaceRoot: string | undefined,
   resolve: MessageResolver = m,
 ) {
+  if (entry.projectedItem?.item.type === "notification") {
+    return notificationLabel(entry.projectedItem.item, resolve);
+  }
   if (entry.itemType === "system_notice") return entry.label;
   if (entry.itemType === "reasoning" || entry.tone === "thinking") {
     const thought = entry.detail?.trim().replace(/\s+/g, " ");

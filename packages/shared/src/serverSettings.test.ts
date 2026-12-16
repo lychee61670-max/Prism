@@ -34,29 +34,45 @@ const decodeServerSettingsPatch = Schema.decodeUnknownSync(ServerSettingsPatch);
 const FOLDED_SERVER_SETTINGS = { ...DEFAULT_SERVER_SETTINGS, projectSettingsFolded: true };
 
 describe("fallbackTextGenerationModelSelection", () => {
-  it("uses Big Pickle when only OpenCode is enabled", () => {
+  it("skips removed default and configured drivers when Codex is disabled", () => {
+    const opencodeWork = ProviderInstanceId.make("opencode_work");
+    const claudeWork = ProviderInstanceId.make("claude_work");
     expect(
-      fallbackTextGenerationModelSelection({}, (instanceId) => instanceId === "opencode"),
-    ).toEqual({ instanceId: "opencode", model: "opencode/big-pickle" });
+      fallbackTextGenerationModelSelection(
+        {
+          [opencodeWork]: { driver: ProviderDriverKind.make("opencode") },
+          [claudeWork]: { driver: ProviderDriverKind.make("claudeAgent") },
+        },
+        (instanceId) => instanceId !== "codex" && instanceId !== "antigravity",
+      ),
+    ).toEqual({ instanceId: "deepseek", model: "deepseek-chat" });
+    expect(
+      fallbackTextGenerationModelSelection(
+        { [opencodeWork]: { driver: ProviderDriverKind.make("opencode") } },
+        (instanceId) => instanceId.startsWith("opencode") || instanceId === "claudeAgent",
+      ),
+    ).toBeNull();
+  });
+
+  it("uses the configured driver at a built-in instance ID and falls back from its custom model", () => {
     const threadDefault = {
-      instanceId: ProviderInstanceId.make("opencode"),
-      model: "opencode-go/glm-5.3",
+      instanceId: ProviderInstanceId.make("codex"),
+      model: "deepseek-reasoner",
     };
     const providerInstances = {
       [threadDefault.instanceId]: {
-        driver: ProviderDriverKind.make("opencode"),
+        driver: ProviderDriverKind.make("deepseek"),
         config: { customModels: [threadDefault.model] },
       },
     };
-    // An exhausted Go quota leaves the custom model unusable but Big Pickle still works.
     expect(
       fallbackTextGenerationModelSelection(
         providerInstances,
-        (instanceId, _driver, model) =>
-          instanceId === "opencode" && !model.startsWith("opencode-go/"),
+        (instanceId, driver, model) =>
+          instanceId === "codex" && driver === "deepseek" && model !== threadDefault.model,
         { defaultModelSelection: threadDefault },
       ),
-    ).toEqual({ instanceId: "opencode", model: "opencode/big-pickle" });
+    ).toEqual({ instanceId: "codex", model: "deepseek-chat" });
   });
 
   it("replaces and clears the fallback without carrying model options", () => {
@@ -87,6 +103,20 @@ describe("fallbackTextGenerationModelSelection", () => {
       (instanceId) => instanceId === configured,
     );
     expect(fallback?.instanceId).toBe(configured);
+  });
+
+  it("prefers a configured Codex instance to DeepSeek when built-in Codex is disabled", () => {
+    const codexWork = ProviderInstanceId.make("codex_work");
+    const deepseek = ProviderInstanceId.make("deepseek");
+    expect(
+      fallbackTextGenerationModelSelection(
+        { [codexWork]: { driver: ProviderDriverKind.make("codex") } },
+        (instanceId) => instanceId === deepseek || instanceId === codexWork,
+      ),
+    ).toEqual({
+      instanceId: codexWork,
+      model: DEFAULT_SERVER_SETTINGS.textGenerationModelSelection.model,
+    });
   });
 });
 

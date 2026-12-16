@@ -39,13 +39,17 @@ import {
   OrchestrationV2Actor,
   OrchestrationV2CreationSource,
   OrchestrationV2DelegatedFrom,
+  OrchestrationV2RunRef,
   OrchestrationV2RunStatus,
   OrchestrationV2TurnItemStatus,
 } from "./orchestrationV2.ts";
 import { ProviderOptionSelection, ProviderOptionSelectionValue } from "./model.ts";
 import { ProviderDriverKind, ProviderInstanceId } from "./providerInstance.ts";
 
-const OrchestratorMcpPrompt = TrimmedNonEmptyString.check(Schema.isMaxLength(120_000));
+export const ORCHESTRATOR_MCP_PROMPT_MAX_LENGTH = 120_000;
+const OrchestratorMcpPrompt = TrimmedNonEmptyString.check(
+  Schema.isMaxLength(ORCHESTRATOR_MCP_PROMPT_MAX_LENGTH),
+);
 const OrchestratorMcpTitle = TrimmedNonEmptyString.check(Schema.isMaxLength(512));
 export const OrchestratorMcpClientRequestId = TrimmedNonEmptyString.check(Schema.isMaxLength(256))
   .check(
@@ -168,34 +172,58 @@ export const OrchestratorMcpTerminalDelegatedTaskStatus = Schema.Literals([
 export type OrchestratorMcpTerminalDelegatedTaskStatus =
   typeof OrchestratorMcpTerminalDelegatedTaskStatus.Type;
 
+const OrchestratorMcpPlanStep = Schema.Struct({
+  id: OrchestratorMcpTitle,
+  goal: OrchestratorMcpPrompt,
+  inputs: Schema.Array(OrchestratorMcpPrompt),
+  acceptanceCriteria: Schema.Array(OrchestratorMcpPrompt).check(Schema.isMinLength(1)),
+  dependencies: Schema.Array(OrchestratorMcpTitle),
+  attempt: PositiveInt,
+  attempts: PositiveInt,
+});
+
+const OrchestratorMcpDelegateTarget = OrchestratorMcpTarget.mapFields((fields) => ({
+  ...fields,
+  providerInstanceId: Schema.optional(ProviderInstanceId),
+  driverKind: Schema.optional(ProviderDriverKind),
+  options: Schema.optional(
+    OrchestratorMcpTargetOptions.annotate({
+      description: "Overrides; [] or {} clears.",
+    }),
+  ),
+  environmentId: Schema.optional(EnvironmentId),
+  projectId: Schema.optional(ProjectId.annotate({ description: "Default: matching repo." })),
+}));
+
 export const OrchestratorMcpDelegateTaskInput = Schema.Struct({
   task: OrchestratorMcpPrompt,
+  planStep: Schema.optional(OrchestratorMcpPlanStep),
   // Some providers send the whole target object as JSON text.
   target: Schema.optional(
-    Schema.Union([OrchestratorMcpTarget, Schema.fromJsonString(OrchestratorMcpTarget)]),
+    Schema.Union([
+      OrchestratorMcpDelegateTarget,
+      Schema.fromJsonString(OrchestratorMcpDelegateTarget),
+    ]),
   ),
   title: Schema.optional(OrchestratorMcpTitle),
   role: Schema.optional(OrchestratorMcpTaskRole),
   isolation: Schema.optional(
     Schema.Literals(["shared", "worktree"]).annotate({
-      description:
-        "'shared' (default): parent checkout. 'worktree': new prepared checkout from the parent commit, for a separate checkout or PR per child. Uncommitted edits stay out.",
+      description: "Worktree: parent commit only. Default: shared.",
     }),
   ),
   mode: Schema.optional(
     Schema.Literals(["async", "wait"]).annotate({
-      description:
-        "Default 'async'. 'wait' only if this turn needs the result. A question or approval ends the wait.",
+      description: "Async default; questions/approvals end wait.",
     }),
   ),
   timeoutMs: Schema.optional(Schema.Finite).annotate({
-    description: "Mode 'wait' only. At most 45 s. A timeout does not cancel the child.",
+    description: "Wait ≤45s; child continues.",
   }),
   clientRequestId: Schema.optional(OrchestratorMcpClientRequestId),
   runtimeMode: Schema.optional(
     OrchestratorMcpRuntimeMode.annotate({
-      description:
-        "Omit unless the user asks for a supervised child. Narrow modes pause for human approval, not read-only. Above yours is rejected.",
+      description: "User-requested supervision only.",
     }),
   ),
   interactionMode: Schema.optional(OrchestratorMcpInteractionMode),
@@ -212,6 +240,13 @@ const OrchestratorMcpRunningTaskNext = Schema.String;
 const OrchestratorMcpExecutedModel = Schema.NullOr(Schema.String).annotate({
   description:
     "Model the provider reported running, or null when unavailable. Can differ from the requested `model`.",
+});
+
+export const OrchestratorMcpTaskReport = Schema.Struct({
+  outputs: Schema.Array(Schema.String),
+  files: Schema.Array(Schema.String),
+  logs: Schema.Array(Schema.String),
+  validation: Schema.Array(Schema.String),
 });
 
 export const OrchestratorMcpDelegateTaskResult = Schema.Struct({
@@ -240,6 +275,12 @@ export const OrchestratorMcpDelegateTaskResult = Schema.Struct({
   executedModel: Schema.optional(OrchestratorMcpExecutedModel),
   options: Schema.optional(Schema.Array(ProviderOptionSelection)),
   summary: Schema.NullOr(Schema.String),
+  report: Schema.optionalKey(
+    Schema.Struct({
+      ...OrchestratorMcpTaskReport.fields,
+      status: OrchestratorMcpTerminalDelegatedTaskStatus,
+    }),
+  ),
   resultContextTransferId: Schema.NullOr(ContextTransferId),
   hasPendingQuestion: Schema.Boolean.annotate({
     description:
@@ -610,6 +651,7 @@ export const OrchestratorMcpThreadWaitResult = Schema.Struct({
   next: Schema.optional(OrchestratorMcpRunningTaskNext),
   /** With untilDelegatedWorkSettled, once settled: the run whose reply is the thread's result. */
   resultRun: Schema.optional(Schema.Struct({ runId: RunId, status: OrchestrationV2RunStatus })),
+  continuedTo: Schema.optional(OrchestrationV2RunRef),
   /** What the run returned against the `outputSchema` it was sent with. Absent until submitted. */
   output: Schema.optional(Schema.Json),
 });
@@ -623,7 +665,7 @@ export const OrchestratorMcpThreadInterruptInput = Schema.Struct({
   /**
    * Stop the thread as its Stop button does instead: interrupt its running
    * turn whichever run that is, hold its queued messages, end its pull request
-   * watches and stop every task it delegated. `runId` is then not used.
+   * watches and stop every task it delegated. With stop, `runId` only selects the handoff to follow.
    */
   stop: Schema.optional(Schema.Boolean),
   clientRequestId: Schema.optional(OrchestratorMcpClientRequestId),
@@ -633,6 +675,7 @@ export type OrchestratorMcpThreadInterruptInput = typeof OrchestratorMcpThreadIn
 export const OrchestratorMcpThreadInterruptResult = Schema.Struct({
   threadId: ThreadId,
   runId: Schema.NullOr(RunId),
+  continuedTo: Schema.optional(OrchestrationV2RunRef),
   status: Schema.Union([
     Schema.Literal("interrupt_requested"),
     Schema.Literal("no_active_run"),

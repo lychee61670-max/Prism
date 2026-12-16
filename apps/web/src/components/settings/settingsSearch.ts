@@ -1,7 +1,11 @@
 import { HOSTED_APP_CHANNEL } from "~/branding";
 import { isElectron } from "~/env";
 import { isMacPlatform, isWindowsPlatform, normalizeSearchText } from "~/lib/utils";
-import { STATIC_KEYBINDING_COMMANDS, type KeybindingCommand } from "@t3tools/contracts";
+import {
+  isComputerUsePlatform,
+  STATIC_KEYBINDING_COMMANDS,
+  type KeybindingCommand,
+} from "@t3tools/contracts";
 import type { EnvironmentId } from "@t3tools/contracts";
 import type { EnvironmentConnectionPhase } from "@t3tools/client-runtime/connection";
 import {
@@ -57,6 +61,8 @@ export interface SettingsSearchItem {
   readonly id: string;
   readonly title: string;
   readonly to: SettingsPath;
+  /** A standalone page the result opens instead of its settings section. */
+  readonly page?: "/computer-use";
   readonly targetId?: string;
   readonly searchTerms?: ReadonlyArray<string>;
   readonly scope?: SettingsSearchScope;
@@ -589,6 +595,13 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("beta tab autocomplete predict next message claude codex ghost text")],
   },
   {
+    id: "background-compaction-beta",
+    title: msg("Codex background compaction"),
+    to: "/settings/labs",
+    scope: "environment",
+    searchTerms: [msg("beta compact context window summarize pause")],
+  },
+  {
     id: "simlock-hosts",
     title: msg("Simlock device hosts (alpha)"),
     to: "/settings/labs",
@@ -800,6 +813,12 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("output token paragraph buffered wait turn legacy")],
   },
   {
+    id: "local-model-context-handoff",
+    title: msg("Local model context handoff"),
+    to: "/settings/threads",
+    scope: "environment-defaults",
+  },
+  {
     id: "hide-whitespace-changes",
     title: msg("Hide whitespace changes"),
     to: "/settings/diffs",
@@ -830,6 +849,11 @@ export const SETTINGS_SEARCH_ITEMS = [
     title: msg("Show skills in slash menu"),
     to: "/settings/chat",
     searchTerms: [msg("command menu dollar $ slash /")],
+  },
+  {
+    id: "default-local-executor",
+    title: msg("Default local executor"),
+    to: "/settings/chat",
   },
   {
     id: "composer-rich-text",
@@ -1490,11 +1514,13 @@ export const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "mcp-computer-use",
-    title: msg("Mac Computer Use"),
+    title: msg("Computer Use"),
     to: "/settings/mcp",
+    page: "/computer-use",
     computerUseOnly: true,
     searchTerms: [
       msg("computer use macos desktop screenshot mouse keyboard control automation local model"),
+      msg("computer use windows desktop screenshot mouse keyboard control automation local model"),
     ],
   },
   {
@@ -1630,15 +1656,18 @@ interface ComputerUseSearchEnvironment extends AutoSettlementSearchEnvironment {
   } | null;
 }
 
-function supportsComputerUse({ connection, serverConfig }: ComputerUseSearchEnvironment): boolean {
+export function supportsComputerUse({
+  connection,
+  serverConfig,
+}: ComputerUseSearchEnvironment): boolean {
   return (
     connection.phase === "connected" &&
     serverConfig?.mcpServerSettings === true &&
-    serverConfig.environment.platform.os === "darwin"
+    isComputerUsePlatform(serverConfig.environment.platform.os)
   );
 }
 
-export function getComputerUseSearchEnvironmentId(
+function getComputerUseSearchEnvironmentId(
   selection: { readonly search: SettingsScopeSearch; readonly scope: ResolvedSettingsScope } | null,
   environments: readonly ComputerUseSearchEnvironment[],
   primaryEnvironmentId: EnvironmentId | null,

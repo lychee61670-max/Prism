@@ -73,8 +73,8 @@ function updateCandidate(input: Parameters<typeof provider>[0]): ProviderUpdateC
 describe("provider update launch notification logic", () => {
   it("disables one-click updates when provider instances disagree on the update command", () => {
     const candidate = updateCandidate({
-      driver: driver("claudeAgent"),
-      instanceId: instanceId("claude_personal"),
+      driver: driver("codex"),
+      instanceId: instanceId("codex_personal"),
       latestVersion: "2.1.123",
     });
 
@@ -82,11 +82,11 @@ describe("provider update launch notification logic", () => {
       canOneClickUpdateProviderCandidate(candidate, [
         candidate,
         provider({
-          driver: driver("claudeAgent"),
-          instanceId: instanceId("claude_work"),
+          driver: driver("codex"),
+          instanceId: instanceId("codex_work"),
           latestVersion: "2.1.123",
           canUpdate: true,
-          updateCommand: "bun add -g @anthropic-ai/claude-code@latest",
+          updateCommand: "bun add -g @openai/codex@latest",
         }),
       ]),
     ).toBe(false);
@@ -94,18 +94,18 @@ describe("provider update launch notification logic", () => {
 
   it("keeps one-click updates enabled when sibling instances are already current", () => {
     const candidate = updateCandidate({
-      driver: driver("claudeAgent"),
-      instanceId: instanceId("claude_personal"),
+      driver: driver("codex"),
+      instanceId: instanceId("codex_personal"),
       latestVersion: "2.1.123",
-      updateCommand: "npm install -g @anthropic-ai/claude-code@latest",
+      updateCommand: "npm install -g @openai/codex@latest",
     });
 
     expect(
       hasOneClickUpdateProviderCandidate(candidate, [
         candidate,
         provider({
-          driver: driver("claudeAgent"),
-          instanceId: instanceId("claude_work"),
+          driver: driver("codex"),
+          instanceId: instanceId("codex_work"),
           version: "2.1.123",
           latestVersion: "2.1.123",
           advisoryStatus: "current",
@@ -118,8 +118,8 @@ describe("provider update launch notification logic", () => {
       canOneClickUpdateProviderCandidate(candidate, [
         candidate,
         provider({
-          driver: driver("claudeAgent"),
-          instanceId: instanceId("claude_work"),
+          driver: driver("codex"),
+          instanceId: instanceId("codex_work"),
           version: "2.1.123",
           latestVersion: "2.1.123",
           advisoryStatus: "current",
@@ -148,10 +148,10 @@ describe("provider update launch notification logic", () => {
 
   it("shows the active sidebar pill for an update on a non-default instance", () => {
     const view = getProviderUpdateSidebarPillView([
-      provider({ driver: driver("claudeAgent") }),
+      provider({ driver: driver("codex") }),
       provider({
-        driver: driver("claudeAgent"),
-        instanceId: instanceId("claude_work"),
+        driver: driver("codex"),
+        instanceId: instanceId("codex_work"),
         updateState: {
           status: "running",
           startedAt: checkedAt,
@@ -163,10 +163,10 @@ describe("provider update launch notification logic", () => {
     ]);
 
     expect(view).toMatchObject({
-      key: "loading:claudeAgent:running",
+      key: "loading:codex:running",
       tone: "loading",
-      title: "Updating Claude",
-      description: "Claude update in progress.",
+      title: "Updating Codex",
+      description: "Codex update in progress.",
     });
   });
 
@@ -174,7 +174,7 @@ describe("provider update launch notification logic", () => {
     const view = getProviderUpdateSidebarPillView(
       [
         provider({
-          driver: driver("claudeAgent"),
+          driver: driver("codex"),
           updateState: {
             status: "failed",
             startedAt: checkedAt,
@@ -184,8 +184,8 @@ describe("provider update launch notification logic", () => {
           },
         }),
         provider({
-          driver: driver("claudeAgent"),
-          instanceId: instanceId("claude_work"),
+          driver: driver("codex"),
+          instanceId: instanceId("codex_work"),
           version: "1.1.0",
           latestVersion: "1.1.0",
           advisoryStatus: "current",
@@ -202,9 +202,9 @@ describe("provider update launch notification logic", () => {
     );
 
     expect(view).toMatchObject({
-      key: "succeeded:claudeAgent:2026-04-23T10:01:00.000Z:Provider updated.",
+      key: "succeeded:codex:2026-04-23T10:01:00.000Z:Provider updated.",
       tone: "success",
-      title: "Claude updated: v1.1.0",
+      title: "Codex updated: v1.1.0",
     });
   });
 
@@ -231,7 +231,7 @@ describe("provider update launch notification logic", () => {
   it("shows a newer success before falling back to an older failure", () => {
     const providers = [
       provider({
-        driver: driver("claudeAgent"),
+        driver: driver("antigravity"),
         updateState: {
           status: "failed",
           startedAt: checkedAt,
@@ -269,15 +269,15 @@ describe("provider update launch notification logic", () => {
       dismissedKeys: new Set(["succeeded:codex:2026-04-23T10:01:00.000Z:Provider updated."]),
     });
     expect(failureView).toMatchObject({
-      key: "failed:claudeAgent:2026-04-23T10:00:00.000Z:Update command exited with code 1.",
+      key: "failed:antigravity:2026-04-23T10:00:00.000Z:Update command exited with code 1.",
       tone: "error",
-      title: "Claude v1.1.0 update failed",
+      title: "Antigravity v1.1.0 update failed",
     });
   });
 
   it("does not count an already dismissed success again when another provider updates", () => {
-    const claudeUpdated = provider({
-      driver: driver("claudeAgent"),
+    const antigravityUpdated = provider({
+      driver: driver("antigravity"),
       version: "1.1.0",
       latestVersion: "1.1.0",
       advisoryStatus: "current",
@@ -289,13 +289,13 @@ describe("provider update launch notification logic", () => {
         output: null,
       },
     });
-    const claudeView = getProviderUpdateSidebarPillView([claudeUpdated], {
+    const antigravityView = getProviderUpdateSidebarPillView([antigravityUpdated], {
       visibleAfterIso: sessionStartedAt,
     });
-    expect(claudeView).toMatchObject({ title: "Claude updated: v1.1.0" });
+    expect(antigravityView).toMatchObject({ title: "Antigravity updated: v1.1.0" });
 
     const bothUpdated = [
-      claudeUpdated,
+      antigravityUpdated,
       provider({
         driver: driver("codex"),
         version: "1.2.0",
@@ -312,7 +312,7 @@ describe("provider update launch notification logic", () => {
     ];
     const codexView = getProviderUpdateSidebarPillView(bothUpdated, {
       visibleAfterIso: sessionStartedAt,
-      dismissedKeys: new Set(claudeView?.dismissKeys),
+      dismissedKeys: new Set(antigravityView?.dismissKeys),
     });
     expect(codexView).toMatchObject({ tone: "success", title: "Codex updated: v1.2.0" });
 
@@ -371,7 +371,7 @@ describe("getProviderUpdateRunToastView", () => {
     result,
   });
 
-  it("preserves the local server restart instruction after a successful update", () => {
+  it("preserves a legacy provider's restart instruction after a successful update", () => {
     const message =
       "OpenCode CLI updated. Restart the configured local OpenCode server to use the new version.";
     const updated = {
@@ -390,13 +390,13 @@ describe("getProviderUpdateRunToastView", () => {
       ]),
     ).toMatchObject({
       type: "success",
-      description: `Linux · OpenCode: ${message}\nLaptop · OpenCode: ${message}`,
+      description: `Linux · opencode: ${message}\nLaptop · opencode: ${message}`,
     });
     expect(
       getProviderUpdateSidebarPillView([updated], {
         visibleAfterIso: sessionStartedAt,
       }),
-    ).toMatchObject({ title: "OpenCode updated: v2.2.5", description: message });
+    ).toMatchObject({ title: "opencode updated: v2.2.5", description: message });
 
     const restarted = { ...updated, version: "2.2.5" };
     expect(
@@ -422,11 +422,11 @@ describe("getProviderUpdateRunToastView", () => {
       ),
       run(
         "Mac Studio",
-        "claudeAgent",
+        "antigravity",
         AsyncResult.success({
           providers: [
             provider({
-              driver: driver("claudeAgent"),
+              driver: driver("antigravity"),
               updateState: updateState("failed", "npm exited with code 1."),
             }),
           ],
@@ -439,7 +439,8 @@ describe("getProviderUpdateRunToastView", () => {
     expect(view).toEqual({
       type: "error",
       title: "2 of 3 provider updates failed",
-      description: "Mac Studio · Claude: npm exited with code 1.\nLaptop · Codex: WebSocket closed",
+      description:
+        "Mac Studio · Antigravity: npm exited with code 1.\nLaptop · Codex: WebSocket closed",
     });
   });
 });

@@ -1702,15 +1702,17 @@ describe("composerDraftStore modelSelection", () => {
     });
     expect(draftFor(threadId, OTHER_TEST_ENVIRONMENT_ID)).toEqual(remoteBefore);
 
-    const remoteModel = DEFAULT_MODEL_BY_PROVIDER[CLAUDE_AGENT_DRIVER]!;
-    h.update({ modelSelection: modelSelection(CLAUDE_AGENT_DRIVER, remoteModel) });
+    const remoteDriver = ProviderDriverKind.make("deepseek");
+    const remoteInstance = defaultInstanceIdForDriver(remoteDriver);
+    const remoteModel = DEFAULT_MODEL_BY_PROVIDER[remoteDriver]!;
+    h.update({ modelSelection: modelSelection(remoteDriver, remoteModel) });
     const effective = deriveEffectiveComposerModelState({
       threadStarted: false,
       draft: draftFor(threadId, TEST_ENVIRONMENT_ID),
       providers: [
         {
-          instanceId: CLAUDE_AGENT_INSTANCE,
-          driver: CLAUDE_AGENT_DRIVER,
+          instanceId: remoteInstance,
+          driver: remoteDriver,
           enabled: true,
           installed: true,
           version: null,
@@ -1722,8 +1724,8 @@ describe("composerDraftStore modelSelection", () => {
           skills: [],
         },
       ],
-      selectedProvider: CLAUDE_AGENT_DRIVER,
-      selectedInstanceId: CLAUDE_AGENT_INSTANCE,
+      selectedProvider: remoteDriver,
+      selectedInstanceId: remoteInstance,
       threadModelSelection: h.model(),
       projectModelSelection: null,
       settings: DEFAULT_UNIFIED_SETTINGS,

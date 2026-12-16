@@ -49,6 +49,7 @@ export class ProjectEnrichmentService extends Context.Service<
     readonly getAvailable: (workspaceRoot: string) => Effect.Effect<ProjectEnrichment>;
     readonly readRepositoryIdentity: (
       workspaceRoot: string,
+      options?: { readonly refresh?: boolean },
     ) => Effect.Effect<RepositoryIdentity | null>;
     readonly invalidate: (workspaceRoots: Iterable<string>) => Effect.Effect<void>;
     /** Re-resolves past both identity caches and publishes a found identity, leaving the favicon alone. */
@@ -314,10 +315,14 @@ export const make = Effect.fn("ProjectEnrichmentService.make")(function* (
   );
 
   const readRepositoryIdentity: ProjectEnrichmentService["Service"]["readRepositoryIdentity"] =
-    Effect.fn("ProjectEnrichmentService.readRepositoryIdentity")(function* (workspaceRoot) {
-      const resolved = yield* Cache.get(repositoryIdentityCache, workspaceRoot);
-      return Exit.isSuccess(resolved) ? resolved.value : null;
-    });
+    Effect.fn("ProjectEnrichmentService.readRepositoryIdentity")(
+      function* (workspaceRoot, options) {
+        if (options?.refresh)
+          return yield* repositoryIdentityResolver.resolve(workspaceRoot, options);
+        const resolved = yield* Cache.get(repositoryIdentityCache, workspaceRoot);
+        return Exit.isSuccess(resolved) ? resolved.value : null;
+      },
+    );
 
   const invalidate: ProjectEnrichmentService["Service"]["invalidate"] = Effect.fn(
     "ProjectEnrichmentService.invalidate",

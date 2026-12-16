@@ -158,8 +158,8 @@ describe("resolveProjectSettings", () => {
       },
     };
     expect(
-      resolveProjectSettings(settings, projectId).settings.textGenerationModelSelection.instanceId,
-    ).toBe(ProviderInstanceId.make("claudeAgent"));
+      resolveProjectSettings(settings, projectId).settings.textGenerationModelSelection,
+    ).toEqual(createModelSelection(ProviderInstanceId.make("deepseek"), "deepseek-chat"));
     expect(
       resolveProjectSettings(settings, otherProjectId).settings.textGenerationModelSelection,
     ).toEqual(settings.textGenerationModelSelection);
@@ -176,7 +176,7 @@ describe("resolveProjectSettings", () => {
         [projectId]: {
           providerInstances: {
             [codex]: { enabled: false },
-            [ProviderInstanceId.make("claudeAgent")]: { enabled: false },
+            [ProviderInstanceId.make("deepseek")]: { enabled: false },
           },
         },
       },
